@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createApiServer } from "./app.js";
+import { createStoreFromEnv } from "./store/create-store.js";
 
 const EnvSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3100),
@@ -12,10 +13,11 @@ async function main(): Promise<void> {
     HOST: process.env.HOST,
   });
 
-  const app = await createApiServer({ logger: true });
+  const { store, driver } = await createStoreFromEnv(process.env);
+  const app = await createApiServer({ store, ownStore: true, logger: true });
 
   const shutdown = async (signal: string): Promise<void> => {
-    app.log.info({ signal }, "Shutting down API server");
+    app.log.info({ signal, driver }, "Shutting down API server");
     await app.close();
     process.exit(0);
   };
@@ -30,11 +32,12 @@ async function main(): Promise<void> {
   try {
     await app.listen({ port: env.PORT, host: env.HOST });
     app.log.info(
-      { port: env.PORT, host: env.HOST },
+      { port: env.PORT, host: env.HOST, driver },
       "H5 Games API server listening",
     );
   } catch (err) {
-    app.log.error({ err }, "Failed to start H5 Games API server");
+    app.log.error({ err, driver }, "Failed to start H5 Games API server");
+    await app.close();
     process.exit(1);
   }
 }

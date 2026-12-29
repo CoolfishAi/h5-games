@@ -9,6 +9,9 @@
   "scripts": {
     "dev:api": "pnpm --filter @h5-games/api dev",
     "dev:h5": "pnpm --filter @h5-games/h5-player dev",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "game-cli": "pnpm --filter @h5-games/game-cli cli --",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "build": "pnpm -r build"

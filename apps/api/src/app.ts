@@ -34,6 +34,7 @@ import { InMemoryGameStore, type GameStore } from "./store/game-store.js";
 
 export interface CreateApiServerOptions {
   readonly store?: GameStore;
+  readonly ownStore?: boolean;
   readonly logger?: boolean;
 }
 
@@ -65,6 +66,7 @@ const RawSubmitLeadBodySchema = z.object({
 const HealthResponseSchema = z.object({
   ok: z.literal(true),
   service: z.literal("@h5-games/api"),
+  driver: z.enum(["memory", "postgres-redis"]).optional(),
   serverTime: IsoDateTimeSchema,
 });
 
@@ -111,10 +113,18 @@ function sendStoreResult<T>(
 export async function createApiServer(
   options: CreateApiServerOptions = {},
 ): Promise<FastifyInstance> {
-  const store = options.store ?? new InMemoryGameStore();
+  const store: GameStore = options.store ?? new InMemoryGameStore();
+  const ownsStore = options.ownStore ?? options.store === undefined;
   const app = Fastify({
     logger: options.logger ?? false,
   });
+
+  if (ownsStore && store.close !== undefined) {
+    const closeStore = store.close.bind(store);
+    app.addHook("onClose", async () => {
+      await closeStore();
+    });
+  }
 
   await app.register(cors, {
     origin: true,
@@ -154,13 +164,14 @@ export async function createApiServer(
     const body = HealthResponseSchema.parse({
       ok: true,
       service: "@h5-games/api",
+      driver: store.driver ?? "memory",
       serverTime: new Date().toISOString(),
     });
     return reply.status(200).send(body);
   });
 
   app.get("/api/activities", async (_request, reply) => {
-    const result = store.listActivities();
+    const result = await store.listActivities();
     return sendStoreResult(reply, result, ActivityListResponseSchema);
   });
 
@@ -171,7 +182,7 @@ export async function createApiServer(
     }
 
     const participant = resolveInitParticipant(request.headers);
-    const result = store.getActivityInit({
+    const result = await store.getActivityInit({
       activityId: params.data.activityId,
       participant,
     });
@@ -207,7 +218,7 @@ export async function createApiServer(
         ? { ...auth.value, hostEnv: body.data.hostEnv }
         : auth.value;
 
-    const result = store.createSession({
+    const result = await store.createSession({
       activityId: params.data.activityId,
       participant,
     });
@@ -236,7 +247,7 @@ export async function createApiServer(
       );
     }
 
-    const result = store.finishSession({
+    const result = await store.finishSession({
       sessionId: params.data.sessionId,
       participantId: auth.value.participantId,
       playToken: body.data.playToken,
@@ -265,7 +276,7 @@ export async function createApiServer(
       return sendBadRequest(reply, "Invalid draw request payload", body.error);
     }
 
-    const result = store.draw({
+    const result = await store.draw({
       activityId: params.data.activityId,
       participantId: auth.value.participantId,
       sessionId: body.data.sessionId,
@@ -291,7 +302,7 @@ export async function createApiServer(
     }
 
     const participant = resolveOptionalParticipant(request.headers);
-    const result = store.getLeaderboard({
+    const result = await store.getLeaderboard({
       activityId: params.data.activityId,
       participantId: participant?.participantId ?? null,
       limit: query.data.limit,
@@ -312,7 +323,7 @@ export async function createApiServer(
         .send(ApiErrorSchema.parse(toApiError(auth.error)));
     }
 
-    const result = store.listMyPrizes({
+    const result = await store.listMyPrizes({
       activityId: params.data.activityId,
       participantId: auth.value.participantId,
     });
@@ -341,7 +352,7 @@ export async function createApiServer(
       );
     }
 
-    const result = store.submitLead({
+    const result = await store.submitLead({
       recordId: params.data.recordId,
       participantId: auth.value.participantId,
       lead: body.data.lead,
@@ -359,7 +370,7 @@ export async function createApiServer(
       );
     }
 
-    const result = store.verifyRedeemCode({
+    const result = await store.verifyRedeemCode({
       code: body.data.code,
       operatorId: body.data.operatorId,
     });

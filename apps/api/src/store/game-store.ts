@@ -53,6 +53,10 @@ import {
   type PlaySession,
 } from "../domain/session.js";
 
+export type StoreDriver = "memory" | "postgres-redis";
+
+export type MaybePromise<T> = T | Promise<T>;
+
 export interface IdGenerator {
   nextSessionId(): SessionId;
   nextPlayToken(): PlayToken;
@@ -62,15 +66,16 @@ export interface IdGenerator {
 }
 
 export interface GameStore {
-  listActivities(): StoreResult<ActivityListResponse>;
+  readonly driver?: StoreDriver;
+  listActivities(): MaybePromise<StoreResult<ActivityListResponse>>;
   getActivityInit(input: {
     readonly activityId: ActivityId;
     readonly participant: ParticipantProfile;
-  }): StoreResult<ActivityInitResponse>;
+  }): MaybePromise<StoreResult<ActivityInitResponse>>;
   createSession(input: {
     readonly activityId: ActivityId;
     readonly participant: ParticipantProfile;
-  }): StoreResult<CreateSessionResponse>;
+  }): MaybePromise<StoreResult<CreateSessionResponse>>;
   finishSession(input: {
     readonly sessionId: SessionId;
     readonly participantId: ParticipantId;
@@ -78,32 +83,33 @@ export interface GameStore {
     readonly score: number;
     readonly durationMs: number;
     readonly metrics?: Readonly<Record<string, number>>;
-  }): StoreResult<FinishSessionResponse>;
+  }): MaybePromise<StoreResult<FinishSessionResponse>>;
   draw(input: {
     readonly activityId: ActivityId;
     readonly participantId: ParticipantId;
     readonly sessionId: SessionId;
     readonly playToken: PlayToken;
     readonly idempotencyKey: IdempotencyKey;
-  }): StoreResult<DrawResponse>;
+  }): MaybePromise<StoreResult<DrawResponse>>;
   getLeaderboard(input: {
     readonly activityId: ActivityId;
     readonly participantId: ParticipantId | null;
     readonly limit: number;
-  }): StoreResult<LeaderboardResponse>;
+  }): MaybePromise<StoreResult<LeaderboardResponse>>;
   listMyPrizes(input: {
     readonly activityId: ActivityId;
     readonly participantId: ParticipantId;
-  }): StoreResult<MyPrizesResponse>;
+  }): MaybePromise<StoreResult<MyPrizesResponse>>;
   submitLead(input: {
     readonly recordId: PrizeRecordId;
     readonly participantId: ParticipantId;
     readonly lead: LeadInfo;
-  }): StoreResult<SubmitLeadResponse>;
+  }): MaybePromise<StoreResult<SubmitLeadResponse>>;
   verifyRedeemCode(input: {
     readonly code: RedeemCode;
     readonly operatorId: string;
-  }): StoreResult<VerifyRedeemResponse>;
+  }): MaybePromise<StoreResult<VerifyRedeemResponse>>;
+  close?(): Promise<void>;
 }
 
 export interface InMemoryGameStoreOptions {
@@ -115,7 +121,7 @@ export interface InMemoryGameStoreOptions {
   readonly sessionTtlMs?: number;
 }
 
-const DEFAULT_SESSION_TTL_MS = 15 * 60 * 1000;
+export const DEFAULT_SESSION_TTL_MS = 15 * 60 * 1000;
 const REDEEM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 function randomCodeSegment(length: number): string {
@@ -161,11 +167,11 @@ interface CachedDrawEntry {
   readonly response: DrawResponse;
 }
 
-function toIsoDateTime(ms: number): IsoDateTime {
+export function toIsoDateTime(ms: number): IsoDateTime {
   return IsoDateTimeSchema.parse(new Date(ms).toISOString());
 }
 
-function toUtcDayKey(ms: number): string {
+export function toUtcDayKey(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
@@ -209,7 +215,7 @@ function compareLeaderboardEntries(
   return a.participantId.localeCompare(b.participantId);
 }
 
-function isActivityWindowOpen(
+export function isActivityWindowOpen(
   activity: ActivitySnapshot,
   nowMs: number,
 ): boolean {
@@ -221,7 +227,7 @@ function isActivityWindowOpen(
   return nowMs >= startsAtMs && nowMs <= endsAtMs;
 }
 
-function toActivitySummary(activity: ActivitySnapshot): ActivitySummary {
+export function toActivitySummary(activity: ActivitySnapshot): ActivitySummary {
   return {
     activityId: activity.activityId,
     title: activity.title,
@@ -236,6 +242,7 @@ function toActivitySummary(activity: ActivitySnapshot): ActivitySummary {
 }
 
 export class InMemoryGameStore implements GameStore {
+  public readonly driver: StoreDriver = "memory";
   private readonly now: () => number;
   private readonly rng: () => number;
   private readonly idGenerator: IdGenerator;

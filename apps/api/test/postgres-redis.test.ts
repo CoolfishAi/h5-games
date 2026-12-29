@@ -1,0 +1,630 @@
+import { randomBytes } from "node:crypto";
+import { Pool } from "pg";
+import { Redis } from "ioredis";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  ActivityInitResponseSchema,
+  ActivitySnapshotSchema,
+  ApiErrorSchema,
+  CreateSessionResponseSchema,
+  DrawResponseSchema,
+  FinishSessionResponseSchema,
+  LeaderboardResponseSchema,
+  MyPrizesResponseSchema,
+  SubmitLeadResponseSchema,
+  VerifyRedeemResponseSchema,
+  type ActivitySnapshot,
+} from "@h5-games/contract";
+import { createApiServer } from "../src/app.js";
+import { PostgresRedisGameStore } from "../src/store/postgres-redis-store.js";
+
+const DATABASE_URL =
+  process.env.DATABASE_URL ??
+  "postgresql://h5games:h5games_dev@127.0.0.1:5432/h5games";
+const REDIS_URL = process.env.REDIS_URL ?? "redis://127.0.0.1:6379";
+const REQUIRE_DOCKER_DB = process.env.REQUIRE_DOCKER_DB === "1";
+
+async function probeDockerDb(): Promise<boolean> {
+  const pool = new Pool({
+    connectionString: DATABASE_URL,
+    connectionTimeoutMillis: 1500,
+  });
+  const redis = new Redis(REDIS_URL, {
+    connectTimeout: 1500,
+    maxRetriesPerRequest: 1,
+    retryStrategy: () => null,
+  });
+  redis.on("error", () => {
+    // Handled by ping rejection below.
+  });
+
+  try {
+    await pool.query("SELECT 1");
+    const pong = await redis.ping();
+    return pong === "PONG";
+  } catch {
+    return false;
+  } finally {
+    await Promise.allSettled([redis.quit(), pool.end()]);
+  }
+}
+
+function makeTestActivity(input: {
+  readonly activityId: string;
+  readonly engineId: string;
+  readonly minScoreToDraw?: number;
+  readonly prizes: readonly Record<string, unknown>[];
+}): ActivitySnapshot {
+  return ActivitySnapshotSchema.parse({
+    activityId: input.activityId,
+    title: `Integration ${input.activityId}`,
+    engineId: input.engineId,
+    status: "active",
+    startsAt: "2025-01-01T00:00:00+08:00",
+    endsAt: "2028-12-31T23:59:59+08:00",
+    skin: { themePrimary: "#e11d48" },
+    rules: {
+      maxPlaysPerDay: 5,
+      ...(input.minScoreToDraw !== undefined
+        ? { minScoreToDraw: input.minScoreToDraw }
+        : {}),
+      rulesText: ["Docker PG+Redis integration test"],
+    },
+    share: {
+      title: "Test",
+      description: "Test",
+      imageUrl: "/assets/test.png",
+    },
+    prizes: input.prizes,
+    engineParams: {},
+  });
+}
+
+async function cleanupTestData(
+  activityIds: readonly string[],
+  keyPrefix: string,
+): Promise<void> {
+  const pool = new Pool({ connectionString: DATABASE_URL });
+  const redis = new Redis(REDIS_URL);
+  try {
+    if (activityIds.length > 0) {
+      await pool.query(
+        `DELETE FROM draw_idempotency WHERE activity_id = ANY($1::varchar[])`,
+        [activityIds],
+      );
+      await pool.query(
+        `DELETE FROM prize_records WHERE activity_id = ANY($1::varchar[])`,
+        [activityIds],
+      );
+      await pool.query(
+        `DELETE FROM chance_ledger WHERE activity_id = ANY($1::varchar[])`,
+        [activityIds],
+      );
+      await pool.query(
+        `DELETE FROM leaderboard_scores WHERE activity_id = ANY($1::varchar[])`,
+        [activityIds],
+      );
+      await pool.query(
+        `DELETE FROM play_sessions WHERE activity_id = ANY($1::varchar[])`,
+        [activityIds],
+      );
+      await pool.query(
+        `DELETE FROM prize_inventory WHERE activity_id = ANY($1::varchar[])`,
+        [activityIds],
+      );
+      await pool.query(
+        `DELETE FROM activities WHERE activity_id = ANY($1::varchar[])`,
+        [activityIds],
+      );
+    }
+    const keys = await redis.keys(`${keyPrefix}:*`);
+    if (keys.length > 0) {
+      await redis.del(...keys);
+    }
+  } finally {
+    await Promise.allSettled([redis.quit(), pool.end()]);
+  }
+}
+
+const dockerReady = await probeDockerDb();
+
+if (REQUIRE_DOCKER_DB && !dockerReady) {
+  throw new Error(
+    `REQUIRE_DOCKER_DB=1 but PostgreSQL (${DATABASE_URL}) or Redis (${REDIS_URL}) is unreachable. Run 'docker compose up -d' first.`,
+  );
+}
+
+describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", () => {
+  const runId = randomBytes(4).toString("hex");
+  const keyPrefix = `h5g_test_${runId}`;
+  const wheelId = `act-pg-wheel-${runId}`;
+  const catchId = `act-pg-catch-${runId}`;
+  const stressId = `act-pg-stress-${runId}`;
+  const allActivityIds = [wheelId, catchId, stressId];
+
+  beforeAll(async () => {
+    await cleanupTestData(allActivityIds, keyPrefix);
+  });
+
+  afterAll(async () => {
+    await cleanupTestData(allActivityIds, keyPrefix);
+  });
+
+  it("persists wins and decremented stock across store restarts, supports idempotent replay, lead capture, and atomic redeem verification", async () => {
+    const wheelActivity = makeTestActivity({
+      activityId: wheelId,
+      engineId: "wheel-lottery",
+      prizes: [
+        {
+          prizeId: "p-code",
+          kind: "redeem_code",
+          name: "咖啡券",
+          imageUrl: "/assets/coffee.png",
+          weight: 50,
+          totalStock: 2,
+          instructions: "门店出示核销",
+          expiresAt: "2028-12-31T23:59:59+08:00",
+        },
+        {
+          prizeId: "p-lead",
+          kind: "lead_capture",
+          name: "定制礼盒",
+          imageUrl: "/assets/box.png",
+          weight: 50,
+          totalStock: 2,
+          requiredFields: ["name", "phone"],
+        },
+      ],
+    });
+
+    // Deterministic RNG: first draw hits p-code (0.1), second hits p-lead (0.8)
+    let drawCall = 0;
+    const store1 = new PostgresRedisGameStore({
+      databaseUrl: DATABASE_URL,
+      redisUrl: REDIS_URL,
+      keyPrefix,
+      activities: [wheelActivity],
+      rng: () => {
+        drawCall += 1;
+        return drawCall === 1 ? 0.1 : 0.8;
+      },
+    });
+    await store1.initialize();
+
+    const app1 = await createApiServer({ store: store1, ownStore: true });
+    const headers = {
+      "x-participant-id": `u_persist_${runId}`,
+      "x-participant-name": encodeURIComponent("测试用户"),
+      "x-host-env": "wechat",
+    };
+
+    const healthRes = await app1.inject({ method: "GET", url: "/health" });
+    expect(healthRes.statusCode).toBe(200);
+    expect(healthRes.json().driver).toBe("postgres-redis");
+
+    // Draw #1 -> redeem_code
+    const sess1Res = await app1.inject({
+      method: "POST",
+      url: `/api/activities/${wheelId}/sessions`,
+      headers,
+      payload: {},
+    });
+    expect(sess1Res.statusCode).toBe(200);
+    const sess1 = CreateSessionResponseSchema.parse(sess1Res.json());
+
+    const idemp1 = `idemp_code_${runId}`;
+    const draw1Res = await app1.inject({
+      method: "POST",
+      url: `/api/activities/${wheelId}/draws`,
+      headers,
+      payload: {
+        idempotencyKey: idemp1,
+        sessionId: sess1.sessionId,
+        playToken: sess1.playToken,
+      },
+    });
+    expect(draw1Res.statusCode).toBe(200);
+    const draw1 = DrawResponseSchema.parse(draw1Res.json());
+    expect(draw1.replayed).toBe(false);
+    expect(draw1.outcome.kind).toBe("win");
+    if (draw1.outcome.kind !== "win" || draw1.outcome.record.status !== "issued") {
+      throw new Error("Expected issued redeem_code win");
+    }
+    const issuedCode = draw1.outcome.record.redeemCode;
+
+    // Replay same key -> must return replayed:true with exact same code, no extra stock decrement
+    const replayRes = await app1.inject({
+      method: "POST",
+      url: `/api/activities/${wheelId}/draws`,
+      headers,
+      payload: {
+        idempotencyKey: idemp1,
+        sessionId: sess1.sessionId,
+        playToken: sess1.playToken,
+      },
+    });
+    expect(replayRes.statusCode).toBe(200);
+    const replay = DrawResponseSchema.parse(replayRes.json());
+    expect(replay.replayed).toBe(true);
+    expect(replay.drawId).toBe(draw1.drawId);
+
+    // Different key on same session -> 409 conflict
+    const conflictRes = await app1.inject({
+      method: "POST",
+      url: `/api/activities/${wheelId}/draws`,
+      headers,
+      payload: {
+        idempotencyKey: `idemp_conflict_${runId}`,
+        sessionId: sess1.sessionId,
+        playToken: sess1.playToken,
+      },
+    });
+    expect(conflictRes.statusCode).toBe(409);
+    expect(ApiErrorSchema.parse(conflictRes.json()).code).toBe(
+      "IDEMPOTENCY_CONFLICT",
+    );
+
+    // Draw #2 -> lead_capture
+    const sess2 = CreateSessionResponseSchema.parse(
+      (
+        await app1.inject({
+          method: "POST",
+          url: `/api/activities/${wheelId}/sessions`,
+          headers,
+          payload: {},
+        })
+      ).json(),
+    );
+    const draw2 = DrawResponseSchema.parse(
+      (
+        await app1.inject({
+          method: "POST",
+          url: `/api/activities/${wheelId}/draws`,
+          headers,
+          payload: {
+            idempotencyKey: `idemp_lead_${runId}`,
+            sessionId: sess2.sessionId,
+            playToken: sess2.playToken,
+          },
+        })
+      ).json(),
+    );
+    expect(draw2.outcome.kind).toBe("win");
+    if (
+      draw2.outcome.kind !== "win" ||
+      draw2.outcome.record.status !== "pending_lead"
+    ) {
+      throw new Error("Expected pending_lead win");
+    }
+    const leadRecordId = draw2.outcome.record.recordId;
+
+    // Close app1 + store1 completely to simulate server restart
+    await app1.close();
+
+    // Boot fresh store2 + app2 against the same Postgres & Redis
+    const store2 = new PostgresRedisGameStore({
+      databaseUrl: DATABASE_URL,
+      redisUrl: REDIS_URL,
+      keyPrefix,
+      activities: [wheelActivity],
+    });
+    await store2.initialize();
+    const app2 = await createApiServer({ store: store2, ownStore: true });
+
+    try {
+      // Stock must still be decremented (1 each), NOT reset back to 2
+      const initAfter = ActivityInitResponseSchema.parse(
+        (
+          await app2.inject({
+            method: "GET",
+            url: `/api/activities/${wheelId}/init`,
+            headers,
+          })
+        ).json(),
+      );
+      const stockMap = new Map<string, number | null>(
+        initAfter.prizeInventory.map((item) => [item.prizeId, item.remainingStock]),
+      );
+      expect(stockMap.get("p-code")).toBe(1);
+      expect(stockMap.get("p-lead")).toBe(1);
+      expect(initAfter.quota.remainingPlaysToday).toBe(3);
+
+      // Lead validation failure then valid submission
+      const badLeadRes = await app2.inject({
+        method: "POST",
+        url: `/api/prizes/${leadRecordId}/lead`,
+        headers,
+        payload: { lead: { name: "张三" } },
+      });
+      expect(badLeadRes.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(badLeadRes.json()).code).toBe(
+        "LEAD_VALIDATION_FAILED",
+      );
+
+      const okLeadRes = await app2.inject({
+        method: "POST",
+        url: `/api/prizes/${leadRecordId}/lead`,
+        headers,
+        payload: { lead: { name: "张三", phone: "13800138000" } },
+      });
+      expect(okLeadRes.statusCode).toBe(200);
+      expect(SubmitLeadResponseSchema.parse(okLeadRes.json()).record.status).toBe(
+        "lead_submitted",
+      );
+
+      // Redeem verification once succeeds, twice conflicts with 409
+      const verify1 = await app2.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        payload: { code: issuedCode, operatorId: "op_docker" },
+      });
+      expect(verify1.statusCode).toBe(200);
+      expect(VerifyRedeemResponseSchema.parse(verify1.json()).record.status).toBe(
+        "redeemed",
+      );
+
+      const verify2 = await app2.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        payload: { code: issuedCode, operatorId: "op_docker" },
+      });
+      expect(verify2.statusCode).toBe(409);
+      expect(ApiErrorSchema.parse(verify2.json()).code).toBe(
+        "REDEEM_CODE_ALREADY_REDEEMED",
+      );
+
+      // My prizes reflects both updated statuses
+      const myPrizes = MyPrizesResponseSchema.parse(
+        (
+          await app2.inject({
+            method: "GET",
+            url: `/api/activities/${wheelId}/my-prizes`,
+            headers,
+          })
+        ).json(),
+      );
+      expect(myPrizes.records).toHaveLength(2);
+    } finally {
+      await app2.close();
+    }
+  });
+
+  it("enforces anti-cheat, score threshold, and leaderboard ranking in Postgres", async () => {
+    const catchActivity = makeTestActivity({
+      activityId: catchId,
+      engineId: "falling-catch",
+      minScoreToDraw: 80,
+      prizes: [
+        {
+          prizeId: "p-miss",
+          kind: "none",
+          name: "谢谢参与",
+          imageUrl: "/assets/miss.png",
+          weight: 100,
+        },
+      ],
+    });
+
+    const store = new PostgresRedisGameStore({
+      databaseUrl: DATABASE_URL,
+      redisUrl: REDIS_URL,
+      keyPrefix,
+      activities: [catchActivity],
+    });
+    await store.initialize();
+    const app = await createApiServer({ store, ownStore: true });
+
+    try {
+      const headers = {
+        "x-participant-id": `u_catch_${runId}`,
+        "x-participant-name": encodeURIComponent("接物达人"),
+        "x-host-env": "douyin",
+      };
+
+      const sess1 = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/activities/${catchId}/sessions`,
+            headers,
+            payload: {},
+          })
+        ).json(),
+      );
+
+      // Anti-cheat rejects impossibly fast score
+      const cheatRes = await app.inject({
+        method: "POST",
+        url: `/api/sessions/${sess1.sessionId}/finish`,
+        headers,
+        payload: { playToken: sess1.playToken, score: 120, durationMs: 200 },
+      });
+      expect(cheatRes.statusCode).toBe(400);
+
+      // Low score finishes but blocks draw
+      const lowRes = FinishSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/sessions/${sess1.sessionId}/finish`,
+            headers,
+            payload: { playToken: sess1.playToken, score: 40, durationMs: 5000 },
+          })
+        ).json(),
+      );
+      expect(lowRes.eligibleForDraw).toBe(false);
+
+      const blockedDraw = await app.inject({
+        method: "POST",
+        url: `/api/activities/${catchId}/draws`,
+        headers,
+        payload: {
+          idempotencyKey: `idemp_low_${runId}`,
+          sessionId: sess1.sessionId,
+          playToken: sess1.playToken,
+        },
+      });
+      expect(blockedDraw.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(blockedDraw.json()).code).toBe(
+        "SCORE_THRESHOLD_NOT_MET",
+      );
+
+      // Passing score updates leaderboard and unlocks draw
+      const sess2 = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/activities/${catchId}/sessions`,
+            headers,
+            payload: {},
+          })
+        ).json(),
+      );
+      const passRes = FinishSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/sessions/${sess2.sessionId}/finish`,
+            headers,
+            payload: { playToken: sess2.playToken, score: 150, durationMs: 12000 },
+          })
+        ).json(),
+      );
+      expect(passRes.eligibleForDraw).toBe(true);
+      expect(passRes.bestScore).toBe(150);
+      expect(passRes.rank).toBe(1);
+
+      const board = LeaderboardResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: `/api/activities/${catchId}/leaderboard`,
+            headers,
+          })
+        ).json(),
+      );
+      expect(board.entries[0]?.score).toBe(150);
+      expect(board.self?.rank).toBe(1);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("handles 100 concurrent participants competing for 10 stock with zero oversell in both Redis and Postgres", async () => {
+    const stressActivity = makeTestActivity({
+      activityId: stressId,
+      engineId: "wheel-lottery",
+      prizes: [
+        {
+          prizeId: "stress-code",
+          kind: "redeem_code",
+          name: "限量兑换码",
+          imageUrl: "/assets/code.png",
+          weight: 60,
+          totalStock: 6,
+          instructions: "限量测试",
+          expiresAt: "2028-12-31T23:59:59+08:00",
+        },
+        {
+          prizeId: "stress-lead",
+          kind: "lead_capture",
+          name: "限量礼盒",
+          imageUrl: "/assets/lead.png",
+          weight: 40,
+          totalStock: 4,
+          requiredFields: ["name", "phone"],
+        },
+        {
+          prizeId: "stress-miss",
+          kind: "none",
+          name: "谢谢参与",
+          imageUrl: "/assets/miss.png",
+          weight: 1,
+        },
+      ],
+    });
+
+    const store = new PostgresRedisGameStore({
+      databaseUrl: DATABASE_URL,
+      redisUrl: REDIS_URL,
+      keyPrefix,
+      activities: [stressActivity],
+    });
+    await store.initialize();
+    const app = await createApiServer({ store, ownStore: true });
+
+    const verifyPool = new Pool({ connectionString: DATABASE_URL });
+    const verifyRedis = new Redis(REDIS_URL);
+
+    try {
+      const results = await Promise.all(
+        Array.from({ length: 100 }, async (_, idx) => {
+          const headers = {
+            "x-participant-id": `u_stress_${runId}_${idx}`,
+            "x-participant-name": encodeURIComponent(`并发用户${idx}`),
+            "x-host-env": "company_app",
+          };
+          const sessRes = await app.inject({
+            method: "POST",
+            url: `/api/activities/${stressId}/sessions`,
+            headers,
+            payload: {},
+          });
+          expect(sessRes.statusCode).toBe(200);
+          const sess = CreateSessionResponseSchema.parse(sessRes.json());
+
+          const drawRes = await app.inject({
+            method: "POST",
+            url: `/api/activities/${stressId}/draws`,
+            headers,
+            payload: {
+              idempotencyKey: `idemp_stress_${runId}_${idx}`,
+              sessionId: sess.sessionId,
+              playToken: sess.playToken,
+            },
+          });
+          expect(drawRes.statusCode).toBe(200);
+          return DrawResponseSchema.parse(drawRes.json());
+        }),
+      );
+
+      const wins = results.filter((item) => item.outcome.kind === "win");
+      const codeWins = wins.filter(
+        (item) =>
+          item.outcome.kind === "win" && item.outcome.record.kind === "redeem_code",
+      );
+      const leadWins = wins.filter(
+        (item) =>
+          item.outcome.kind === "win" && item.outcome.record.kind === "lead_capture",
+      );
+      const uniqueCodes = new Set(
+        codeWins.map((item) =>
+          item.outcome.kind === "win" && item.outcome.record.status === "issued"
+            ? item.outcome.record.redeemCode
+            : "",
+        ),
+      );
+
+      expect(wins).toHaveLength(10);
+      expect(codeWins).toHaveLength(6);
+      expect(leadWins).toHaveLength(4);
+      expect(uniqueCodes.size).toBe(6);
+
+      // Verify zero oversell directly in PostgreSQL
+      const pgInv = await verifyPool.query(
+        `SELECT prize_id, remaining_stock FROM prize_inventory WHERE activity_id = $1`,
+        [stressId],
+      );
+      for (const row of pgInv.rows) {
+        expect(Number(row.remaining_stock)).toBe(0);
+      }
+
+      // Verify zero oversell directly in Redis stock hash
+      const redisStock = await verifyRedis.hgetall(`${keyPrefix}:stock:${stressId}`);
+      expect(Number(redisStock["stress-code"])).toBe(0);
+      expect(Number(redisStock["stress-lead"])).toBe(0);
+    } finally {
+      await Promise.allSettled([verifyRedis.quit(), verifyPool.end(), app.close()]);
+    }
+  }, 30000);
+});
