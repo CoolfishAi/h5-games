@@ -87,19 +87,10 @@ type ThemeColorRole =
   | "pointer";
 
 const COLOR_SLOT_ROLE_MAP: Readonly<Record<string, ThemeColorRole>> = {
-  primaryColor: "primary",
   themePrimary: "primary",
   accentColor: "accent",
-  themeSecondary: "accent",
-  secondaryColor: "accent",
   themeBgTop: "bgTop",
-  bgTop: "bgTop",
-  bgTopColor: "bgTop",
-  backgroundTop: "bgTop",
   themeBgBottom: "bgBottom",
-  bgBottom: "bgBottom",
-  bgBottomColor: "bgBottom",
-  backgroundBottom: "bgBottom",
   rimColor: "rim",
   pointerColor: "pointer",
 };

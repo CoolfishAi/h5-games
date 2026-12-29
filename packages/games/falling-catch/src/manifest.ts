@@ -122,7 +122,7 @@ export function resolveFallingCatchSkin(
     themePrimary: pickNonEmpty(
       skin,
       "themePrimary",
-      pickNonEmpty(skin, "primaryColor", DEFAULT_FALLING_CATCH_SKIN.themePrimary),
+      DEFAULT_FALLING_CATCH_SKIN.themePrimary,
     ),
     themeBgTop: pickNonEmpty(
       skin,

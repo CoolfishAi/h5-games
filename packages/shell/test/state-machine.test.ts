@@ -37,8 +37,8 @@ function makeInitResponse(engineId: "wheel-lottery" | "falling-catch") {
       startsAt: ISO_START,
       endsAt: ISO_END,
       skin: {
-        primaryColor: "#E63946",
         themePrimary: "#D62828",
+        themeBgTop: "#780000",
       },
       rules: {
         maxPlaysPerDay: 3,
@@ -322,15 +322,15 @@ describe("shellReducer discriminated state machine", () => {
     // Live skin patch merges without altering state phase
     state = shellReducer(state, {
       type: "apply_skin_patch",
-      skin: { primaryColor: "#1E40AF", centerButtonText: "测试换皮" },
+      skin: { themePrimary: "#1E40AF", centerButtonText: "测试换皮" },
     });
     expect(state.kind).toBe("ready");
     if (state.kind !== "ready") {
       throw new Error("Expected ready state");
     }
-    expect(state.data.activity.skin.primaryColor).toBe("#1E40AF");
+    expect(state.data.activity.skin.themePrimary).toBe("#1E40AF");
     expect(state.data.activity.skin.centerButtonText).toBe("测试换皮");
-    expect(state.data.activity.skin.themePrimary).toBe("#D62828");
+    expect(state.data.activity.skin.themeBgTop).toBe("#780000");
 
     // Toggle mute
     state = shellReducer(state, { type: "toggle_mute" });

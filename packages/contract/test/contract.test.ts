@@ -60,7 +60,7 @@ function makeValidSnapshotInput() {
     startsAt: ISO_START,
     endsAt: ISO_END,
     skin: {
-      primaryColor: "#E63946",
+      themePrimary: "#E63946",
       bgImage: "/assets/spring-bg.png",
     },
     rules: {
@@ -319,7 +319,7 @@ describe("domain schemas and lead validation", () => {
     const skinPatch = EditorPreviewMessageSchema.parse({
       source: "h5-games-editor",
       type: "skin_patch",
-      skin: { primaryColor: "#112233" },
+      skin: { themePrimary: "#112233" },
     });
     expect(skinPatch.type).toBe("skin_patch");
 

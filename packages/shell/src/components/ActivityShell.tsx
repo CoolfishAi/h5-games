@@ -544,10 +544,7 @@ export function ActivityShell(props: ActivityShellProps) {
     };
   }, []);
 
-  const primaryColor =
-    activeActivity?.skin.primaryColor ??
-    activeActivity?.skin.themePrimary ??
-    "#D62828";
+  const primaryColor = activeActivity?.skin.themePrimary ?? "#D62828";
   const bgTop = activeActivity?.skin.themeBgTop ?? "#660708";
   const bgBottom = activeActivity?.skin.themeBgBottom ?? "#220505";
 

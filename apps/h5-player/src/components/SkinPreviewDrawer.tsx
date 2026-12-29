@@ -24,7 +24,7 @@ const WHEEL_PRESETS: readonly SkinPreset[] = [
     label: "新春红金",
     swatch: "#E63946",
     skin: {
-      primaryColor: "#E63946",
+      themePrimary: "#E63946",
       accentColor: "#FFD166",
       rimColor: "#9B1C1C",
       pointerColor: "#FF9F1C",
@@ -37,7 +37,7 @@ const WHEEL_PRESETS: readonly SkinPreset[] = [
     label: "尊享星夜",
     swatch: "#312E81",
     skin: {
-      primaryColor: "#4338CA",
+      themePrimary: "#4338CA",
       accentColor: "#FCD34D",
       rimColor: "#1E1B4B",
       pointerColor: "#F59E0B",
@@ -50,7 +50,7 @@ const WHEEL_PRESETS: readonly SkinPreset[] = [
     label: "春日森语",
     swatch: "#059669",
     skin: {
-      primaryColor: "#059669",
+      themePrimary: "#059669",
       accentColor: "#FDE68A",
       rimColor: "#065F46",
       pointerColor: "#F97316",
@@ -107,30 +107,13 @@ function isHexColor(value: string): boolean {
   return /^#[0-9a-fA-F]{6}$/.test(value);
 }
 
-const SLOT_ALIASES: Readonly<Record<string, string>> = {
-  primaryColor: "themePrimary",
-  accentColor: "themeSecondary",
-  rimColor: "themeBgTop",
-  centerButtonText: "buttonLabel",
-};
-
 function readInitialSlotValue(
   skin: Readonly<Record<string, string>>,
   key: string,
   defaultValue: string,
 ): string {
   const direct = skin[key]?.trim();
-  if (direct && direct.length > 0) {
-    return direct;
-  }
-  const alias = SLOT_ALIASES[key];
-  if (alias) {
-    const aliasVal = skin[alias]?.trim();
-    if (aliasVal && aliasVal.length > 0) {
-      return aliasVal;
-    }
-  }
-  return defaultValue;
+  return direct && direct.length > 0 ? direct : defaultValue;
 }
 
 export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {

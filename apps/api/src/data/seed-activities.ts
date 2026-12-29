@@ -41,11 +41,12 @@ const SPRING_WHEEL_ACTIVITY: ActivitySnapshot = ActivitySnapshotSchema.parse({
   endsAt: "2028-12-31T23:59:59+08:00",
   skin: {
     themePrimary: "#e11d48",
-    themeSecondary: "#f59e0b",
+    accentColor: "#f59e0b",
     themeBgTop: "#9f1239",
     themeBgBottom: "#4c0519",
+    rimColor: "#9b1c1c",
     pointerColor: "#fbbf24",
-    buttonLabel: "开始抽奖",
+    centerButtonText: "开始抽奖",
   },
   rules: {
     maxPlaysPerDay: 5,
