@@ -289,17 +289,20 @@ export function mapLeaderboardRow(row: unknown): LeaderboardEntry {
   });
 }
 
+export const LuaDrawDecisionSchema = z.object({
+  sessionId: z.string(),
+  drawId: z.string(),
+  idempotencyKey: z.string(),
+  prizeId: z.string().nullable(),
+  kind: z.enum(["none", "redeem_code", "lead_capture"]),
+  remainingPlaysToday: z.number().int().nonnegative(),
+});
+export type LuaDrawDecision = z.infer<typeof LuaDrawDecisionSchema>;
+
 export const LuaDrawResultSchema = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("REPLAY"),
-    payload: z.object({
-      sessionId: z.string(),
-      drawId: z.string(),
-      idempotencyKey: z.string(),
-      prizeId: z.string().nullable(),
-      kind: z.string(),
-      remainingPlaysToday: z.number().int().nonnegative(),
-    }),
+    payload: LuaDrawDecisionSchema,
   }),
   z.object({
     status: z.literal("CONFLICT"),
@@ -309,14 +312,8 @@ export const LuaDrawResultSchema = z.discriminatedUnion("status", [
     status: z.literal("REJECT"),
     code: z.literal("NO_PLAYS_LEFT"),
   }),
-  z.object({
+  LuaDrawDecisionSchema.extend({
     status: z.literal("OK"),
-    sessionId: z.string(),
-    drawId: z.string(),
-    idempotencyKey: z.string(),
-    prizeId: z.string().nullable(),
-    kind: z.enum(["none", "redeem_code", "lead_capture"]),
-    remainingPlaysToday: z.number().int().nonnegative(),
   }),
 ]);
 export type LuaDrawResult = z.infer<typeof LuaDrawResultSchema>;
