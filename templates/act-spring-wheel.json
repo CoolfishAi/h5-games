@@ -1,0 +1,75 @@
+{
+  "activityId": "act-spring-wheel",
+  "title": "幸运大转盘 · 春季福利",
+  "subtitle": "每日5次抽奖机会，定制礼盒与瑞幸咖啡券等你赢",
+  "engineId": "wheel-lottery",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "primaryColor": "#E11D48",
+    "accentColor": "#FFD166",
+    "rimColor": "#9B1C1C",
+    "pointerColor": "#FBBF24",
+    "centerButtonText": "立即抽奖"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "每人每日可参与抽奖 5 次，次日零点自动重置次数。",
+      "抽中实物礼盒请及时填写领奖信息，工作人员将在3个工作日内联系发放。",
+      "抽中电子兑换码请在有效期内核销，每个兑换码仅限使用一次。"
+    ]
+  },
+  "share": {
+    "title": "幸运大转盘 · 春季福利",
+    "description": "每日5次抽奖机会，定制礼盒与瑞幸咖啡券等你赢",
+    "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23E11D48%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23FFD166%22%20opacity%3D%220.24%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E7%A6%8F%3C%2Ftext%3E%3C%2Fsvg%3E"
+  },
+  "prizes": [
+    {
+      "prizeId": "act-spring-wheel-giftbox",
+      "name": "一等奖 定制礼盒",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23E11D48%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23FFD166%22%20opacity%3D%220.24%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E7%A4%BC%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 10,
+      "kind": "lead_capture",
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "act-spring-wheel-coffee",
+      "name": "二等奖 精品咖啡券",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%239B1C1C%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23FFD166%22%20opacity%3D%220.24%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E5%92%96%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 25,
+      "kind": "redeem_code",
+      "totalStock": 50,
+      "instructions": "凭兑换码到指定核销台或合作门店出示领取",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "act-spring-wheel-voucher",
+      "name": "三等奖 30元满减券",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%239F1239%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23FBBF24%22%20opacity%3D%220.24%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E5%88%B8%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 35,
+      "kind": "redeem_code",
+      "totalStock": 100,
+      "instructions": "下单结算时输入兑换码即可立减30元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "act-spring-wheel-thanks",
+      "name": "谢谢参与",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23475569%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23CBD5E1%22%20opacity%3D%220.24%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E8%B0%A2%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 30,
+      "kind": "none"
+    }
+  ],
+  "engineParams": {
+    "spinDurationMs": 3600,
+    "minSpins": 5
+  }
+}

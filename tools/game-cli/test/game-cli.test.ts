@@ -1,0 +1,521 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+import { afterEach, describe, expect, it } from "vitest";
+import { ActivitySnapshotSchema } from "@h5-games/contract";
+import { runCli } from "../src/cli.js";
+import {
+  runNewGame,
+  runNewTemplate,
+  runValidate,
+  type ValidationReport,
+} from "../src/index.js";
+
+const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
+const MONOREPO_ROOT = path.resolve(THIS_DIR, "../../..");
+
+const tempDirs: string[] = [];
+
+function createTempWorkspace(): string {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "h5-games-cli-test-"));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+function typecheckGeneratedGameFiles(gameDir: string): readonly string[] {
+  const entryFiles = [
+    path.join(gameDir, "src", "manifest.ts"),
+    path.join(gameDir, "src", "index.ts"),
+  ];
+
+  const compilerOptions: ts.CompilerOptions = {
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
+    strict: true,
+    noUncheckedIndexedAccess: true,
+    isolatedModules: true,
+    skipLibCheck: true,
+    noEmit: true,
+    baseUrl: MONOREPO_ROOT,
+    paths: {
+      "@h5-games/contract": ["packages/contract/src/index.ts"],
+      "@h5-games/canvas-kit": ["packages/canvas-kit/src/index.ts"],
+      zod: ["packages/contract/node_modules/zod/index.d.ts"],
+    },
+  };
+
+  const program = ts.createProgram(entryFiles, compilerOptions);
+  const diagnostics = ts
+    .getPreEmitDiagnostics(program)
+    .filter((diagnostic) => {
+      if (!diagnostic.file) {
+        return true;
+      }
+      return path
+        .resolve(diagnostic.file.fileName)
+        .startsWith(path.resolve(gameDir));
+    });
+
+  return diagnostics.map((diagnostic) => {
+    const message = ts.flattenDiagnosticMessageText(
+      diagnostic.messageText,
+      "\n",
+    );
+    if (!diagnostic.file || diagnostic.start === undefined) {
+      return message;
+    }
+    const { line, character } =
+      diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start);
+    return `${path.basename(diagnostic.file.fileName)}:${line + 1}:${character + 1} ${message}`;
+  });
+}
+
+describe("new-game command", () => {
+  it("generates a strict-TS DOM lottery package and guards against accidental overwrite without --force", async () => {
+    const root = createTempWorkspace();
+
+    const first = await runNewGame({
+      id: "lucky-card",
+      name: "幸运翻牌",
+      mode: "lottery",
+      renderer: "dom",
+      root,
+    });
+
+    expect(first.ok).toBe(true);
+    if (!first.ok) {
+      return;
+    }
+
+    expect(first.packageName).toBe("@h5-games/game-lucky-card");
+    expect(first.files).toEqual([
+      "packages/games/lucky-card/package.json",
+      "packages/games/lucky-card/tsconfig.json",
+      "packages/games/lucky-card/src/manifest.ts",
+      "packages/games/lucky-card/src/index.ts",
+      "packages/games/lucky-card/test/lucky-card.test.ts",
+    ]);
+    expect(first.nextSteps.some((step) => step.includes("apps/h5-player"))).toBe(
+      true,
+    );
+
+    const pkgRaw = await readFile(
+      path.join(first.targetDir, "package.json"),
+      "utf8",
+    );
+    const pkg = JSON.parse(pkgRaw);
+    expect(pkg.name).toBe("@h5-games/game-lucky-card");
+    expect(pkg.type).toBe("module");
+    expect(pkg.exports["."].default).toBe("./src/index.ts");
+    expect(pkg.dependencies["@h5-games/contract"]).toBe("workspace:*");
+    expect(pkg.dependencies["@h5-games/canvas-kit"]).toBeUndefined();
+
+    const manifestSource = await readFile(
+      path.join(first.targetDir, "src", "manifest.ts"),
+      "utf8",
+    );
+    const indexSource = await readFile(
+      path.join(first.targetDir, "src", "index.ts"),
+      "utf8",
+    );
+    expect(manifestSource).not.toMatch(/\bas\s+/);
+    expect(indexSource).not.toMatch(/\bas\s+/);
+    expect(indexSource).not.toMatch(/:\s*any\b/);
+
+    expect(typecheckGeneratedGameFiles(first.targetDir)).toEqual([]);
+
+    // Running twice without --force must fail and NOT overwrite existing files
+    const sentinelPath = path.join(first.targetDir, "src", "manifest.ts");
+    await writeFile(sentinelPath, `${manifestSource}\n// sentinel\n`, "utf8");
+
+    const duplicate = await runNewGame({
+      id: "lucky-card",
+      name: "覆盖测试",
+      mode: "score",
+      renderer: "dom",
+      root,
+    });
+    expect(duplicate.ok).toBe(false);
+    if (!duplicate.ok) {
+      expect(duplicate.code).toBe("TARGET_EXISTS");
+    }
+    const preserved = await readFile(sentinelPath, "utf8");
+    expect(preserved).toContain("// sentinel");
+
+    // Passing --force overwrites cleanly
+    const forced = await runNewGame({
+      id: "lucky-card",
+      name: "翻牌升级版",
+      mode: "score",
+      renderer: "dom",
+      root,
+      force: true,
+    });
+    expect(forced.ok).toBe(true);
+    const overwritten = await readFile(sentinelPath, "utf8");
+    expect(overwritten).not.toContain("// sentinel");
+    expect(overwritten).toContain("翻牌升级版");
+    expect(typecheckGeneratedGameFiles(first.targetDir)).toEqual([]);
+  });
+
+  it("generates a strict-TS Canvas2D score package wired with @h5-games/canvas-kit", async () => {
+    const root = createTempWorkspace();
+
+    const result = await runNewGame({
+      id: "meteor-dash",
+      name: "流星冲刺",
+      mode: "score",
+      renderer: "canvas2d",
+      root,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+
+    const pkgRaw = await readFile(
+      path.join(result.targetDir, "package.json"),
+      "utf8",
+    );
+    const pkg = JSON.parse(pkgRaw);
+    expect(pkg.dependencies["@h5-games/contract"]).toBe("workspace:*");
+    expect(pkg.dependencies["@h5-games/canvas-kit"]).toBe("workspace:*");
+
+    const indexSource = await readFile(
+      path.join(result.targetDir, "src", "index.ts"),
+      "utf8",
+    );
+    expect(indexSource).toContain("@h5-games/canvas-kit");
+    expect(indexSource).not.toMatch(/\bas\s+/);
+    expect(indexSource).not.toMatch(/:\s*any\b/);
+
+    expect(typecheckGeneratedGameFiles(result.targetDir)).toEqual([]);
+  });
+
+  it("rejects non-kebab-case engine ids", async () => {
+    const root = createTempWorkspace();
+
+    const invalid = await runNewGame({
+      id: "Invalid_Engine",
+      name: "非法引擎",
+      mode: "lottery",
+      root,
+    });
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) {
+      expect(invalid.code).toBe("INVALID_ENGINE_ID");
+    }
+  });
+});
+
+describe("new-template command", () => {
+  it("generates a schema-valid template matching a generated engine's skinSlots and fails on unknown engineId", async () => {
+    const root = createTempWorkspace();
+
+    const game = await runNewGame({
+      id: "ocean-drop",
+      name: "深海寻宝",
+      mode: "score",
+      renderer: "canvas2d",
+      root,
+    });
+    expect(game.ok).toBe(true);
+
+    const template = await runNewTemplate({
+      activityId: "act-ocean-summer",
+      engineId: "ocean-drop",
+      title: "夏日深海寻宝",
+      subtitle: "15秒收集珍珠赢清凉好礼",
+      theme: "ocean",
+      root,
+    });
+
+    expect(template.ok).toBe(true);
+    if (!template.ok) {
+      return;
+    }
+
+    expect(template.outputPath).toBe("templates/act-ocean-summer.json");
+    expect(template.snapshot.skin.themePrimary).toBe("#0284C7");
+    expect(template.snapshot.skin.themeBgTop).toBe("#0C4A6E");
+    expect(template.snapshot.rules.minScoreToDraw).toBeGreaterThan(0);
+
+    const diskContent = JSON.parse(
+      await readFile(path.join(root, template.outputPath), "utf8"),
+    );
+    expect(ActivitySnapshotSchema.safeParse(diskContent).success).toBe(true);
+
+    const missingEngine = await runNewTemplate({
+      activityId: "act-orphan",
+      engineId: "does-not-exist",
+      title: "缺失引擎",
+      root,
+    });
+    expect(missingEngine.ok).toBe(false);
+    if (!missingEngine.ok) {
+      expect(missingEngine.code).toBe("ENGINE_NOT_FOUND");
+      expect(missingEngine.message).toContain("does-not-exist");
+    }
+  });
+});
+
+describe("validate command", () => {
+  it("passes on a valid generated workspace and reports exact error codes & paths for broken templates", async () => {
+    const root = createTempWorkspace();
+
+    const domGame = await runNewGame({
+      id: "lucky-box",
+      name: "幸运盲盒",
+      mode: "lottery",
+      renderer: "dom",
+      root,
+    });
+    expect(domGame.ok).toBe(true);
+
+    const generated = await runNewTemplate({
+      activityId: "act-valid-box",
+      engineId: "lucky-box",
+      title: "盲盒盛典",
+      theme: "spring",
+      root,
+    });
+    expect(generated.ok).toBe(true);
+    if (!generated.ok) {
+      return;
+    }
+
+    const cleanReport = await runValidate({ root });
+    expect(cleanReport.ok).toBe(true);
+    expect(cleanReport.enginesChecked).toBe(1);
+    expect(cleanReport.templatesChecked).toBe(1);
+    expect(cleanReport.errors).toEqual([]);
+    expect(cleanReport.warnings).toEqual([]);
+
+    // Inject a required skin slot into lucky-box manifest to test MISSING_REQUIRED_SKIN_SLOT
+    const manifestPath = path.join(
+      root,
+      "packages",
+      "games",
+      "lucky-box",
+      "src",
+      "manifest.ts",
+    );
+    const originalManifest = await readFile(manifestPath, "utf8");
+    const manifestWithRequiredSlot = originalManifest.replace(
+      "skinSlots: [",
+      `skinSlots: [
+      {
+        key: "brandBadge",
+        label: "品牌角标",
+        type: "image",
+        required: true,
+        defaultValue: "",
+      },`,
+    );
+    await writeFile(manifestPath, manifestWithRequiredSlot, "utf8");
+
+    const baseTemplate = JSON.parse(
+      await readFile(
+        path.join(root, "templates", "act-valid-box.json"),
+        "utf8",
+      ),
+    );
+
+    // Fix act-valid-box with valid required brandBadge so only our broken fixture templates trigger specific errors
+    baseTemplate.skin.brandBadge = "https://cdn.example.com/badge.png";
+    await writeFile(
+      path.join(root, "templates", "act-valid-box.json"),
+      JSON.stringify(baseTemplate, null, 2),
+      "utf8",
+    );
+
+    // 1. Invalid hex color in a template skin slot
+    const badColor = structuredClone(baseTemplate);
+    badColor.activityId = "act-bad-color";
+    badColor.skin.themePrimary = "not-a-hex-color";
+    await writeFile(
+      path.join(root, "templates", "act-bad-color.json"),
+      JSON.stringify(badColor, null, 2),
+      "utf8",
+    );
+
+    // 2. Missing required skin slot
+    const missingSlot = structuredClone(baseTemplate);
+    missingSlot.activityId = "act-missing-slot";
+    delete missingSlot.skin.brandBadge;
+    await writeFile(
+      path.join(root, "templates", "act-missing-slot.json"),
+      JSON.stringify(missingSlot, null, 2),
+      "utf8",
+    );
+
+    // 3. Unknown engineId
+    const unknownEngine = structuredClone(baseTemplate);
+    unknownEngine.activityId = "act-unknown-engine";
+    unknownEngine.engineId = "ghost-engine";
+    await writeFile(
+      path.join(root, "templates", "act-unknown-engine.json"),
+      JSON.stringify(unknownEngine, null, 2),
+      "utf8",
+    );
+
+    // 4. endsAt <= startsAt
+    const badTimeRange = structuredClone(baseTemplate);
+    badTimeRange.activityId = "act-bad-time";
+    badTimeRange.startsAt = "2027-06-01T00:00:00+08:00";
+    badTimeRange.endsAt = "2027-06-01T00:00:00+08:00";
+    await writeFile(
+      path.join(root, "templates", "act-bad-time.json"),
+      JSON.stringify(badTimeRange, null, 2),
+      "utf8",
+    );
+
+    // 5. Zero total prize weight + unknown skin key warning
+    const zeroWeight = structuredClone(baseTemplate);
+    zeroWeight.activityId = "act-zero-weight";
+    zeroWeight.prizes = zeroWeight.prizes.map(
+      (prize: Record<string, unknown>) => ({ ...prize, weight: 0 }),
+    );
+    zeroWeight.skin.unlistedExtraKey = "hello";
+    await writeFile(
+      path.join(root, "templates", "act-zero-weight.json"),
+      JSON.stringify(zeroWeight, null, 2),
+      "utf8",
+    );
+
+    const brokenReport = await runValidate({ root });
+    expect(brokenReport.ok).toBe(false);
+    expect(brokenReport.templatesChecked).toBe(6);
+
+    expect(brokenReport.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "INVALID_SKIN_COLOR",
+          file: "templates/act-bad-color.json",
+          path: "skin.themePrimary",
+        }),
+        expect.objectContaining({
+          code: "MISSING_REQUIRED_SKIN_SLOT",
+          file: "templates/act-missing-slot.json",
+          path: "skin.brandBadge",
+        }),
+        expect.objectContaining({
+          code: "UNKNOWN_ENGINE_ID",
+          file: "templates/act-unknown-engine.json",
+          path: "engineId",
+        }),
+        expect.objectContaining({
+          code: "INVALID_ACTIVITY_TIME_RANGE",
+          file: "templates/act-bad-time.json",
+          path: "endsAt",
+        }),
+        expect.objectContaining({
+          code: "ZERO_TOTAL_PRIZE_WEIGHT",
+          file: "templates/act-zero-weight.json",
+          path: "prizes",
+        }),
+      ]),
+    );
+
+    expect(brokenReport.warnings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "UNKNOWN_SKIN_KEY",
+          file: "templates/act-zero-weight.json",
+          path: "skin.unlistedExtraKey",
+        }),
+      ]),
+    );
+  });
+
+  it("checks JS gzip bundle budget when --check-budget is enabled", async () => {
+    const root = createTempWorkspace();
+    const assetsDir = path.join(root, "apps", "h5-player", "dist", "assets");
+    await mkdir(assetsDir, { recursive: true });
+
+    // Create ~12 KB of incompressible pseudo-random JS data so gzip size > 5 KB
+    let payload = "";
+    let state = 1337;
+    for (let i = 0; i < 16000; i += 1) {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      payload += String.fromCharCode(65 + (state % 26));
+    }
+    await writeFile(
+      path.join(assetsDir, "index-bundle.js"),
+      `export const data = "${payload}";\n`,
+      "utf8",
+    );
+
+    const passReport = await runValidate({
+      root,
+      checkBudget: true,
+      maxJsGzipKb: 100,
+    });
+    expect(passReport.ok).toBe(true);
+    expect(passReport.budget?.withinBudget).toBe(true);
+    expect(passReport.budget?.totalGzipKb).toBeGreaterThan(5);
+
+    const failReport = await runValidate({
+      root,
+      checkBudget: true,
+      maxJsGzipKb: 2,
+    });
+    expect(failReport.ok).toBe(false);
+    expect(failReport.budget?.withinBudget).toBe(false);
+    expect(failReport.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: "BUNDLE_BUDGET_EXCEEDED" }),
+      ]),
+    );
+  });
+
+  it("supports CLI --json output and pnpm leading '--' separator", async () => {
+    const stdoutChunks: string[] = [];
+    const stderrChunks: string[] = [];
+
+    const exitCode = await runCli(
+      ["--", "validate", "--root", MONOREPO_ROOT, "--json"],
+      {
+        writeStdout: (text) => stdoutChunks.push(text),
+        writeStderr: (text) => stderrChunks.push(text),
+      },
+    );
+
+    expect(exitCode).toBe(0);
+    expect(stderrChunks).toEqual([]);
+
+    const report: ValidationReport = JSON.parse(stdoutChunks.join(""));
+    expect(report.ok).toBe(true);
+    expect(report.enginesChecked).toBeGreaterThanOrEqual(2);
+    expect(report.templatesChecked).toBeGreaterThanOrEqual(2);
+    expect(report.errors).toEqual([]);
+  });
+
+  it("validates the real monorepo cleanly with zero errors and zero warnings", async () => {
+    const report = await runValidate({
+      root: MONOREPO_ROOT,
+      strictWarnings: true,
+    });
+
+    expect(report.ok).toBe(true);
+    expect(report.enginesChecked).toBeGreaterThanOrEqual(2);
+    expect(report.templatesChecked).toBeGreaterThanOrEqual(2);
+    expect(report.errors).toEqual([]);
+    expect(report.warnings).toEqual([]);
+  });
+});
