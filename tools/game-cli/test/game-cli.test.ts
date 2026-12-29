@@ -713,4 +713,97 @@ describe("validate command", () => {
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
   });
+
+  it("enforces architecture boundaries and fails on forbidden game imports, direct network calls, legacy skin keys, and unwired engines", async () => {
+    const root = createTempWorkspace();
+
+    const game = await runNewGame({
+      id: "rogue-game",
+      name: "越界测试引擎",
+      mode: "lottery",
+      renderer: "dom",
+      root,
+    });
+    expect(game.ok).toBe(true);
+
+    const template = await runNewTemplate({
+      activityId: "act-rogue",
+      engineId: "rogue-game",
+      title: "越界测试活动",
+      root,
+    });
+    expect(template.ok).toBe(true);
+
+    // 1. Inject forbidden import, direct fetch, XMLHttpRequest, and legacy skin alias into game src
+    const indexPath = path.join(
+      root,
+      "packages",
+      "games",
+      "rogue-game",
+      "src",
+      "index.ts",
+    );
+    const originalIndex = await readFile(indexPath, "utf8");
+    await writeFile(
+      indexPath,
+      [
+        `import { ActivityShell } from "@h5-games/shell";`,
+        `export const _unusedRef = ActivityShell;`,
+        `export async function badFetch() { return fetch("/api/draw"); }`,
+        `export function badXhr() { return new XMLHttpRequest(); }`,
+        `export const SLOT_ALIASES = { primaryColor: "themePrimary" };`,
+        originalIndex,
+      ].join("\n"),
+      "utf8",
+    );
+
+    // 2. Inject legacy skin key into template JSON
+    const templatePath = path.join(root, "templates", "act-rogue.json");
+    const tplJson = JSON.parse(await readFile(templatePath, "utf8"));
+    tplJson.skin.themeSecondary = "#FFD166";
+    await writeFile(templatePath, JSON.stringify(tplJson, null, 2), "utf8");
+
+    // 3. Create apps/h5-player/package.json missing @h5-games/game-rogue-game
+    const playerDir = path.join(root, "apps", "h5-player");
+    await mkdir(playerDir, { recursive: true });
+    await writeFile(
+      path.join(playerDir, "package.json"),
+      JSON.stringify({
+        name: "@h5-games/h5-player",
+        dependencies: {
+          "@h5-games/contract": "workspace:*",
+        },
+      }),
+      "utf8",
+    );
+
+    const report = await runValidate({ root });
+    expect(report.ok).toBe(false);
+    expect(report.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "FORBIDDEN_GAME_IMPORT",
+          file: "packages/games/rogue-game/src/index.ts",
+        }),
+        expect.objectContaining({
+          code: "FORBIDDEN_GAME_NETWORK",
+          file: "packages/games/rogue-game/src/index.ts",
+        }),
+        expect.objectContaining({
+          code: "FORBIDDEN_LEGACY_SKIN_KEY",
+          file: "packages/games/rogue-game/src/index.ts",
+        }),
+        expect.objectContaining({
+          code: "FORBIDDEN_LEGACY_SKIN_KEY",
+          file: "templates/act-rogue.json",
+          path: "skin.themeSecondary",
+        }),
+        expect.objectContaining({
+          code: "ENGINE_NOT_WIRED_IN_PLAYER",
+          file: "apps/h5-player/package.json",
+          path: "dependencies.@h5-games/game-rogue-game",
+        }),
+      ]),
+    );
+  });
 });

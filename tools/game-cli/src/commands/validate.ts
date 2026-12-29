@@ -7,6 +7,10 @@ import {
   z,
   type ActivitySnapshot,
 } from "@h5-games/contract";
+import {
+  LEGACY_SKIN_KEYS,
+  runArchitectureBoundaryChecks,
+} from "../boundary-checks.js";
 import { pathExists, resolveRepoRoot, toPosixRelative } from "../fs-utils.js";
 import {
   discoverEngineManifests,
@@ -82,6 +86,15 @@ function validateManifestIntegrity(params: {
       const slot = manifest.skinSlots[index];
       if (!slot) {
         continue;
+      }
+
+      if (LEGACY_SKIN_KEYS.has(slot.key)) {
+        errors.push({
+          code: "FORBIDDEN_LEGACY_SKIN_KEY",
+          file,
+          path: `skinSlots.${index}.key`,
+          message: `Legacy skin slot key "${slot.key}" is forbidden. Use canonical skin tokens (themePrimary, accentColor, themeBgTop, themeBgBottom) or engine-specific slots.`,
+        });
       }
 
       if (seenSlotKeys.has(slot.key)) {
@@ -331,7 +344,14 @@ async function validateSingleTemplate(params: {
   }
 
   for (const key of Object.keys(snapshot.skin)) {
-    if (!slotByKey.has(key)) {
+    if (LEGACY_SKIN_KEYS.has(key)) {
+      errors.push({
+        code: "FORBIDDEN_LEGACY_SKIN_KEY",
+        file,
+        path: `skin.${key}`,
+        message: `Legacy skin key "${key}" is forbidden in templates. Use canonical skin tokens (themePrimary, accentColor, themeBgTop, themeBgBottom).`,
+      });
+    } else if (!slotByKey.has(key)) {
       warnings.push({
         code: "UNKNOWN_SKIN_KEY",
         file,
@@ -679,6 +699,12 @@ export async function runValidate(
     manifests: discovery.manifests,
   });
   errors.push(...integrity.errors);
+
+  const boundaryErrors = await runArchitectureBoundaryChecks({
+    root,
+    manifests: discovery.manifests,
+  });
+  errors.push(...boundaryErrors);
 
   const templatesDir = path.join(root, "templates");
   let templatesChecked = 0;
