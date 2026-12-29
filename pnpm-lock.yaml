@@ -60,6 +60,15 @@ importers:
       '@h5-games/game-falling-catch':
         specifier: workspace:*
         version: link:../../packages/games/falling-catch
+      '@h5-games/game-grid-lottery':
+        specifier: workspace:*
+        version: link:../../packages/games/grid-lottery
+      '@h5-games/game-quiz-standard':
+        specifier: workspace:*
+        version: link:../../packages/games/quiz-standard
+      '@h5-games/game-scratch-card':
+        specifier: workspace:*
+        version: link:../../packages/games/scratch-card
       '@h5-games/game-wheel-lottery':
         specifier: workspace:*
         version: link:../../packages/games/wheel-lottery
@@ -118,6 +127,48 @@ importers:
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
   packages/games/falling-catch:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/grid-lottery:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/quiz-standard:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/scratch-card:
     dependencies:
       '@h5-games/canvas-kit':
         specifier: workspace:*

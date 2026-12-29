@@ -1,0 +1,58 @@
+{
+  "activityId": "act-lucky-scratch",
+  "title": "幸运刮刮乐 · 刮出大奖",
+  "subtitle": "Canvas 2D 金属涂层触控刮奖，刮开超 42% 自动揭晓好礼",
+  "engineId": "scratch-card",
+  "status": "active",
+  "startsAt": "2025-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#D97706",
+    "accentColor": "#FDE047",
+    "foilColor": "#94A3B8",
+    "foilText": "滑动刮开涂层赢大奖",
+    "themeBgTop": "#7C2D12",
+    "themeBgBottom": "#1C1917"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "点击卡面或下方抽奖按钮锁定本局奖品后，用手指或鼠标涂抹刮开银色涂层。",
+      "刮开面积超过 42% 或点击一键刮开按钮即刻揭晓结果并进入领奖流程。"
+    ]
+  },
+  "share": {
+    "title": "幸运刮刮乐 · 刮出大奖",
+    "description": "指尖轻刮赢现金抵用券与实体好礼，每日5张免费刮刮卡！",
+    "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23d97706%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23fde047%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E5%88%AE%3C%2Ftext%3E%3C%2Fsvg%3E"
+  },
+  "prizes": [
+    {
+      "prizeId": "prize-scratch-gold",
+      "kind": "lead_capture",
+      "name": "头奖 定制保温杯礼盒",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23b45309%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23fde68a%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E9%87%91%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 12,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "prize-scratch-cinema",
+      "kind": "redeem_code",
+      "name": "双人电影通兑码",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23be123c%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23fda4af%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E5%BD%B1%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 38,
+      "totalStock": 30,
+      "instructions": "凭兑换码到合作影院或线上票务页兑换2张电影票",
+      "expiresAt": "2027-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "prize-scratch-miss",
+      "kind": "none",
+      "name": "好运就在下一张",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23475569%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23cbd5e1%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E8%BF%90%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 50
+    }
+  ],
+  "engineParams": {}
+}

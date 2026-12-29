@@ -76,6 +76,7 @@ export function loadTemplateActivities(
 export function createSeedLeaderboard(): readonly SeedLeaderboardRecord[] {
   const redpacketId = parseActivityId("act-redpacket-rain");
   const mooncakeId = parseActivityId("act-midautumn-mooncake");
+  const quizId = parseActivityId("act-knowledge-quiz");
 
   return [
     {
@@ -133,6 +134,27 @@ export function createSeedLeaderboard(): readonly SeedLeaderboardRecord[] {
       displayName: "五仁月饼爱好者",
       score: 130,
       achievedAt: IsoDateTimeSchema.parse("2026-01-16T11:20:00+08:00"),
+    },
+    {
+      activityId: quizId,
+      participantId: ParticipantIdSchema.parse("seed_quiz_01"),
+      displayName: "百科全书林同学",
+      score: 175,
+      achievedAt: IsoDateTimeSchema.parse("2026-01-17T09:15:00+08:00"),
+    },
+    {
+      activityId: quizId,
+      participantId: ParticipantIdSchema.parse("seed_quiz_02"),
+      displayName: "答题小能手",
+      score: 140,
+      achievedAt: IsoDateTimeSchema.parse("2026-01-17T10:08:00+08:00"),
+    },
+    {
+      activityId: quizId,
+      participantId: ParticipantIdSchema.parse("seed_quiz_03"),
+      displayName: "冷静思考者",
+      score: 105,
+      achievedAt: IsoDateTimeSchema.parse("2026-01-17T11:42:00+08:00"),
     },
   ];
 }

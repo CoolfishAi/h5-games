@@ -28,6 +28,27 @@ function getEngineMeta(engineId: string): {
       icon: "🧧",
     };
   }
+  if (engineId === "quiz-standard") {
+    return {
+      label: "DOM 常规答题引擎",
+      accent: "linear-gradient(135deg, #1D4ED8 0%, #0284C7 100%)",
+      icon: "🧠",
+    };
+  }
+  if (engineId === "grid-lottery") {
+    return {
+      label: "九宫格 / 盲盒双态引擎",
+      accent: "linear-gradient(135deg, #B91C1C 0%, #D97706 100%)",
+      icon: "🎁",
+    };
+  }
+  if (engineId === "scratch-card") {
+    return {
+      label: "Canvas 2D 刮刮乐引擎",
+      accent: "linear-gradient(135deg, #B45309 0%, #CA8A04 100%)",
+      icon: "🎫",
+    };
+  }
   return {
     label: engineId,
     accent: "linear-gradient(135deg, #334155 0%, #0F172A 100%)",
@@ -39,6 +60,9 @@ function getActivityAccent(summary: ActivitySummary): string {
   if (summary.activityId.includes("mooncake")) {
     return "linear-gradient(135deg, #1E1B4B 0%, #B45309 100%)";
   }
+  if (summary.activityId.includes("blindbox")) {
+    return "linear-gradient(135deg, #5B21B6 0%, #DB2777 100%)";
+  }
   if (summary.activityId.includes("redpacket")) {
     return "linear-gradient(135deg, #991B1B 0%, #EA580C 100%)";
   }
@@ -49,6 +73,9 @@ function getActivityIcon(summary: ActivitySummary): string {
   if (summary.activityId.includes("mooncake")) {
     return "🥮";
   }
+  if (summary.activityId.includes("blindbox")) {
+    return "✨";
+  }
   return getEngineMeta(summary.engineId).icon;
 }
 
@@ -56,10 +83,10 @@ export function ActivityGallery(props: ActivityGalleryProps) {
   return (
     <section className="app-gallery">
       <div className="app-gallery-hero">
-        <div className="app-gallery-pill">M1 垂直切片 · 统一外壳 × 插件化游戏引擎</div>
+        <div className="app-gallery-pill">5 大核心引擎 × 统一营销外壳 × PostgreSQL + Redis 真库闭环</div>
         <h1 className="app-gallery-title">企业级 H5 互动营销活动广场</h1>
         <p className="app-gallery-desc">
-          同一套 <code>@h5-games/shell</code> 通用营销壳与 Canvas 2D 游戏内核，支持纯配置换皮、服务端权威抽奖、留资登记与兑换码防重放核销。
+          同一套 <code>@h5-games/shell</code> 通用营销壳驱动转盘、接物、答题、九宫格盲盒与刮刮乐五类引擎，支持纯配置换皮、服务端权威抽奖、留资登记与兑换码防重放核销。
         </p>
       </div>
 

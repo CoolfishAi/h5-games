@@ -103,6 +103,134 @@ const FALLING_CATCH_PRESETS: readonly SkinPreset[] = [
   },
 ];
 
+const QUIZ_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "科技蓝金",
+    swatch: "#2563EB",
+    skin: {
+      themePrimary: "#2563EB",
+      accentColor: "#F59E0B",
+      themeBgTop: "#1E3A8A",
+      themeBgBottom: "#0F172A",
+      cardBg: "#FFFFFF",
+      badgeText: "限时知识闯关",
+    },
+  },
+  {
+    label: "国风朱砂",
+    swatch: "#B91C1C",
+    skin: {
+      themePrimary: "#B91C1C",
+      accentColor: "#FBBF24",
+      themeBgTop: "#7F1D1D",
+      themeBgBottom: "#2A0808",
+      cardBg: "#FFFDF9",
+      badgeText: "文状元挑战赛",
+    },
+  },
+  {
+    label: "翡翠青绿",
+    swatch: "#059669",
+    skin: {
+      themePrimary: "#059669",
+      accentColor: "#FCD34D",
+      themeBgTop: "#064E3B",
+      themeBgBottom: "#022C22",
+      cardBg: "#FFFFFF",
+      badgeText: "春日知识问答",
+    },
+  },
+];
+
+const GRID_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "喜庆九宫",
+    swatch: "#DC2626",
+    skin: {
+      themePrimary: "#DC2626",
+      accentColor: "#FBBF24",
+      cellBg: "#FFF7ED",
+      activeGlowColor: "#F59E0B",
+      centerButtonText: "立即抽奖",
+      themeBgTop: "#991B1B",
+      themeBgBottom: "#450A0A",
+    },
+  },
+  {
+    label: "暗夜盲盒",
+    swatch: "#7C3AED",
+    skin: {
+      themePrimary: "#7C3AED",
+      accentColor: "#F472B6",
+      cellBg: "#2E1065",
+      activeGlowColor: "#FACC15",
+      centerButtonText: "随机拆盒",
+      themeBgTop: "#3B0764",
+      themeBgBottom: "#0F172A",
+    },
+  },
+  {
+    label: "海洋清凉",
+    swatch: "#0284C7",
+    skin: {
+      themePrimary: "#0284C7",
+      accentColor: "#38BDF8",
+      cellBg: "#F0F9FF",
+      activeGlowColor: "#FDE047",
+      centerButtonText: "夏日开抽",
+      themeBgTop: "#0C4A6E",
+      themeBgBottom: "#082F49",
+    },
+  },
+];
+
+const SCRATCH_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "流金银箔",
+    swatch: "#D97706",
+    skin: {
+      themePrimary: "#D97706",
+      accentColor: "#FDE047",
+      foilColor: "#94A3B8",
+      foilText: "滑动刮开涂层赢大奖",
+      themeBgTop: "#7C2D12",
+      themeBgBottom: "#1C1917",
+    },
+  },
+  {
+    label: "新春红卡",
+    swatch: "#DC2626",
+    skin: {
+      themePrimary: "#DC2626",
+      accentColor: "#FCD34D",
+      foilColor: "#CBD5E1",
+      foilText: "刮开好运赢红包",
+      themeBgTop: "#881337",
+      themeBgBottom: "#2A0808",
+    },
+  },
+  {
+    label: "星曜黑金",
+    swatch: "#4F46E5",
+    skin: {
+      themePrimary: "#4F46E5",
+      accentColor: "#FACC15",
+      foilColor: "#64748B",
+      foilText: "轻刮涂层揭晓惊喜",
+      themeBgTop: "#1E1B4B",
+      themeBgBottom: "#090D1F",
+    },
+  },
+];
+
+const PRESETS_BY_ENGINE: Readonly<Record<string, readonly SkinPreset[]>> = {
+  "wheel-lottery": WHEEL_PRESETS,
+  "falling-catch": FALLING_CATCH_PRESETS,
+  "quiz-standard": QUIZ_PRESETS,
+  "grid-lottery": GRID_PRESETS,
+  "scratch-card": SCRATCH_PRESETS,
+};
+
 function isHexColor(value: string): boolean {
   return /^#[0-9a-fA-F]{6}$/.test(value);
 }
@@ -181,9 +309,9 @@ export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {
   };
 
   const presets =
-    props.manifest?.engineId === "wheel-lottery"
-      ? WHEEL_PRESETS
-      : FALLING_CATCH_PRESETS;
+    (props.manifest?.engineId
+      ? PRESETS_BY_ENGINE[props.manifest.engineId]
+      : undefined) ?? FALLING_CATCH_PRESETS;
 
   return (
     <aside className="app-skin-drawer" aria-label="换皮实时预览">

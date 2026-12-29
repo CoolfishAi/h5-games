@@ -13,6 +13,9 @@
   "dependencies": {
     "@h5-games/contract": "workspace:*",
     "@h5-games/game-falling-catch": "workspace:*",
+    "@h5-games/game-grid-lottery": "workspace:*",
+    "@h5-games/game-quiz-standard": "workspace:*",
+    "@h5-games/game-scratch-card": "workspace:*",
     "@h5-games/game-wheel-lottery": "workspace:*",
     "@h5-games/host-bridge": "workspace:*",
     "@h5-games/shell": "workspace:*",
