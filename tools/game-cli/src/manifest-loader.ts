@@ -20,10 +20,32 @@ export function isValidHexColor(value: string): boolean {
   return HEX_COLOR_PATTERN.test(value.trim());
 }
 
+export interface EngineParamsIssueLike {
+  readonly path?: readonly (string | number)[];
+  readonly message?: string;
+}
+
+export interface EngineParamsSafeParseFailure {
+  readonly success: false;
+  readonly error?: {
+    readonly issues?: readonly EngineParamsIssueLike[];
+    readonly message?: string;
+  };
+}
+
+export type EngineParamsSafeParseResult =
+  | { readonly success: true; readonly data: unknown }
+  | EngineParamsSafeParseFailure;
+
+export interface EngineParamsSchemaLike {
+  safeParse(input: unknown): EngineParamsSafeParseResult;
+}
+
 export interface LoadedEngineManifest {
   readonly dirName: string;
   readonly manifestPath: string;
   readonly manifest: GameEngineManifest;
+  readonly engineParamsSchema?: EngineParamsSchemaLike;
 }
 
 export interface ManifestLoadSuccess {
@@ -244,6 +266,24 @@ function evaluateTypeScriptFileSync(
   return { ok: true, exports: finalExports };
 }
 
+function isEngineParamsSchema(value: unknown): value is EngineParamsSchemaLike {
+  return isPlainRecord(value) && typeof value.safeParse === "function";
+}
+
+function findEngineParamsSchema(
+  moduleExports: Record<string, unknown>,
+): EngineParamsSchemaLike | undefined {
+  if (isEngineParamsSchema(moduleExports.engineParamsSchema)) {
+    return moduleExports.engineParamsSchema;
+  }
+  for (const [key, value] of Object.entries(moduleExports)) {
+    if (/engineParamsSchema$/i.test(key) && isEngineParamsSchema(value)) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
 function findManifestCandidate(
   moduleExports: Record<string, unknown>,
 ): { readonly found: true; readonly value: unknown } | { readonly found: false } {
@@ -348,12 +388,15 @@ export async function loadManifestFromFile(params: {
     };
   }
 
+  const engineParamsSchema = findEngineParamsSchema(evaluated.exports);
+
   return {
     ok: true,
     loaded: {
       dirName: params.dirName,
       manifestPath: params.manifestPath,
       manifest: parsed.data,
+      ...(engineParamsSchema !== undefined ? { engineParamsSchema } : {}),
     },
   };
 }

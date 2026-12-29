@@ -4,8 +4,8 @@ import { gzipSync } from "node:zlib";
 import {
   ActivitySnapshotSchema,
   AssetUrlSchema,
+  z,
   type ActivitySnapshot,
-  type GameEngineManifest,
 } from "@h5-games/contract";
 import { pathExists, resolveRepoRoot, toPosixRelative } from "../fs-utils.js";
 import {
@@ -15,6 +15,7 @@ import {
 } from "../manifest-loader.js";
 import type {
   BundleAssetSize,
+  EngineChunkBudget,
   ValidateOptions,
   ValidationBudgetReport,
   ValidationErrorCode,
@@ -25,15 +26,32 @@ import type {
 
 const DEFAULT_MAX_JS_GZIP_KB = 150;
 
+const ViteManifestEntrySchema = z.object({
+  file: z.string(),
+  src: z.string().optional(),
+  isEntry: z.boolean().optional(),
+  isDynamicEntry: z.boolean().optional(),
+  imports: z.array(z.string()).optional(),
+  dynamicImports: z.array(z.string()).optional(),
+  css: z.array(z.string()).optional(),
+});
+
+type ViteManifestEntry = z.infer<typeof ViteManifestEntrySchema>;
+const ViteManifestSchema = z.record(z.string(), ViteManifestEntrySchema);
+
+function roundKb(bytes: number): number {
+  return Number((bytes / 1024).toFixed(2));
+}
+
 function validateManifestIntegrity(params: {
   readonly root: string;
   readonly manifests: readonly LoadedEngineManifest[];
 }): {
-  readonly manifestByEngineId: ReadonlyMap<string, GameEngineManifest>;
+  readonly loadedByEngineId: ReadonlyMap<string, LoadedEngineManifest>;
   readonly errors: readonly ValidationIssue<ValidationErrorCode>[];
 } {
   const errors: ValidationIssue<ValidationErrorCode>[] = [];
-  const manifestByEngineId = new Map<string, GameEngineManifest>();
+  const loadedByEngineId = new Map<string, LoadedEngineManifest>();
 
   for (const loaded of params.manifests) {
     const file = toPosixRelative(params.root, loaded.manifestPath);
@@ -48,7 +66,7 @@ function validateManifestIntegrity(params: {
       });
     }
 
-    if (manifestByEngineId.has(manifest.engineId)) {
+    if (loadedByEngineId.has(manifest.engineId)) {
       errors.push({
         code: "DUPLICATE_ENGINE_ID",
         file,
@@ -56,7 +74,7 @@ function validateManifestIntegrity(params: {
         message: `Duplicate engineId "${manifest.engineId}" across packages/games`,
       });
     } else {
-      manifestByEngineId.set(manifest.engineId, manifest);
+      loadedByEngineId.set(manifest.engineId, loaded);
     }
 
     const seenSlotKeys = new Set<string>();
@@ -101,7 +119,7 @@ function validateManifestIntegrity(params: {
     }
   }
 
-  return { manifestByEngineId, errors };
+  return { loadedByEngineId, errors };
 }
 
 async function checkLocalAssetPath(params: {
@@ -138,7 +156,7 @@ async function checkLocalAssetPath(params: {
 async function validateSingleTemplate(params: {
   readonly root: string;
   readonly templateFilePath: string;
-  readonly manifestByEngineId: ReadonlyMap<string, GameEngineManifest>;
+  readonly loadedByEngineId: ReadonlyMap<string, LoadedEngineManifest>;
 }): Promise<{
   readonly errors: readonly ValidationIssue<ValidationErrorCode>[];
   readonly warnings: readonly ValidationIssue<ValidationWarningCode>[];
@@ -213,8 +231,8 @@ async function validateSingleTemplate(params: {
     });
   }
 
-  const manifest = params.manifestByEngineId.get(snapshot.engineId);
-  if (manifest === undefined) {
+  const loadedEngine = params.loadedByEngineId.get(snapshot.engineId);
+  if (loadedEngine === undefined) {
     errors.push({
       code: "UNKNOWN_ENGINE_ID",
       file,
@@ -222,6 +240,39 @@ async function validateSingleTemplate(params: {
       message: `Unknown engineId "${snapshot.engineId}": no matching manifest found in packages/games/`,
     });
     return { errors, warnings };
+  }
+  const { manifest, engineParamsSchema } = loadedEngine;
+
+  if (engineParamsSchema !== undefined) {
+    const parsedParams = engineParamsSchema.safeParse(snapshot.engineParams);
+    if (!parsedParams.success) {
+      const issues = parsedParams.error?.issues;
+      if (issues && issues.length > 0) {
+        for (const issue of issues) {
+          const suffix =
+            issue.path && issue.path.length > 0
+              ? `.${issue.path.join(".")}`
+              : "";
+          errors.push({
+            code: "INVALID_ENGINE_PARAMS",
+            file,
+            path: `engineParams${suffix}`,
+            message:
+              issue.message ??
+              `Invalid engineParams for engine "${manifest.engineId}"`,
+          });
+        }
+      } else {
+        errors.push({
+          code: "INVALID_ENGINE_PARAMS",
+          file,
+          path: "engineParams",
+          message:
+            parsedParams.error?.message ??
+            `Invalid engineParams for engine "${manifest.engineId}"`,
+        });
+      }
+    }
   }
 
   const slotByKey = new Map(manifest.skinSlots.map((slot) => [slot.key, slot]));
@@ -293,6 +344,106 @@ async function validateSingleTemplate(params: {
   return { errors, warnings };
 }
 
+function collectStaticAssetGraph(
+  manifest: Readonly<Record<string, ViteManifestEntry>>,
+  entryKey: string,
+): {
+  readonly jsFiles: ReadonlySet<string>;
+  readonly cssFiles: ReadonlySet<string>;
+} {
+  const jsFiles = new Set<string>();
+  const cssFiles = new Set<string>();
+  const visited = new Set<string>();
+  const queue: string[] = [entryKey];
+
+  while (queue.length > 0) {
+    const key = queue.shift();
+    if (key === undefined || visited.has(key)) {
+      continue;
+    }
+    visited.add(key);
+    const entry = manifest[key];
+    if (entry === undefined) {
+      continue;
+    }
+    if (entry.file.endsWith(".js")) {
+      jsFiles.add(entry.file);
+    } else if (entry.file.endsWith(".css")) {
+      cssFiles.add(entry.file);
+    }
+    for (const css of entry.css ?? []) {
+      cssFiles.add(css);
+    }
+    for (const imp of entry.imports ?? []) {
+      if (!visited.has(imp)) {
+        queue.push(imp);
+      }
+    }
+  }
+
+  return { jsFiles, cssFiles };
+}
+
+async function measureAssetSizes(params: {
+  readonly root: string;
+  readonly distDir: string;
+  readonly relativePaths: readonly string[];
+}): Promise<{
+  readonly files: readonly BundleAssetSize[];
+  readonly totalGzipBytes: number;
+}> {
+  const sorted = [...new Set(params.relativePaths)].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  const files: BundleAssetSize[] = [];
+  let totalGzipBytes = 0;
+
+  for (const rel of sorted) {
+    const fullPath = path.join(params.distDir, rel);
+    const buffer = await readFile(fullPath);
+    const gzipBytes = gzipSync(buffer).byteLength;
+    totalGzipBytes += gzipBytes;
+    files.push({
+      file: toPosixRelative(params.root, fullPath),
+      rawBytes: buffer.byteLength,
+      gzipBytes,
+      gzipKb: roundKb(gzipBytes),
+    });
+  }
+
+  return { files, totalGzipBytes };
+}
+
+async function measureMaxTemplateJsonKb(root: string): Promise<number | null> {
+  const templatesDir = path.join(root, "templates");
+  if (!(await pathExists(templatesDir))) {
+    return null;
+  }
+  const entries = await readdir(templatesDir, { withFileTypes: true });
+  let maxBytes = 0;
+  let found = false;
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith(".json")) {
+      continue;
+    }
+    found = true;
+    const buffer = await readFile(path.join(templatesDir, entry.name));
+    if (buffer.byteLength > maxBytes) {
+      maxBytes = buffer.byteLength;
+    }
+  }
+  return found ? roundKb(maxBytes) : null;
+}
+
+function extractEngineIdFromManifestKey(
+  key: string,
+  entry: ViteManifestEntry | undefined,
+): string {
+  const source = entry?.src ?? key;
+  const match = source.match(/packages\/games\/([^/]+)\//);
+  return match?.[1] ?? key;
+}
+
 async function checkBundleBudget(params: {
   readonly root: string;
   readonly maxJsGzipKb: number;
@@ -300,25 +451,31 @@ async function checkBundleBudget(params: {
   readonly budget: ValidationBudgetReport;
   readonly errors: readonly ValidationIssue<ValidationErrorCode>[];
 }> {
-  const distAssetsDir = path.join(
-    params.root,
-    "apps",
-    "h5-player",
-    "dist",
-    "assets",
-  );
+  const distDir = path.join(params.root, "apps", "h5-player", "dist");
+  const distAssetsDir = path.join(distDir, "assets");
+  const viteManifestPath = path.join(distDir, ".vite", "manifest.json");
   const displayDir = toPosixRelative(params.root, distAssetsDir);
+  const maxTemplateJsonKb = await measureMaxTemplateJsonKb(params.root);
 
   if (!(await pathExists(distAssetsDir))) {
     return {
       budget: {
         checked: true,
+        mode: "assets-scan",
         distAssetsDir: displayDir,
         maxJsGzipKb: params.maxJsGzipKb,
         totalGzipBytes: 0,
         totalGzipKb: 0,
+        entryCssGzipBytes: 0,
+        entryCssGzipKb: 0,
+        entryTotalGzipKb: 0,
+        workbenchJsGzipKb: null,
+        maxEngineChunkGzipKb: null,
+        lazyEngines: [],
+        maxTemplateJsonKb,
         withinBudget: false,
         files: [],
+        cssFiles: [],
       },
       errors: [
         {
@@ -330,22 +487,131 @@ async function checkBundleBudget(params: {
     };
   }
 
+  if (await pathExists(viteManifestPath)) {
+    const rawManifest = JSON.parse(await readFile(viteManifestPath, "utf8"));
+    const parsedManifest = ViteManifestSchema.safeParse(rawManifest);
+    if (parsedManifest.success) {
+      const manifest = parsedManifest.data;
+      const entryKey =
+        manifest["index.html"] !== undefined
+          ? "index.html"
+          : Object.entries(manifest).find(([, entry]) => entry.isEntry)?.[0];
+
+      if (entryKey !== undefined) {
+        const entry = manifest[entryKey];
+        const cEndGraph = collectStaticAssetGraph(manifest, entryKey);
+        const jsMeasured = await measureAssetSizes({
+          root: params.root,
+          distDir,
+          relativePaths: [...cEndGraph.jsFiles],
+        });
+        const cssMeasured = await measureAssetSizes({
+          root: params.root,
+          distDir,
+          relativePaths: [...cEndGraph.cssFiles],
+        });
+
+        const lazyEngines: EngineChunkBudget[] = [];
+        for (const dynKey of entry?.dynamicImports ?? []) {
+          const dynGraph = collectStaticAssetGraph(manifest, dynKey);
+          const incrementalJs = [...dynGraph.jsFiles].filter(
+            (rel) => !cEndGraph.jsFiles.has(rel),
+          );
+          const measured = await measureAssetSizes({
+            root: params.root,
+            distDir,
+            relativePaths: incrementalJs,
+          });
+          lazyEngines.push({
+            engineId: extractEngineIdFromManifestKey(dynKey, manifest[dynKey]),
+            gzipBytes: measured.totalGzipBytes,
+            gzipKb: roundKb(measured.totalGzipBytes),
+            files: measured.files,
+          });
+        }
+        lazyEngines.sort((a, b) => a.engineId.localeCompare(b.engineId));
+
+        let workbenchJsGzipKb: number | null = null;
+        if (manifest["workbench.html"] !== undefined) {
+          const wbGraph = collectStaticAssetGraph(manifest, "workbench.html");
+          const wbMeasured = await measureAssetSizes({
+            root: params.root,
+            distDir,
+            relativePaths: [...wbGraph.jsFiles],
+          });
+          workbenchJsGzipKb = roundKb(wbMeasured.totalGzipBytes);
+        }
+
+        const totalGzipKb = roundKb(jsMeasured.totalGzipBytes);
+        const entryCssGzipKb = roundKb(cssMeasured.totalGzipBytes);
+        const entryTotalGzipKb = roundKb(
+          jsMeasured.totalGzipBytes + cssMeasured.totalGzipBytes,
+        );
+        const maxEngineChunkGzipKb =
+          lazyEngines.length > 0
+            ? Math.max(...lazyEngines.map((engine) => engine.gzipKb))
+            : null;
+        const withinBudget = totalGzipKb <= params.maxJsGzipKb;
+        const errors: ValidationIssue<ValidationErrorCode>[] = withinBudget
+          ? []
+          : [
+              {
+                code: "BUNDLE_BUDGET_EXCEEDED",
+                file: toPosixRelative(params.root, viteManifestPath),
+                message: `C-end initial JS gzip size ${totalGzipKb} KB exceeds budget of ${params.maxJsGzipKb} KB`,
+              },
+            ];
+
+        return {
+          budget: {
+            checked: true,
+            mode: "vite-manifest",
+            distAssetsDir: displayDir,
+            maxJsGzipKb: params.maxJsGzipKb,
+            totalGzipBytes: jsMeasured.totalGzipBytes,
+            totalGzipKb,
+            entryCssGzipBytes: cssMeasured.totalGzipBytes,
+            entryCssGzipKb,
+            entryTotalGzipKb,
+            workbenchJsGzipKb,
+            maxEngineChunkGzipKb,
+            lazyEngines,
+            maxTemplateJsonKb,
+            withinBudget,
+            files: jsMeasured.files,
+            cssFiles: cssMeasured.files,
+          },
+          errors,
+        };
+      }
+    }
+  }
+
   const entries = await readdir(distAssetsDir, { withFileTypes: true });
   const jsFiles = entries
     .filter((entry) => entry.isFile() && entry.name.endsWith(".js"))
-    .map((entry) => entry.name)
+    .map((entry) => `assets/${entry.name}`)
     .sort((a, b) => a.localeCompare(b));
 
   if (jsFiles.length === 0) {
     return {
       budget: {
         checked: true,
+        mode: "assets-scan",
         distAssetsDir: displayDir,
         maxJsGzipKb: params.maxJsGzipKb,
         totalGzipBytes: 0,
         totalGzipKb: 0,
+        entryCssGzipBytes: 0,
+        entryCssGzipKb: 0,
+        entryTotalGzipKb: 0,
+        workbenchJsGzipKb: null,
+        maxEngineChunkGzipKb: null,
+        lazyEngines: [],
+        maxTemplateJsonKb,
         withinBudget: false,
         files: [],
+        cssFiles: [],
       },
       errors: [
         {
@@ -357,23 +623,13 @@ async function checkBundleBudget(params: {
     };
   }
 
-  const files: BundleAssetSize[] = [];
-  let totalGzipBytes = 0;
+  const measured = await measureAssetSizes({
+    root: params.root,
+    distDir,
+    relativePaths: jsFiles,
+  });
 
-  for (const fileName of jsFiles) {
-    const fullPath = path.join(distAssetsDir, fileName);
-    const buffer = await readFile(fullPath);
-    const gzipBytes = gzipSync(buffer).byteLength;
-    totalGzipBytes += gzipBytes;
-    files.push({
-      file: toPosixRelative(params.root, fullPath),
-      rawBytes: buffer.byteLength,
-      gzipBytes,
-      gzipKb: Number((gzipBytes / 1024).toFixed(2)),
-    });
-  }
-
-  const totalGzipKb = Number((totalGzipBytes / 1024).toFixed(2));
+  const totalGzipKb = roundKb(measured.totalGzipBytes);
   const withinBudget = totalGzipKb <= params.maxJsGzipKb;
   const errors: ValidationIssue<ValidationErrorCode>[] = withinBudget
     ? []
@@ -388,12 +644,21 @@ async function checkBundleBudget(params: {
   return {
     budget: {
       checked: true,
+      mode: "assets-scan",
       distAssetsDir: displayDir,
       maxJsGzipKb: params.maxJsGzipKb,
-      totalGzipBytes,
+      totalGzipBytes: measured.totalGzipBytes,
       totalGzipKb,
+      entryCssGzipBytes: 0,
+      entryCssGzipKb: 0,
+      entryTotalGzipKb: totalGzipKb,
+      workbenchJsGzipKb: null,
+      maxEngineChunkGzipKb: null,
+      lazyEngines: [],
+      maxTemplateJsonKb,
       withinBudget,
-      files,
+      files: measured.files,
+      cssFiles: [],
     },
     errors,
   };
@@ -430,7 +695,7 @@ export async function runValidate(
       const templateResult = await validateSingleTemplate({
         root,
         templateFilePath,
-        manifestByEngineId: integrity.manifestByEngineId,
+        loadedByEngineId: integrity.loadedByEngineId,
       });
       errors.push(...templateResult.errors);
       warnings.push(...templateResult.warnings);

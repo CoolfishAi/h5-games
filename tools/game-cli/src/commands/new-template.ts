@@ -203,18 +203,7 @@ export function buildActivityTemplateFromManifest(params: {
           ],
         };
 
-  const engineParams =
-    params.manifest.mode === "score"
-      ? {
-          goodPoints: 10,
-          bonusPoints: 25,
-          hazardPenalty: 15,
-          spawnIntervalMs: 360,
-        }
-      : {
-          spinDurationMs: 3600,
-          minSpins: 5,
-        };
+  const engineParams: Record<string, unknown> = {};
 
   const shareDescription =
     params.subtitle && params.subtitle.length > 0

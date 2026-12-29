@@ -110,8 +110,12 @@ function buildManifestTs(params: {
 
   return `import {
   GameEngineManifestSchema,
+  z,
   type GameEngineManifest,
 } from "@h5-games/contract";
+
+export const ${names.camel}EngineParamsSchema = z.object({}).strict();
+export const engineParamsSchema = ${names.camel}EngineParamsSchema;
 
 export interface ${names.pascal}SkinConfig {
   readonly themePrimary: string;

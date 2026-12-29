@@ -529,6 +529,156 @@ describe("validate command", () => {
     );
   });
 
+  it("rejects unknown or mistyped engineParams against each engine's strict engineParamsSchema", async () => {
+    const root = createTempWorkspace();
+
+    const game = await runNewGame({
+      id: "lucky-wheel-copy",
+      name: "转盘拷贝",
+      mode: "lottery",
+      renderer: "dom",
+      root,
+    });
+    expect(game.ok).toBe(true);
+
+    const template = await runNewTemplate({
+      activityId: "act-clean-params",
+      engineId: "lucky-wheel-copy",
+      title: "合规参数模板",
+      root,
+    });
+    expect(template.ok).toBe(true);
+    if (!template.ok) {
+      return;
+    }
+    expect(template.snapshot.engineParams).toEqual({});
+
+    const cleanReport = await runValidate({ root });
+    expect(cleanReport.ok).toBe(true);
+
+    const brokenTemplate = structuredClone(template.snapshot);
+    brokenTemplate.engineParams = { spawnIntervalMs: 360 };
+    await writeFile(
+      path.join(root, "templates", "act-clean-params.json"),
+      JSON.stringify(brokenTemplate, null, 2),
+      "utf8",
+    );
+
+    const brokenReport = await runValidate({ root });
+    expect(brokenReport.ok).toBe(false);
+    expect(brokenReport.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "INVALID_ENGINE_PARAMS",
+          file: "templates/act-clean-params.json",
+          path: "engineParams",
+        }),
+      ]),
+    );
+  });
+
+  it("reads Vite .vite/manifest.json to isolate C-end initial JS+CSS from workbench and lazy engine chunks", async () => {
+    const root = createTempWorkspace();
+    const distDir = path.join(root, "apps", "h5-player", "dist");
+    const assetsDir = path.join(distDir, "assets");
+    const viteDir = path.join(distDir, ".vite");
+    await mkdir(assetsDir, { recursive: true });
+    await mkdir(viteDir, { recursive: true });
+
+    const makeIncompressible = (len: number, seed: number): string => {
+      let out = "";
+      let state = seed;
+      for (let i = 0; i < len; i += 1) {
+        state = (state * 1664525 + 1013904223) >>> 0;
+        out += String.fromCharCode(65 + (state % 26));
+      }
+      return out;
+    };
+
+    // Small C-end entry (~2 KB gzip) + huge workbench (~10 KB gzip) + huge lazy engine (~10 KB gzip)
+    await writeFile(
+      path.join(assetsDir, "player.js"),
+      `export const p = "${makeIncompressible(2000, 11)}";\n`,
+      "utf8",
+    );
+    await writeFile(
+      path.join(assetsDir, "shared.js"),
+      `export const s = "${makeIncompressible(2000, 22)}";\n`,
+      "utf8",
+    );
+    await writeFile(
+      path.join(assetsDir, "player.css"),
+      `.player { color: red; }\n`,
+      "utf8",
+    );
+    await writeFile(
+      path.join(assetsDir, "workbench.js"),
+      `export const wb = "${makeIncompressible(16000, 33)}";\n`,
+      "utf8",
+    );
+    await writeFile(
+      path.join(assetsDir, "wheel-engine.js"),
+      `export const eng = "${makeIncompressible(16000, 44)}";\n`,
+      "utf8",
+    );
+
+    await writeFile(
+      path.join(viteDir, "manifest.json"),
+      JSON.stringify({
+        "index.html": {
+          file: "assets/player.js",
+          src: "index.html",
+          isEntry: true,
+          imports: ["_shared.js"],
+          dynamicImports: ["../../packages/games/wheel-lottery/src/index.ts"],
+          css: ["assets/player.css"],
+        },
+        "workbench.html": {
+          file: "assets/workbench.js",
+          src: "workbench.html",
+          isEntry: true,
+          imports: ["_shared.js"],
+        },
+        "_shared.js": {
+          file: "assets/shared.js",
+        },
+        "../../packages/games/wheel-lottery/src/index.ts": {
+          file: "assets/wheel-engine.js",
+          src: "../../packages/games/wheel-lottery/src/index.ts",
+          isDynamicEntry: true,
+          imports: ["_shared.js"],
+        },
+      }),
+      "utf8",
+    );
+
+    const passReport = await runValidate({
+      root,
+      checkBudget: true,
+      maxJsGzipKb: 6,
+    });
+    expect(passReport.ok).toBe(true);
+    expect(passReport.budget?.mode).toBe("vite-manifest");
+    expect(passReport.budget?.totalGzipKb).toBeLessThan(6);
+    expect(passReport.budget?.entryCssGzipKb).toBeGreaterThan(0);
+    expect(passReport.budget?.workbenchJsGzipKb).toBeGreaterThan(8);
+    expect(passReport.budget?.lazyEngines).toHaveLength(1);
+    expect(passReport.budget?.lazyEngines[0]?.engineId).toBe("wheel-lottery");
+    expect(passReport.budget?.lazyEngines[0]?.gzipKb).toBeGreaterThan(8);
+
+    const failReport = await runValidate({
+      root,
+      checkBudget: true,
+      maxJsGzipKb: 1,
+    });
+    expect(failReport.ok).toBe(false);
+    expect(failReport.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: "BUNDLE_BUDGET_EXCEEDED" }),
+      ]),
+    );
+  });
+
   it("supports CLI --json output and pnpm leading '--' separator", async () => {
     const stdoutChunks: string[] = [];
     const stderrChunks: string[] = [];

@@ -13,6 +13,7 @@ import type {
   ShellCommand,
 } from "@h5-games/contract";
 import {
+  fallingCatchEngineParamsSchema,
   fallingCatchManifest,
   resolveFallingCatchSkin,
   type FallingCatchSkinConfig,
@@ -99,10 +100,26 @@ export const fallingCatchModule: GameModule = {
     });
 
     const durationSec = context.snapshot.rules.gameDurationSec ?? 25;
+    const parsedParams = fallingCatchEngineParamsSchema.safeParse(
+      context.snapshot.engineParams,
+    );
+    const engineParams = parsedParams.success ? parsedParams.data : {};
     const simConfig = createSimulationConfig({
       logicalWidth: fallingCatchManifest.logicalWidth,
       logicalHeight: fallingCatchManifest.logicalHeight,
       durationSec,
+      ...(engineParams.goodPoints !== undefined
+        ? { goodPoints: engineParams.goodPoints }
+        : {}),
+      ...(engineParams.bonusPoints !== undefined
+        ? { bonusPoints: engineParams.bonusPoints }
+        : {}),
+      ...(engineParams.hazardPenalty !== undefined
+        ? { hazardPenalty: engineParams.hazardPenalty }
+        : {}),
+      ...(engineParams.spawnIntervalMs !== undefined
+        ? { initialSpawnIntervalSec: engineParams.spawnIntervalMs / 1000 }
+        : {}),
     });
     const simState = createInitialSimulationState(simConfig);
 

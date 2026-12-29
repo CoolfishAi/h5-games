@@ -1,7 +1,22 @@
 import {
   GameEngineManifestSchema,
+  z,
   type GameEngineManifest,
 } from "@h5-games/contract";
+
+export const fallingCatchEngineParamsSchema = z
+  .object({
+    goodPoints: z.number().int().positive().max(500).optional(),
+    bonusPoints: z.number().int().positive().max(1000).optional(),
+    hazardPenalty: z.number().int().nonnegative().max(500).optional(),
+    spawnIntervalMs: z.number().int().min(100).max(5000).optional(),
+  })
+  .strict();
+
+export type FallingCatchEngineParams = z.infer<
+  typeof fallingCatchEngineParamsSchema
+>;
+export const engineParamsSchema = fallingCatchEngineParamsSchema;
 
 export interface FallingCatchSkinConfig {
   readonly themePrimary: string;

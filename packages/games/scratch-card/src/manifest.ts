@@ -1,7 +1,17 @@
 import {
   GameEngineManifestSchema,
+  z,
   type GameEngineManifest,
 } from "@h5-games/contract";
+
+export const scratchEngineParamsSchema = z
+  .object({
+    revealThreshold: z.number().min(0.1).max(0.95).optional(),
+  })
+  .strict();
+
+export type ScratchEngineParams = z.infer<typeof scratchEngineParamsSchema>;
+export const engineParamsSchema = scratchEngineParamsSchema;
 
 export interface ScratchSkinConfig {
   readonly themePrimary: string;

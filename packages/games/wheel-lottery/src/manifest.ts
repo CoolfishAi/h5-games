@@ -1,7 +1,18 @@
 import {
   GameEngineManifestSchema,
+  z,
   type GameEngineManifest,
 } from "@h5-games/contract";
+
+export const wheelEngineParamsSchema = z
+  .object({
+    spinDurationMs: z.number().int().positive().max(15_000).optional(),
+    minSpins: z.number().int().positive().max(20).optional(),
+  })
+  .strict();
+
+export type WheelEngineParams = z.infer<typeof wheelEngineParamsSchema>;
+export const engineParamsSchema = wheelEngineParamsSchema;
 
 export interface WheelSkinConfig {
   readonly themePrimary: string;

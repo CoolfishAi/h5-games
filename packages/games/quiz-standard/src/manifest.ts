@@ -1,7 +1,40 @@
 import {
   GameEngineManifestSchema,
+  z,
   type GameEngineManifest,
 } from "@h5-games/contract";
+
+const quizQuestionParamSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64).optional(),
+    prompt: z.string().trim().min(1).max(200),
+    options: z.tuple([
+      z.string().trim().min(1).max(120),
+      z.string().trim().min(1).max(120),
+      z.string().trim().min(1).max(120),
+      z.string().trim().min(1).max(120),
+    ]),
+    correctIndex: z.union([
+      z.literal(0),
+      z.literal(1),
+      z.literal(2),
+      z.literal(3),
+    ]),
+    explanation: z.string().trim().max(240).optional(),
+  })
+  .strict();
+
+export const quizEngineParamsSchema = z
+  .object({
+    questions: z.array(quizQuestionParamSchema).min(1).optional(),
+    pointsPerCorrect: z.number().int().min(1).max(500).optional(),
+    streakBonus: z.number().int().min(0).max(200).optional(),
+    feedbackDelayMs: z.number().int().min(0).max(5000).optional(),
+  })
+  .strict();
+
+export type QuizEngineParamsInput = z.infer<typeof quizEngineParamsSchema>;
+export const engineParamsSchema = quizEngineParamsSchema;
 
 export interface QuizSkinConfig {
   readonly themePrimary: string;

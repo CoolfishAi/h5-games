@@ -1,7 +1,17 @@
 import {
   GameEngineManifestSchema,
+  z,
   type GameEngineManifest,
 } from "@h5-games/contract";
+
+export const gridEngineParamsSchema = z
+  .object({
+    variant: z.enum(["nine_grid", "blind_box"]).optional(),
+  })
+  .strict();
+
+export type GridEngineParamsInput = z.infer<typeof gridEngineParamsSchema>;
+export const engineParamsSchema = gridEngineParamsSchema;
 
 export interface GridSkinConfig {
   readonly themePrimary: string;

@@ -309,9 +309,33 @@ function formatValidationReport(report: ValidationReport): string {
   );
 
   if (report.budget !== null) {
-    lines.push(
-      `  budget: ${report.budget.totalGzipKb} KB / ${report.budget.maxJsGzipKb} KB (${report.budget.withinBudget ? "OK" : "EXCEEDED"}) across ${report.budget.files.length} JS asset(s)`,
-    );
+    if (report.budget.mode === "vite-manifest") {
+      lines.push(
+        `  budget (C-end): JS ${report.budget.totalGzipKb} KB / ${report.budget.maxJsGzipKb} KB (${report.budget.withinBudget ? "OK" : "EXCEEDED"}), CSS ${report.budget.entryCssGzipKb} KB, total ${report.budget.entryTotalGzipKb} KB (${report.budget.files.length} JS, ${report.budget.cssFiles.length} CSS)`,
+      );
+      if (report.budget.lazyEngines.length > 0) {
+        const engineSummary = report.budget.lazyEngines
+          .map((engine) => `${engine.engineId}=${engine.gzipKb} KB`)
+          .join(", ");
+        lines.push(
+          `  lazy engines: ${engineSummary} (max ${report.budget.maxEngineChunkGzipKb ?? 0} KB)`,
+        );
+      }
+      const extras: string[] = [];
+      if (report.budget.workbenchJsGzipKb !== null) {
+        extras.push(`workbench JS ${report.budget.workbenchJsGzipKb} KB`);
+      }
+      if (report.budget.maxTemplateJsonKb !== null) {
+        extras.push(`max template JSON ${report.budget.maxTemplateJsonKb} KB`);
+      }
+      if (extras.length > 0) {
+        lines.push(`  breakdown: ${extras.join(", ")}`);
+      }
+    } else {
+      lines.push(
+        `  budget: ${report.budget.totalGzipKb} KB / ${report.budget.maxJsGzipKb} KB (${report.budget.withinBudget ? "OK" : "EXCEEDED"}) across ${report.budget.files.length} JS asset(s)`,
+      );
+    }
   }
 
   for (const issue of report.errors) {
