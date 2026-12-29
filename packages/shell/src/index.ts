@@ -1,1 +1,56 @@
-export {};
+export {
+  ENGINE_REGISTRY,
+  createGameRegistry,
+  registerGameModule,
+  type GameRegistry,
+  type MutableGameRegistry,
+} from "./registry.js";
+export {
+  GameApiError,
+  buildParticipantHeaders,
+  createGameApiClient,
+  isGameApiError,
+  type GameApiClient,
+  type GameApiClientOptions,
+  type VerifyRedeemInput,
+} from "./api-client.js";
+export {
+  createFreshIdempotencyKey,
+  createInitialShellState,
+  getShellData,
+  getShellMuted,
+  shellReducer,
+  type ShellAction,
+  type ShellBaseData,
+  type ShellState,
+} from "./state-machine.js";
+export {
+  copyTextToClipboard,
+  formatCountdownMs,
+  formatHostEnvLabel,
+  formatIsoDateTime,
+  formatLeadFieldLabel,
+  formatLeadFieldPlaceholder,
+  formatLeadIssueMessage,
+} from "./format.js";
+export {
+  ActivityShell,
+  type ActivityShellProps,
+} from "./components/ActivityShell.js";
+export {
+  ActivityKitModal,
+  type ActivityKitModalProps,
+  type ActivityKitTab,
+} from "./components/ActivityKitModal.js";
+export {
+  PrizeResultModal,
+  type PrizeResultModalProps,
+} from "./components/PrizeResultModal.js";
+export {
+  SettledModal,
+  type SettledModalProps,
+} from "./components/SettledModal.js";
+export {
+  LeadCaptureForm,
+  type LeadCaptureFormProps,
+} from "./components/LeadCaptureForm.js";

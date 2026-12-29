@@ -1,0 +1,163 @@
+import {
+  GameEngineManifestSchema,
+  type GameEngineManifest,
+} from "@h5-games/contract";
+
+export interface FallingCatchSkinConfig {
+  readonly themePrimary: string;
+  readonly themeBgTop: string;
+  readonly themeBgBottom: string;
+  readonly catcherLabel: string;
+  readonly goodItemLabel: string;
+  readonly bonusItemLabel: string;
+  readonly hazardItemLabel: string;
+  readonly bgImage?: string;
+  readonly catcherImage?: string;
+  readonly goodItemImage?: string;
+  readonly bonusItemImage?: string;
+  readonly hazardItemImage?: string;
+}
+
+export const DEFAULT_FALLING_CATCH_SKIN: FallingCatchSkinConfig = {
+  themePrimary: "#D62828",
+  themeBgTop: "#780000",
+  themeBgBottom: "#2B0707",
+  catcherLabel: "聚宝盆",
+  goodItemLabel: "福",
+  bonusItemLabel: "大吉",
+  hazardItemLabel: "雷",
+};
+
+export const fallingCatchManifest: GameEngineManifest =
+  GameEngineManifestSchema.parse({
+    engineId: "falling-catch",
+    name: "天降好礼接接乐",
+    version: "1.0.0",
+    description:
+      "60fps Canvas 2D 接物街机引擎，支持纯配置一键换皮（红包雨 / 中秋月饼雨等节日主题）",
+    mode: "score",
+    logicalWidth: 750,
+    logicalHeight: 1120,
+    skinSlots: [
+      {
+        key: "themePrimary",
+        label: "主题强调色",
+        type: "color",
+        required: false,
+        defaultValue: DEFAULT_FALLING_CATCH_SKIN.themePrimary,
+        description: "接物篮与掉落好礼的主视觉色",
+      },
+      {
+        key: "themeBgTop",
+        label: "背景顶部色",
+        type: "color",
+        required: false,
+        defaultValue: DEFAULT_FALLING_CATCH_SKIN.themeBgTop,
+        description: "游戏舞台天空渐变起始色",
+      },
+      {
+        key: "themeBgBottom",
+        label: "背景底部色",
+        type: "color",
+        required: false,
+        defaultValue: DEFAULT_FALLING_CATCH_SKIN.themeBgBottom,
+        description: "游戏舞台地面渐变结束色",
+      },
+      {
+        key: "catcherLabel",
+        label: "接物篮文案",
+        type: "text",
+        required: false,
+        defaultValue: DEFAULT_FALLING_CATCH_SKIN.catcherLabel,
+        description: "底部接物容器显示的主题名称",
+      },
+      {
+        key: "goodItemLabel",
+        label: "普通好礼字样",
+        type: "text",
+        required: false,
+        defaultValue: DEFAULT_FALLING_CATCH_SKIN.goodItemLabel,
+        description: "普通加分掉落物（+10分）中心字样",
+      },
+      {
+        key: "bonusItemLabel",
+        label: "高分金礼字样",
+        type: "text",
+        required: false,
+        defaultValue: DEFAULT_FALLING_CATCH_SKIN.bonusItemLabel,
+        description: "稀有加分掉落物（+25分）中心字样",
+      },
+      {
+        key: "hazardItemLabel",
+        label: "障碍物字样",
+        type: "text",
+        required: false,
+        defaultValue: DEFAULT_FALLING_CATCH_SKIN.hazardItemLabel,
+        description: "扣分障碍物（-15分）中心字样",
+      },
+    ],
+  });
+
+function pickNonEmpty(
+  skin: Readonly<Record<string, string>>,
+  key: string,
+  fallback: string,
+): string {
+  const value = skin[key]?.trim();
+  return value && value.length > 0 ? value : fallback;
+}
+
+function pickOptionalUrl(
+  skin: Readonly<Record<string, string>>,
+  key: string,
+): string | undefined {
+  const value = skin[key]?.trim();
+  return value && value.length > 0 ? value : undefined;
+}
+
+export function resolveFallingCatchSkin(
+  skin: Readonly<Record<string, string>>,
+): FallingCatchSkinConfig {
+  return {
+    themePrimary: pickNonEmpty(
+      skin,
+      "themePrimary",
+      pickNonEmpty(skin, "primaryColor", DEFAULT_FALLING_CATCH_SKIN.themePrimary),
+    ),
+    themeBgTop: pickNonEmpty(
+      skin,
+      "themeBgTop",
+      DEFAULT_FALLING_CATCH_SKIN.themeBgTop,
+    ),
+    themeBgBottom: pickNonEmpty(
+      skin,
+      "themeBgBottom",
+      DEFAULT_FALLING_CATCH_SKIN.themeBgBottom,
+    ),
+    catcherLabel: pickNonEmpty(
+      skin,
+      "catcherLabel",
+      DEFAULT_FALLING_CATCH_SKIN.catcherLabel,
+    ),
+    goodItemLabel: pickNonEmpty(
+      skin,
+      "goodItemLabel",
+      DEFAULT_FALLING_CATCH_SKIN.goodItemLabel,
+    ),
+    bonusItemLabel: pickNonEmpty(
+      skin,
+      "bonusItemLabel",
+      DEFAULT_FALLING_CATCH_SKIN.bonusItemLabel,
+    ),
+    hazardItemLabel: pickNonEmpty(
+      skin,
+      "hazardItemLabel",
+      DEFAULT_FALLING_CATCH_SKIN.hazardItemLabel,
+    ),
+    bgImage: pickOptionalUrl(skin, "bgImage"),
+    catcherImage: pickOptionalUrl(skin, "catcherImage"),
+    goodItemImage: pickOptionalUrl(skin, "goodItemImage"),
+    bonusItemImage: pickOptionalUrl(skin, "bonusItemImage"),
+    hazardItemImage: pickOptionalUrl(skin, "hazardItemImage"),
+  };
+}
