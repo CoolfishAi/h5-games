@@ -33,6 +33,11 @@ export const gridLotteryManifest: GameEngineManifest =
     mode: "lottery",
     logicalWidth: 750,
     logicalHeight: 750,
+    display: {
+      badgeLabel: "九宫格 / 盲盒双态引擎",
+      icon: "🎁",
+      accent: "linear-gradient(135deg, #B91C1C 0%, #D97706 100%)",
+    },
     skinSlots: [
       {
         key: "themePrimary",

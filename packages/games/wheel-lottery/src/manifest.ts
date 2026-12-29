@@ -32,6 +32,11 @@ export const wheelLotteryManifest: GameEngineManifest =
     mode: "lottery",
     logicalWidth: 750,
     logicalHeight: 750,
+    display: {
+      badgeLabel: "幸运大转盘引擎",
+      icon: "🎡",
+      accent: "linear-gradient(135deg, #DC2626 0%, #F59E0B 100%)",
+    },
     skinSlots: [
       {
         key: "themePrimary",

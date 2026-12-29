@@ -11,6 +11,7 @@ import {
   EditorPreviewMessageSchema,
   type ActivityId,
   type GameEvent,
+  type GameModule,
   type GameRuntime,
   type LeadInfo,
   type LeadSubmittedPrizeRecord,
@@ -70,6 +71,7 @@ export function ActivityShell(props: ActivityShellProps) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [oauthRedirectUrl, setOauthRedirectUrl] = useState<string | null>(null);
   const [snapshotMountVersion, setSnapshotMountVersion] = useState(0);
+  const [resolvedModule, setResolvedModule] = useState<GameModule | null>(null);
 
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const runtimeRef = useRef<GameRuntime | null>(null);
@@ -143,6 +145,8 @@ export function ActivityShell(props: ActivityShellProps) {
       }
 
       const initResp = await api.initActivity(props.activityId);
+      const engineModule = await registry.resolve(initResp.activity.engineId);
+      setResolvedModule(engineModule ?? null);
       dispatch({ type: "init_success", init: initResp });
       onSkinChangeRef.current?.(initResp.activity.skin);
 
@@ -178,8 +182,29 @@ export function ActivityShell(props: ActivityShellProps) {
   const muted = getShellMuted(state);
   const activeActivity = shellData?.activity ?? null;
   const activeEngineId = activeActivity?.engineId ?? null;
-  const activeModule = activeEngineId ? registry.get(activeEngineId) : undefined;
+  const activeModule =
+    activeEngineId !== null
+      ? (registry.get(activeEngineId) ??
+        (resolvedModule?.manifest.engineId === activeEngineId
+          ? resolvedModule
+          : undefined))
+      : undefined;
   const gameMode = activeModule?.manifest.mode ?? null;
+
+  useEffect(() => {
+    if (activeEngineId === null || activeModule !== undefined) {
+      return;
+    }
+    let cancelled = false;
+    void registry.resolve(activeEngineId).then((mod) => {
+      if (!cancelled) {
+        setResolvedModule(mod ?? null);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeEngineId, activeModule, registry]);
 
   const handleLotteryDraw = useCallback(async (): Promise<void> => {
     const current = stateRef.current;

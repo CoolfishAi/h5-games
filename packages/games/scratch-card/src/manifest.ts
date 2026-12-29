@@ -30,6 +30,11 @@ export const scratchCardManifest: GameEngineManifest =
     mode: "lottery",
     logicalWidth: 750,
     logicalHeight: 520,
+    display: {
+      badgeLabel: "Canvas 2D 刮刮乐引擎",
+      icon: "🎫",
+      accent: "linear-gradient(135deg, #B45309 0%, #CA8A04 100%)",
+    },
     skinSlots: [
       {
         key: "themePrimary",

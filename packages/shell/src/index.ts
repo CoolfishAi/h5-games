@@ -1,8 +1,10 @@
 export {
   ENGINE_REGISTRY,
   createGameRegistry,
+  createLazyGameRegistry,
   registerGameModule,
   type GameRegistry,
+  type LazyGameEntry,
   type MutableGameRegistry,
 } from "./registry.js";
 export {

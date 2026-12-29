@@ -38,6 +38,11 @@ export const fallingCatchManifest: GameEngineManifest =
     mode: "score",
     logicalWidth: 750,
     logicalHeight: 1120,
+    display: {
+      badgeLabel: "60fps 接物街机引擎",
+      icon: "🧧",
+      accent: "linear-gradient(135deg, #7C2D12 0%, #EA580C 100%)",
+    },
     skinSlots: [
       {
         key: "themePrimary",

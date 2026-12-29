@@ -30,6 +30,11 @@ export const quizStandardManifest: GameEngineManifest =
     mode: "score",
     logicalWidth: 750,
     logicalHeight: 1120,
+    display: {
+      badgeLabel: "DOM 常规答题引擎",
+      icon: "🧠",
+      accent: "linear-gradient(135deg, #1D4ED8 0%, #0284C7 100%)",
+    },
     skinSlots: [
       {
         key: "themePrimary",

@@ -17,6 +17,7 @@ import {
   buildParticipantHeaders,
   createGameApiClient,
   createGameRegistry,
+  createLazyGameRegistry,
   createInitialShellState,
   shellReducer,
 } from "../src/index.js";
@@ -494,6 +495,62 @@ describe("API client headers, boundary validation, and registry", () => {
     const registry = createGameRegistry([stubModule]);
     expect(registry.has(engineId)).toBe(true);
     expect(registry.get(engineId)).toBe(stubModule);
+    expect(registry.getManifest(engineId)).toBe(stubModule.manifest);
     expect(registry.list()).toHaveLength(1);
+    expect(registry.listManifests()).toEqual([stubModule.manifest]);
+  });
+
+  it("deduplicates concurrent lazy engine loads and caches resolved GameModule", async () => {
+    const engineId = parseEngineId("wheel-lottery");
+    let loadCalls = 0;
+    const stubManifest = {
+      engineId,
+      name: "Lazy Wheel",
+      version: "1.0.0",
+      mode: "lottery" as const,
+      logicalWidth: 750,
+      logicalHeight: 750,
+      skinSlots: [],
+    };
+    const stubModule: GameModule = {
+      manifest: stubManifest,
+      mount() {
+        return {
+          start() {},
+          pause() {},
+          resume() {},
+          reset() {},
+          setMuted() {},
+          applySkin() {},
+          dispatch() {},
+          destroy() {},
+        };
+      },
+    };
+
+    const lazyRegistry = createLazyGameRegistry([
+      {
+        engineId,
+        manifest: stubManifest,
+        load: async () => {
+          loadCalls += 1;
+          await Promise.resolve();
+          return stubModule;
+        },
+      },
+    ]);
+
+    expect(lazyRegistry.has(engineId)).toBe(true);
+    expect(lazyRegistry.get(engineId)).toBeUndefined();
+    expect(lazyRegistry.getManifest(engineId)).toBe(stubManifest);
+
+    const [first, second] = await Promise.all([
+      lazyRegistry.resolve(engineId),
+      lazyRegistry.resolve(engineId),
+    ]);
+    expect(first).toBe(stubModule);
+    expect(second).toBe(stubModule);
+    expect(loadCalls).toBe(1);
+    expect(lazyRegistry.get(engineId)).toBe(stubModule);
   });
 });
