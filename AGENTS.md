@@ -27,6 +27,7 @@ Set `REQUIRE_DOCKER_DB=1` so PostgreSQL and Redis integration tests fail instead
 | Redis and PostgreSQL draw settlement converges under crash and concurrent retries without stock leaks | `apps/api/test/draw-protocol.model.test.ts` and `apps/api/test/postgres-redis.test.ts` |
 | Daily play quota resets at midnight `Asia/Shanghai`, not UTC | `apps/api/test/api.test.ts` and `apps/api/test/postgres-redis.test.ts` |
 | Admin redeem verification requires `ADMIN_API_KEY` and fails closed in production | `apps/api/test/api.test.ts` (`resolveAdminApiKeyFromEnv`, `requireAdmin`) |
+| Live C-end, workbench skin hot-reload, and redeem UI journeys | `.agents/skills/verify-h5-games/SKILL.md` and `.github/workflows/ci.yml` |
 
 ## Operational constraints
 

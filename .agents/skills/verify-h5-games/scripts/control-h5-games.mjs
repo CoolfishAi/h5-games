@@ -447,6 +447,7 @@ async function handleLaunch(argv) {
       chromeBin,
       [
         "--headless=new",
+        ...(process.env.CI === "true" ? ["--no-sandbox"] : []),
         `--remote-debugging-port=${cdpPort}`,
         `--user-data-dir=${chromeProfileDir}`,
         "--no-first-run",
