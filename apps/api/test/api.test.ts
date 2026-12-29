@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   ActivityInitResponseSchema,
@@ -13,6 +16,7 @@ import {
   VerifyRedeemResponseSchema,
 } from "@h5-games/contract";
 import { createApiServer } from "../src/app.js";
+import { loadTemplateActivities } from "../src/data/seed-activities.js";
 import { InMemoryGameStore } from "../src/store/game-store.js";
 
 function createSeededRng(seed: number): () => number {
@@ -75,9 +79,9 @@ describe("@h5-games/api HTTP behavior", () => {
       expect(listRes.statusCode).toBe(200);
       const list = ActivityListResponseSchema.parse(listRes.json());
       expect(list.activities.map((a) => a.activityId)).toEqual([
-        "act-spring-wheel",
-        "act-redpacket-rain",
         "act-midautumn-mooncake",
+        "act-redpacket-rain",
+        "act-spring-wheel",
       ]);
 
       // Direct browser visit without auth headers falls back to guest_preview
@@ -942,6 +946,38 @@ describe("@h5-games/api HTTP behavior", () => {
       ]);
     } finally {
       await app.close();
+    }
+  });
+
+  it("loads activities strictly from templates/*.json and rejects duplicate activityIds or empty dirs", () => {
+    const tmpDir = mkdtempSync(path.join(os.tmpdir(), "h5-games-tpl-loader-"));
+    try {
+      expect(() => loadTemplateActivities(tmpDir)).toThrow(
+        /No activity template JSON files/,
+      );
+
+      const validSample = loadTemplateActivities()[0];
+      expect(validSample).toBeDefined();
+      if (!validSample) {
+        return;
+      }
+
+      writeFileSync(
+        path.join(tmpDir, "a.json"),
+        JSON.stringify(validSample, null, 2),
+        "utf8",
+      );
+      writeFileSync(
+        path.join(tmpDir, "b.json"),
+        JSON.stringify(validSample, null, 2),
+        "utf8",
+      );
+
+      expect(() => loadTemplateActivities(tmpDir)).toThrow(
+        /Duplicate activityId/,
+      );
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 });

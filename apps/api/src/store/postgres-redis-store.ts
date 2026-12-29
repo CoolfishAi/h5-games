@@ -30,8 +30,8 @@ import {
   type VerifyRedeemResponse,
 } from "@h5-games/contract";
 import {
-  createSeedActivities,
   createSeedLeaderboard,
+  loadTemplateActivities,
   type SeedLeaderboardRecord,
 } from "../data/seed-activities.js";
 import { fail, ok, type StoreResult } from "../domain/errors.js";
@@ -116,7 +116,7 @@ export class PostgresRedisGameStore implements GameStore {
       enableReadyCheck: true,
     });
     this.keyPrefix = options.keyPrefix ?? "h5g";
-    this.seedActivities = (options.activities ?? createSeedActivities()).map(
+    this.seedActivities = (options.activities ?? loadTemplateActivities()).map(
       (activity) => ActivitySnapshotSchema.parse(activity),
     );
     this.seedLeaderboard =

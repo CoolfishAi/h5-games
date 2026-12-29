@@ -1,0 +1,82 @@
+{
+  "activityId": "act-redpacket-rain",
+  "title": "天降红包雨 · 15秒手速挑战",
+  "subtitle": "滑动聚宝袋接红包躲炸弹，满60分解锁抽奖",
+  "engineId": "falling-catch",
+  "status": "active",
+  "startsAt": "2025-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#e11d48",
+    "themeBgTop": "#7f1d1d",
+    "themeBgBottom": "#450a0a",
+    "catcherLabel": "聚宝袋",
+    "goodItemLabel": "红包",
+    "bonusItemLabel": "金元宝",
+    "hazardItemLabel": "炸弹"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 15,
+    "rulesText": [
+      "每局限时 15 秒，左右拖动聚宝袋接住掉落的红包与金元宝。",
+      "接住红包得 10 分，接住金元宝得 25 分，碰到炸弹扣 15 分。",
+      "单局得分达到 60 分及以上即可解锁一次即时抽奖，每人每日限玩 5 局。",
+      "系统自动记录你的历史最高分参与排行榜角逐。"
+    ]
+  },
+  "share": {
+    "title": "天降红包雨 · 15秒手速挑战",
+    "description": "15秒接红包挑战，满60分马上抽鸿运好礼！",
+    "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23dc2626%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23facc15%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E7%BA%A2%3C%2Ftext%3E%3C%2Fsvg%3E"
+  },
+  "prizes": [
+    {
+      "prizeId": "prize-rp-luckybag",
+      "name": "鸿运实物福袋",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23b91c1c%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23fcd34d%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E8%A2%8B%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 12,
+      "kind": "lead_capture",
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "prize-rp-cash20",
+      "name": "20元红包兑换券",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23ea580c%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23fed7aa%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E20%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 30,
+      "kind": "redeem_code",
+      "totalStock": 25,
+      "instructions": "凭兑换码到福利中心核销立得20元抵用券",
+      "expiresAt": "2027-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "prize-rp-milktea",
+      "name": "元气奶茶兑换券",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23db2777%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23fbcfe8%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E8%8C%B6%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 33,
+      "kind": "redeem_code",
+      "totalStock": 40,
+      "instructions": "凭兑换码到合作饮品门店出示核销",
+      "expiresAt": "2027-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "prize-rp-miss",
+      "name": "再接再厉",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23475569%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23cbd5e1%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E5%8A%A0%E6%B2%B9%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 25,
+      "kind": "none"
+    }
+  ],
+  "engineParams": {
+    "goodPoints": 10,
+    "bonusPoints": 25,
+    "hazardPenalty": 15,
+    "spawnIntervalMs": 360
+  }
+}

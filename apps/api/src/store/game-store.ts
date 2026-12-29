@@ -41,8 +41,8 @@ import {
   type VerifyRedeemResponse,
 } from "@h5-games/contract";
 import {
-  createSeedActivities,
   createSeedLeaderboard,
+  loadTemplateActivities,
   type SeedLeaderboardRecord,
 } from "../data/seed-activities.js";
 import { fail, ok, type StoreResult } from "../domain/errors.js";
@@ -268,7 +268,7 @@ export class InMemoryGameStore implements GameStore {
     this.idGenerator = options.idGenerator ?? createDefaultIdGenerator();
     this.sessionTtlMs = options.sessionTtlMs ?? DEFAULT_SESSION_TTL_MS;
 
-    const initialActivities = options.activities ?? createSeedActivities();
+    const initialActivities = options.activities ?? loadTemplateActivities();
     for (const rawActivity of initialActivities) {
       const activity = ActivitySnapshotSchema.parse(rawActivity);
       this.activities.set(activity.activityId, activity);
