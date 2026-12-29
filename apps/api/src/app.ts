@@ -1,0 +1,370 @@
+import cors from "@fastify/cors";
+import Fastify, {
+  type FastifyInstance,
+  type FastifyReply,
+} from "fastify";
+import { z } from "zod";
+import {
+  ActivityIdSchema,
+  ActivityInitResponseSchema,
+  ActivityListResponseSchema,
+  ApiErrorSchema,
+  CreateSessionRequestSchema,
+  CreateSessionResponseSchema,
+  DrawRequestSchema,
+  DrawResponseSchema,
+  FinishSessionRequestSchema,
+  FinishSessionResponseSchema,
+  IsoDateTimeSchema,
+  LeaderboardResponseSchema,
+  MyPrizesResponseSchema,
+  PrizeRecordIdSchema,
+  SessionIdSchema,
+  SubmitLeadResponseSchema,
+  VerifyRedeemRequestSchema,
+  VerifyRedeemResponseSchema,
+} from "@h5-games/contract";
+import { toApiError, type StoreResult } from "./domain/errors.js";
+import {
+  requireParticipant,
+  resolveInitParticipant,
+  resolveOptionalParticipant,
+} from "./http/auth.js";
+import { InMemoryGameStore, type GameStore } from "./store/game-store.js";
+
+export interface CreateApiServerOptions {
+  readonly store?: GameStore;
+  readonly logger?: boolean;
+}
+
+const ActivityParamsSchema = z.object({
+  activityId: ActivityIdSchema,
+});
+
+const SessionParamsSchema = z.object({
+  sessionId: SessionIdSchema,
+});
+
+const PrizeRecordParamsSchema = z.object({
+  recordId: PrizeRecordIdSchema,
+});
+
+const LeaderboardQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+const RawSubmitLeadBodySchema = z.object({
+  lead: z.object({
+    name: z.string().optional(),
+    phone: z.string().optional(),
+    address: z.string().optional(),
+    wechatId: z.string().optional(),
+  }),
+});
+
+const HealthResponseSchema = z.object({
+  ok: z.literal(true),
+  service: z.literal("@h5-games/api"),
+  serverTime: IsoDateTimeSchema,
+});
+
+const ClientHttpErrorSchema = z.object({
+  statusCode: z.number().int().min(400).max(499),
+  message: z.string().optional(),
+});
+
+function sendBadRequest(
+  reply: FastifyReply,
+  message: string,
+  zodError?: z.ZodError,
+): FastifyReply {
+  const payload = ApiErrorSchema.parse({
+    code: "BAD_REQUEST",
+    message,
+    ...(zodError !== undefined
+      ? {
+          details: {
+            issues: zodError.issues.map((issue) => ({
+              path: issue.path.join("."),
+              message: issue.message,
+            })),
+          },
+        }
+      : {}),
+  });
+  return reply.status(400).send(payload);
+}
+
+function sendStoreResult<T>(
+  reply: FastifyReply,
+  result: StoreResult<T>,
+  outputSchema: z.ZodType<T>,
+): FastifyReply {
+  if (!result.ok) {
+    return reply
+      .status(result.error.statusCode)
+      .send(ApiErrorSchema.parse(toApiError(result.error)));
+  }
+  return reply.status(200).send(outputSchema.parse(result.value));
+}
+
+export async function createApiServer(
+  options: CreateApiServerOptions = {},
+): Promise<FastifyInstance> {
+  const store = options.store ?? new InMemoryGameStore();
+  const app = Fastify({
+    logger: options.logger ?? false,
+  });
+
+  await app.register(cors, {
+    origin: true,
+  });
+
+  app.setNotFoundHandler((_request, reply) => {
+    return reply.status(404).send(
+      ApiErrorSchema.parse({
+        code: "NOT_FOUND",
+        message: "Route not found",
+      }),
+    );
+  });
+
+  app.setErrorHandler((error: unknown, request, reply) => {
+    const clientError = ClientHttpErrorSchema.safeParse(error);
+    if (clientError.success) {
+      const msg = clientError.data.message?.trim();
+      return reply.status(clientError.data.statusCode).send(
+        ApiErrorSchema.parse({
+          code: "BAD_REQUEST",
+          message: msg && msg.length > 0 ? msg : "Bad request",
+        }),
+      );
+    }
+
+    request.log.error({ err: error }, "Unhandled API error");
+    return reply.status(500).send(
+      ApiErrorSchema.parse({
+        code: "INTERNAL_ERROR",
+        message: "Internal server error",
+      }),
+    );
+  });
+
+  app.get("/health", async (_request, reply) => {
+    const body = HealthResponseSchema.parse({
+      ok: true,
+      service: "@h5-games/api",
+      serverTime: new Date().toISOString(),
+    });
+    return reply.status(200).send(body);
+  });
+
+  app.get("/api/activities", async (_request, reply) => {
+    const result = store.listActivities();
+    return sendStoreResult(reply, result, ActivityListResponseSchema);
+  });
+
+  app.get("/api/activities/:activityId/init", async (request, reply) => {
+    const params = ActivityParamsSchema.safeParse(request.params);
+    if (!params.success) {
+      return sendBadRequest(reply, "Invalid activityId parameter", params.error);
+    }
+
+    const participant = resolveInitParticipant(request.headers);
+    const result = store.getActivityInit({
+      activityId: params.data.activityId,
+      participant,
+    });
+    return sendStoreResult(reply, result, ActivityInitResponseSchema);
+  });
+
+  app.post("/api/activities/:activityId/sessions", async (request, reply) => {
+    const params = ActivityParamsSchema.safeParse(request.params);
+    if (!params.success) {
+      return sendBadRequest(reply, "Invalid activityId parameter", params.error);
+    }
+
+    const auth = requireParticipant(request.headers);
+    if (!auth.ok) {
+      return reply
+        .status(auth.error.statusCode)
+        .send(ApiErrorSchema.parse(toApiError(auth.error)));
+    }
+
+    const rawBody: unknown =
+      request.body === undefined || request.body === null ? {} : request.body;
+    const body = CreateSessionRequestSchema.safeParse(rawBody);
+    if (!body.success) {
+      return sendBadRequest(
+        reply,
+        "Invalid create session payload",
+        body.error,
+      );
+    }
+
+    const participant =
+      body.data.hostEnv !== undefined
+        ? { ...auth.value, hostEnv: body.data.hostEnv }
+        : auth.value;
+
+    const result = store.createSession({
+      activityId: params.data.activityId,
+      participant,
+    });
+    return sendStoreResult(reply, result, CreateSessionResponseSchema);
+  });
+
+  app.post("/api/sessions/:sessionId/finish", async (request, reply) => {
+    const params = SessionParamsSchema.safeParse(request.params);
+    if (!params.success) {
+      return sendBadRequest(reply, "Invalid sessionId parameter", params.error);
+    }
+
+    const auth = requireParticipant(request.headers);
+    if (!auth.ok) {
+      return reply
+        .status(auth.error.statusCode)
+        .send(ApiErrorSchema.parse(toApiError(auth.error)));
+    }
+
+    const body = FinishSessionRequestSchema.safeParse(request.body);
+    if (!body.success) {
+      return sendBadRequest(
+        reply,
+        "Invalid finish session payload",
+        body.error,
+      );
+    }
+
+    const result = store.finishSession({
+      sessionId: params.data.sessionId,
+      participantId: auth.value.participantId,
+      playToken: body.data.playToken,
+      score: body.data.score,
+      durationMs: body.data.durationMs,
+      metrics: body.data.metrics,
+    });
+    return sendStoreResult(reply, result, FinishSessionResponseSchema);
+  });
+
+  app.post("/api/activities/:activityId/draws", async (request, reply) => {
+    const params = ActivityParamsSchema.safeParse(request.params);
+    if (!params.success) {
+      return sendBadRequest(reply, "Invalid activityId parameter", params.error);
+    }
+
+    const auth = requireParticipant(request.headers);
+    if (!auth.ok) {
+      return reply
+        .status(auth.error.statusCode)
+        .send(ApiErrorSchema.parse(toApiError(auth.error)));
+    }
+
+    const body = DrawRequestSchema.safeParse(request.body);
+    if (!body.success) {
+      return sendBadRequest(reply, "Invalid draw request payload", body.error);
+    }
+
+    const result = store.draw({
+      activityId: params.data.activityId,
+      participantId: auth.value.participantId,
+      sessionId: body.data.sessionId,
+      playToken: body.data.playToken,
+      idempotencyKey: body.data.idempotencyKey,
+    });
+    return sendStoreResult(reply, result, DrawResponseSchema);
+  });
+
+  app.get("/api/activities/:activityId/leaderboard", async (request, reply) => {
+    const params = ActivityParamsSchema.safeParse(request.params);
+    if (!params.success) {
+      return sendBadRequest(reply, "Invalid activityId parameter", params.error);
+    }
+
+    const query = LeaderboardQuerySchema.safeParse(request.query);
+    if (!query.success) {
+      return sendBadRequest(
+        reply,
+        "Invalid leaderboard query parameters",
+        query.error,
+      );
+    }
+
+    const participant = resolveOptionalParticipant(request.headers);
+    const result = store.getLeaderboard({
+      activityId: params.data.activityId,
+      participantId: participant?.participantId ?? null,
+      limit: query.data.limit,
+    });
+    return sendStoreResult(reply, result, LeaderboardResponseSchema);
+  });
+
+  app.get("/api/activities/:activityId/my-prizes", async (request, reply) => {
+    const params = ActivityParamsSchema.safeParse(request.params);
+    if (!params.success) {
+      return sendBadRequest(reply, "Invalid activityId parameter", params.error);
+    }
+
+    const auth = requireParticipant(request.headers);
+    if (!auth.ok) {
+      return reply
+        .status(auth.error.statusCode)
+        .send(ApiErrorSchema.parse(toApiError(auth.error)));
+    }
+
+    const result = store.listMyPrizes({
+      activityId: params.data.activityId,
+      participantId: auth.value.participantId,
+    });
+    return sendStoreResult(reply, result, MyPrizesResponseSchema);
+  });
+
+  app.post("/api/prizes/:recordId/lead", async (request, reply) => {
+    const params = PrizeRecordParamsSchema.safeParse(request.params);
+    if (!params.success) {
+      return sendBadRequest(reply, "Invalid recordId parameter", params.error);
+    }
+
+    const auth = requireParticipant(request.headers);
+    if (!auth.ok) {
+      return reply
+        .status(auth.error.statusCode)
+        .send(ApiErrorSchema.parse(toApiError(auth.error)));
+    }
+
+    const body = RawSubmitLeadBodySchema.safeParse(request.body);
+    if (!body.success) {
+      return sendBadRequest(
+        reply,
+        "Invalid lead submission payload",
+        body.error,
+      );
+    }
+
+    const result = store.submitLead({
+      recordId: params.data.recordId,
+      participantId: auth.value.participantId,
+      lead: body.data.lead,
+    });
+    return sendStoreResult(reply, result, SubmitLeadResponseSchema);
+  });
+
+  app.post("/api/admin/redeem/verify", async (request, reply) => {
+    const body = VerifyRedeemRequestSchema.safeParse(request.body);
+    if (!body.success) {
+      return sendBadRequest(
+        reply,
+        "Invalid redeem verification payload",
+        body.error,
+      );
+    }
+
+    const result = store.verifyRedeemCode({
+      code: body.data.code,
+      operatorId: body.data.operatorId,
+    });
+    return sendStoreResult(reply, result, VerifyRedeemResponseSchema);
+  });
+
+  return app;
+}

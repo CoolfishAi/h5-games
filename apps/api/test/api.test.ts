@@ -1,0 +1,947 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+  ActivityInitResponseSchema,
+  ActivityListResponseSchema,
+  ActivitySnapshotSchema,
+  ApiErrorSchema,
+  CreateSessionResponseSchema,
+  DrawResponseSchema,
+  FinishSessionResponseSchema,
+  LeaderboardResponseSchema,
+  MyPrizesResponseSchema,
+  SubmitLeadResponseSchema,
+  VerifyRedeemResponseSchema,
+} from "@h5-games/contract";
+import { createApiServer } from "../src/app.js";
+import { InMemoryGameStore } from "../src/store/game-store.js";
+
+function createSeededRng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeParticipantHeaders(input: {
+  readonly id: string;
+  readonly name?: string;
+  readonly hostEnv?: string;
+}): Record<string, string> {
+  const headers: Record<string, string> = {
+    "x-participant-id": input.id,
+  };
+  if (input.name !== undefined) {
+    headers["x-participant-name"] = encodeURIComponent(input.name);
+  }
+  if (input.hostEnv !== undefined) {
+    headers["x-host-env"] = input.hostEnv;
+  }
+  return headers;
+}
+
+describe("@h5-games/api HTTP behavior", () => {
+  beforeAll(async () => {
+    // Warm up Fastify + light-my-request module loading outside individual test timeouts.
+    const warmup = await createApiServer();
+    await warmup.inject({ method: "GET", url: "/health" });
+    await warmup.close();
+  }, 15_000);
+
+  it("lists seeded activities publicly and initializes with guest fallback or participant headers", async () => {
+    const app = await createApiServer({
+      store: new InMemoryGameStore({
+        now: () => Date.parse("2026-06-01T10:00:00+08:00"),
+      }),
+    });
+
+    try {
+      const healthRes = await app.inject({
+        method: "GET",
+        url: "/health",
+        headers: { origin: "http://localhost:5173" },
+      });
+      expect(healthRes.statusCode).toBe(200);
+      expect(healthRes.headers["access-control-allow-origin"]).toBe(
+        "http://localhost:5173",
+      );
+
+      const listRes = await app.inject({
+        method: "GET",
+        url: "/api/activities",
+      });
+      expect(listRes.statusCode).toBe(200);
+      const list = ActivityListResponseSchema.parse(listRes.json());
+      expect(list.activities.map((a) => a.activityId)).toEqual([
+        "act-spring-wheel",
+        "act-redpacket-rain",
+        "act-midautumn-mooncake",
+      ]);
+
+      // Direct browser visit without auth headers falls back to guest_preview
+      const guestInitRes = await app.inject({
+        method: "GET",
+        url: "/api/activities/act-spring-wheel/init",
+      });
+      expect(guestInitRes.statusCode).toBe(200);
+      const guestInit = ActivityInitResponseSchema.parse(guestInitRes.json());
+      expect(guestInit.participant.participantId).toBe("guest_preview");
+      expect(guestInit.participant.hostEnv).toBe("browser");
+      expect(guestInit.quota).toEqual({
+        remainingPlaysToday: 5,
+        maxPlaysPerDay: 5,
+        totalPlaysUsed: 0,
+      });
+      expect(guestInit.prizeInventory).toEqual([
+        { prizeId: "prize-giftbox", remainingStock: 3 },
+        { prizeId: "prize-coffee", remainingStock: 15 },
+        { prizeId: "prize-voucher", remainingStock: 30 },
+        { prizeId: "prize-vip", remainingStock: 10 },
+        { prizeId: "prize-miss-1", remainingStock: null },
+        { prizeId: "prize-miss-2", remainingStock: null },
+      ]);
+
+      // Named WeChat participant header decoding
+      const wechatInitRes = await app.inject({
+        method: "GET",
+        url: "/api/activities/act-midautumn-mooncake/init",
+        headers: makeParticipantHeaders({
+          id: "wx_user_001",
+          name: "中秋测试玩家",
+          hostEnv: "wechat",
+        }),
+      });
+      expect(wechatInitRes.statusCode).toBe(200);
+      const wechatInit = ActivityInitResponseSchema.parse(wechatInitRes.json());
+      expect(wechatInit.participant).toEqual({
+        participantId: "wx_user_001",
+        displayName: "中秋测试玩家",
+        hostEnv: "wechat",
+      });
+      expect(wechatInit.activity.engineId).toBe("falling-catch");
+      expect(wechatInit.activity.skin.catcherLabel).toBe("玉兔篮");
+
+      // Bearer token derives deterministic tok_<12hex> participant ID
+      const bearerInitA = await app.inject({
+        method: "GET",
+        url: "/api/activities/act-spring-wheel/init",
+        headers: {
+          authorization: "Bearer enterprise-jwt-sample-token",
+          "x-host-env": "wecom",
+        },
+      });
+      const bearerInitB = await app.inject({
+        method: "GET",
+        url: "/api/activities/act-spring-wheel/init",
+        headers: {
+          authorization: "Bearer enterprise-jwt-sample-token",
+          "x-host-env": "wecom",
+        },
+      });
+      const parsedA = ActivityInitResponseSchema.parse(bearerInitA.json());
+      const parsedB = ActivityInitResponseSchema.parse(bearerInitB.json());
+      expect(parsedA.participant.participantId).toMatch(/^tok_[a-f0-9]{12}$/);
+      expect(parsedA.participant.participantId).toBe(
+        parsedB.participant.participantId,
+      );
+
+      // Mutating endpoints require valid credentials
+      const unauthSession = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        payload: {},
+      });
+      expect(unauthSession.statusCode).toBe(401);
+      expect(ApiErrorSchema.parse(unauthSession.json()).code).toBe(
+        "UNAUTHORIZED",
+      );
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("supports wheel-lottery direct draw, exact idempotent replay, conflict detection, and daily quota limits", async () => {
+    const store = new InMemoryGameStore({
+      now: () => Date.parse("2026-06-01T10:00:00+08:00"),
+      // Always rolls first eligible prize (prize-giftbox while stock > 0)
+      rng: () => 0.01,
+    });
+    const app = await createApiServer({ store });
+    const headers = makeParticipantHeaders({
+      id: "user_wheel_1",
+      name: "转盘小达人",
+      hostEnv: "douyin",
+    });
+
+    try {
+      const sessRes = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers,
+        payload: { hostEnv: "douyin" },
+      });
+      expect(sessRes.statusCode).toBe(200);
+      const session = CreateSessionResponseSchema.parse(sessRes.json());
+      expect(session.remainingPlaysToday).toBe(4);
+
+      // First draw directly from active session (minScoreToDraw is undefined)
+      const drawRes1 = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/draws",
+        headers,
+        payload: {
+          idempotencyKey: "idem-wheel-001",
+          sessionId: session.sessionId,
+          playToken: session.playToken,
+        },
+      });
+      expect(drawRes1.statusCode).toBe(200);
+      const draw1 = DrawResponseSchema.parse(drawRes1.json());
+      expect(draw1.replayed).toBe(false);
+      expect(draw1.remainingPlaysToday).toBe(4);
+      expect(draw1.outcome.kind).toBe("win");
+      if (draw1.outcome.kind === "win") {
+        expect(draw1.outcome.record.prizeId).toBe("prize-giftbox");
+        expect(draw1.outcome.record.status).toBe("pending_lead");
+      }
+
+      // Verify stock decremented from 3 -> 2
+      const initAfter1 = ActivityInitResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/api/activities/act-spring-wheel/init",
+            headers,
+          })
+        ).json(),
+      );
+      const giftboxStockAfter1 = initAfter1.prizeInventory.find(
+        (i) => i.prizeId === "prize-giftbox",
+      )?.remainingStock;
+      expect(giftboxStockAfter1).toBe(2);
+
+      // Replay with exact same idempotencyKey -> HTTP 200, replayed: true, identical outcome, no double decrement
+      const drawResReplay = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/draws",
+        headers,
+        payload: {
+          idempotencyKey: "idem-wheel-001",
+          sessionId: session.sessionId,
+          playToken: session.playToken,
+        },
+      });
+      expect(drawResReplay.statusCode).toBe(200);
+      const drawReplay = DrawResponseSchema.parse(drawResReplay.json());
+      expect(drawReplay).toEqual({
+        ...draw1,
+        replayed: true,
+      });
+
+      const initAfterReplay = ActivityInitResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/api/activities/act-spring-wheel/init",
+            headers,
+          })
+        ).json(),
+      );
+      expect(
+        initAfterReplay.prizeInventory.find(
+          (i) => i.prizeId === "prize-giftbox",
+        )?.remainingStock,
+      ).toBe(2);
+      expect(initAfterReplay.quota.remainingPlaysToday).toBe(4);
+
+      // Different idempotencyKey on the SAME drawn session -> 409 IDEMPOTENCY_CONFLICT
+      const conflictRes = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/draws",
+        headers,
+        payload: {
+          idempotencyKey: "idem-wheel-different",
+          sessionId: session.sessionId,
+          playToken: session.playToken,
+        },
+      });
+      expect(conflictRes.statusCode).toBe(409);
+      expect(ApiErrorSchema.parse(conflictRes.json()).code).toBe(
+        "IDEMPOTENCY_CONFLICT",
+      );
+
+      // Exhaust remaining 4 daily sessions (and test reusing an old idempotencyKey on a new session -> 409)
+      let secondSession: ReturnType<typeof CreateSessionResponseSchema.parse> | null =
+        null;
+      for (let i = 0; i < 4; i += 1) {
+        const res = await app.inject({
+          method: "POST",
+          url: "/api/activities/act-spring-wheel/sessions",
+          headers,
+          payload: {},
+        });
+        expect(res.statusCode).toBe(200);
+        if (i === 0) {
+          secondSession = CreateSessionResponseSchema.parse(res.json());
+        }
+      }
+
+      if (secondSession === null) {
+        throw new Error("Expected second session to be created");
+      }
+      const reusedKeyOnNewSession = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/draws",
+        headers,
+        payload: {
+          idempotencyKey: "idem-wheel-001",
+          sessionId: secondSession.sessionId,
+          playToken: secondSession.playToken,
+        },
+      });
+      expect(reusedKeyOnNewSession.statusCode).toBe(409);
+      expect(ApiErrorSchema.parse(reusedKeyOnNewSession.json()).code).toBe(
+        "IDEMPOTENCY_CONFLICT",
+      );
+
+      const sixthRes = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers,
+        payload: {},
+      });
+      expect(sixthRes.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(sixthRes.json()).code).toBe("NO_PLAYS_LEFT");
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("enforces falling-catch score gate, anti-cheat checks, and leaderboard updates", async () => {
+    const store = new InMemoryGameStore({
+      now: () => Date.parse("2026-06-01T12:00:00+08:00"),
+      rng: () => 0.2,
+    });
+    const app = await createApiServer({ store });
+    const headers = makeParticipantHeaders({
+      id: "user_catch_1",
+      name: "红包接物王",
+      hostEnv: "company_app",
+    });
+
+    try {
+      // Pre-seeded leaderboard has 5 entries
+      const initialBoard = LeaderboardResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/api/activities/act-redpacket-rain/leaderboard",
+            headers,
+          })
+        ).json(),
+      );
+      expect(initialBoard.entries).toHaveLength(5);
+      expect(initialBoard.entries[0]?.score).toBe(265);
+      expect(initialBoard.self).toBeNull();
+
+      // Session 1: try drawing before finish, submit cheat score, then submit low score
+      const sess1 = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/activities/act-redpacket-rain/sessions",
+            headers,
+            payload: {},
+          })
+        ).json(),
+      );
+
+      // Drawing on active score-gated session fails with SCORE_THRESHOLD_NOT_MET
+      const earlyDraw = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-redpacket-rain/draws",
+        headers,
+        payload: {
+          idempotencyKey: "idem-early",
+          sessionId: sess1.sessionId,
+          playToken: sess1.playToken,
+        },
+      });
+      expect(earlyDraw.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(earlyDraw.json()).code).toBe(
+        "SCORE_THRESHOLD_NOT_MET",
+      );
+
+      // Anti-cheat rejects impossible score/duration ratio (durationMs: 200)
+      const cheatFast = await app.inject({
+        method: "POST",
+        url: `/api/sessions/${sess1.sessionId}/finish`,
+        headers,
+        payload: {
+          playToken: sess1.playToken,
+          score: 180,
+          durationMs: 200,
+        },
+      });
+      expect(cheatFast.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(cheatFast.json()).code).toBe("BAD_REQUEST");
+
+      // Anti-cheat rejects score > 2000
+      const cheatHuge = await app.inject({
+        method: "POST",
+        url: `/api/sessions/${sess1.sessionId}/finish`,
+        headers,
+        payload: {
+          playToken: sess1.playToken,
+          score: 2500,
+          durationMs: 15000,
+        },
+      });
+      expect(cheatHuge.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(cheatHuge.json()).code).toBe("BAD_REQUEST");
+
+      // Low score finishes cleanly but is not eligible for draw (< 60)
+      const lowFinishRes = await app.inject({
+        method: "POST",
+        url: `/api/sessions/${sess1.sessionId}/finish`,
+        headers,
+        payload: {
+          playToken: sess1.playToken,
+          score: 45,
+          durationMs: 15000,
+        },
+      });
+      expect(lowFinishRes.statusCode).toBe(200);
+      const lowFinish = FinishSessionResponseSchema.parse(lowFinishRes.json());
+      expect(lowFinish.acceptedScore).toBe(45);
+      expect(lowFinish.eligibleForDraw).toBe(false);
+
+      // Re-finishing the same session returns 409 SESSION_ALREADY_FINISHED
+      const doubleFinish = await app.inject({
+        method: "POST",
+        url: `/api/sessions/${sess1.sessionId}/finish`,
+        headers,
+        payload: {
+          playToken: sess1.playToken,
+          score: 120,
+          durationMs: 15000,
+        },
+      });
+      expect(doubleFinish.statusCode).toBe(409);
+      expect(ApiErrorSchema.parse(doubleFinish.json()).code).toBe(
+        "SESSION_ALREADY_FINISHED",
+      );
+
+      // Low-score session draw returns 400 SCORE_THRESHOLD_NOT_MET
+      const lowDraw = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-redpacket-rain/draws",
+        headers,
+        payload: {
+          idempotencyKey: "idem-low-score",
+          sessionId: sess1.sessionId,
+          playToken: sess1.playToken,
+        },
+      });
+      expect(lowDraw.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(lowDraw.json()).code).toBe(
+        "SCORE_THRESHOLD_NOT_MET",
+      );
+
+      // Session 2: high score beats leaderboard #1 and unlocks draw
+      const sess2 = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/activities/act-redpacket-rain/sessions",
+            headers,
+            payload: {},
+          })
+        ).json(),
+      );
+
+      const highFinish = FinishSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/sessions/${sess2.sessionId}/finish`,
+            headers,
+            payload: {
+              playToken: sess2.playToken,
+              score: 310,
+              durationMs: 15000,
+              metrics: { caughtGood: 21, caughtBonus: 4, hitHazard: 0 },
+            },
+          })
+        ).json(),
+      );
+      expect(highFinish.acceptedScore).toBe(310);
+      expect(highFinish.bestScore).toBe(310);
+      expect(highFinish.rank).toBe(1);
+      expect(highFinish.eligibleForDraw).toBe(true);
+
+      const updatedBoard = LeaderboardResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/api/activities/act-redpacket-rain/leaderboard?limit=5",
+            headers,
+          })
+        ).json(),
+      );
+      expect(updatedBoard.entries).toHaveLength(5);
+      expect(updatedBoard.entries[0]?.participantId).toBe("user_catch_1");
+      expect(updatedBoard.entries[0]?.score).toBe(310);
+      expect(updatedBoard.self).toEqual(updatedBoard.entries[0]);
+
+      const unlockedDrawRes = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-redpacket-rain/draws",
+        headers,
+        payload: {
+          idempotencyKey: "idem-high-score",
+          sessionId: sess2.sessionId,
+          playToken: sess2.playToken,
+        },
+      });
+      expect(unlockedDrawRes.statusCode).toBe(200);
+      const unlockedDraw = DrawResponseSchema.parse(unlockedDrawRes.json());
+      expect(unlockedDraw.replayed).toBe(false);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("validates lead capture ownership, required fields, state transition, and duplicate rejection", async () => {
+    const store = new InMemoryGameStore({
+      now: () => Date.parse("2026-06-01T14:00:00+08:00"),
+      // Rolls prize-giftbox (weight 8, first in prizes list)
+      rng: () => 0.01,
+    });
+    const app = await createApiServer({ store });
+    const ownerHeaders = makeParticipantHeaders({
+      id: "winner_lead_1",
+      name: "礼盒得主",
+    });
+    const otherHeaders = makeParticipantHeaders({
+      id: "intruder_2",
+      name: "路人甲",
+    });
+
+    try {
+      const sess = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/activities/act-spring-wheel/sessions",
+            headers: ownerHeaders,
+            payload: {},
+          })
+        ).json(),
+      );
+
+      const draw = DrawResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/activities/act-spring-wheel/draws",
+            headers: ownerHeaders,
+            payload: {
+              idempotencyKey: "idem-lead-win",
+              sessionId: sess.sessionId,
+              playToken: sess.playToken,
+            },
+          })
+        ).json(),
+      );
+      expect(draw.outcome.kind).toBe("win");
+      if (draw.outcome.kind !== "win") {
+        throw new Error("Expected win outcome");
+      }
+      expect(draw.outcome.record.status).toBe("pending_lead");
+      const recordId = draw.outcome.record.recordId;
+
+      // Another participant cannot submit lead for someone else's prize
+      const forbiddenRes = await app.inject({
+        method: "POST",
+        url: `/api/prizes/${recordId}/lead`,
+        headers: otherHeaders,
+        payload: {
+          lead: {
+            name: "冒领人",
+            phone: "13900139000",
+            address: "北京市朝阳区",
+          },
+        },
+      });
+      expect(forbiddenRes.statusCode).toBe(403);
+      expect(ApiErrorSchema.parse(forbiddenRes.json()).code).toBe("FORBIDDEN");
+
+      // Missing required fields & invalid phone -> 400 LEAD_VALIDATION_FAILED
+      const invalidLeadRes = await app.inject({
+        method: "POST",
+        url: `/api/prizes/${recordId}/lead`,
+        headers: ownerHeaders,
+        payload: {
+          lead: {
+            name: "张三",
+            phone: "not-a-phone",
+          },
+        },
+      });
+      expect(invalidLeadRes.statusCode).toBe(400);
+      const invalidErr = ApiErrorSchema.parse(invalidLeadRes.json());
+      expect(invalidErr.code).toBe("LEAD_VALIDATION_FAILED");
+      expect(invalidErr.details?.issues).toEqual([
+        { field: "phone", reason: "invalid_format" },
+        { field: "address", reason: "missing" },
+      ]);
+
+      // Valid lead transitions pending_lead -> lead_submitted
+      const validLeadRes = await app.inject({
+        method: "POST",
+        url: `/api/prizes/${recordId}/lead`,
+        headers: ownerHeaders,
+        payload: {
+          lead: {
+            name: " 张三 ",
+            phone: "138-0013-8000",
+            address: "上海市浦东新区张江路88号",
+          },
+        },
+      });
+      expect(validLeadRes.statusCode).toBe(200);
+      const submitted = SubmitLeadResponseSchema.parse(validLeadRes.json());
+      expect(submitted.record.status).toBe("lead_submitted");
+      expect(submitted.record.lead).toEqual({
+        name: "张三",
+        phone: "138-0013-8000",
+        address: "上海市浦东新区张江路88号",
+      });
+
+      // Duplicate submission -> 409 LEAD_ALREADY_SUBMITTED
+      const dupLeadRes = await app.inject({
+        method: "POST",
+        url: `/api/prizes/${recordId}/lead`,
+        headers: ownerHeaders,
+        payload: {
+          lead: {
+            name: "张三",
+            phone: "13800138000",
+            address: "上海市浦东新区张江路88号",
+          },
+        },
+      });
+      expect(dupLeadRes.statusCode).toBe(409);
+      expect(ApiErrorSchema.parse(dupLeadRes.json()).code).toBe(
+        "LEAD_ALREADY_SUBMITTED",
+      );
+
+      // Reflects updated status in my-prizes
+      const myPrizes = MyPrizesResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/api/activities/act-spring-wheel/my-prizes",
+            headers: ownerHeaders,
+          })
+        ).json(),
+      );
+      expect(myPrizes.records).toHaveLength(1);
+      expect(myPrizes.records[0]?.status).toBe("lead_submitted");
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("verifies redeem codes once, rejects duplicates, unknown codes, and expired codes", async () => {
+    let currentNowMs = Date.parse("2026-06-01T15:00:00+08:00");
+    const store = new InMemoryGameStore({
+      now: () => currentNowMs,
+      // Total weight = 100; prize-giftbox is [0,8), prize-coffee is [8,30)
+      rng: () => 0.15,
+    });
+    const app = await createApiServer({ store });
+    const headers = makeParticipantHeaders({
+      id: "winner_coffee_1",
+      name: "咖啡爱好者",
+    });
+
+    try {
+      // Win 1: valid redeem code verification
+      const sess1 = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/activities/act-spring-wheel/sessions",
+            headers,
+            payload: {},
+          })
+        ).json(),
+      );
+      const draw1 = DrawResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/activities/act-spring-wheel/draws",
+            headers,
+            payload: {
+              idempotencyKey: "idem-coffee-1",
+              sessionId: sess1.sessionId,
+              playToken: sess1.playToken,
+            },
+          })
+        ).json(),
+      );
+      expect(draw1.outcome.kind).toBe("win");
+      if (
+        draw1.outcome.kind !== "win" ||
+        draw1.outcome.record.status !== "issued"
+      ) {
+        throw new Error("Expected issued redeem_code record");
+      }
+
+      const redeemCode = draw1.outcome.record.redeemCode;
+      expect(redeemCode).toMatch(/^CF-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+
+      // Verify with lowercase + spaces (normalized at boundary)
+      const verifyRes = await app.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        payload: {
+          code: `  ${redeemCode.toLowerCase()}  `,
+          operatorId: "barista-007",
+        },
+      });
+      expect(verifyRes.statusCode).toBe(200);
+      const verified = VerifyRedeemResponseSchema.parse(verifyRes.json());
+      expect(verified.verified).toBe(true);
+      expect(verified.record.status).toBe("redeemed");
+      expect(verified.record.operatorId).toBe("barista-007");
+      expect(verified.record.redeemCode).toBe(redeemCode);
+
+      // Second verify returns 409 REDEEM_CODE_ALREADY_REDEEMED
+      const doubleVerify = await app.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        payload: {
+          code: redeemCode,
+          operatorId: "barista-008",
+        },
+      });
+      expect(doubleVerify.statusCode).toBe(409);
+      expect(ApiErrorSchema.parse(doubleVerify.json()).code).toBe(
+        "REDEEM_CODE_ALREADY_REDEEMED",
+      );
+
+      // Unknown code returns 404 REDEEM_CODE_NOT_FOUND
+      const unknownRes = await app.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        payload: {
+          code: "CF-ZZZZ-9999",
+          operatorId: "barista-007",
+        },
+      });
+      expect(unknownRes.statusCode).toBe(404);
+      expect(ApiErrorSchema.parse(unknownRes.json()).code).toBe(
+        "REDEEM_CODE_NOT_FOUND",
+      );
+
+      // Win 2: advance clock past expiresAt (2027-12-31T23:59:59+08:00) -> 400 REDEEM_CODE_EXPIRED
+      const sess2 = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/activities/act-spring-wheel/sessions",
+            headers,
+            payload: {},
+          })
+        ).json(),
+      );
+      const draw2 = DrawResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/activities/act-spring-wheel/draws",
+            headers,
+            payload: {
+              idempotencyKey: "idem-coffee-2",
+              sessionId: sess2.sessionId,
+              playToken: sess2.playToken,
+            },
+          })
+        ).json(),
+      );
+      if (
+        draw2.outcome.kind !== "win" ||
+        draw2.outcome.record.status !== "issued"
+      ) {
+        throw new Error("Expected second issued redeem_code record");
+      }
+
+      currentNowMs = Date.parse("2028-01-02T00:00:00+08:00");
+      const expiredRes = await app.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        payload: {
+          code: draw2.outcome.record.redeemCode,
+          operatorId: "barista-007",
+        },
+      });
+      expect(expiredRes.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(expiredRes.json()).code).toBe(
+        "REDEEM_CODE_EXPIRED",
+      );
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("handles 100-way concurrent draws with exactly 10 wins, zero oversell, and globally unique redeem codes", async () => {
+    const stressActivity = ActivitySnapshotSchema.parse({
+      activityId: "act-stress-zero-oversell",
+      title: "百人并发零超发压力测试",
+      engineId: "wheel-lottery",
+      status: "active",
+      startsAt: "2025-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: {},
+      rules: {
+        maxPlaysPerDay: 3,
+        rulesText: ["并发压力测试"],
+      },
+      share: {
+        title: "压力测试",
+        description: "100并发零超发",
+        imageUrl: "/assets/stress.png",
+      },
+      prizes: [
+        {
+          prizeId: "stress-redeem-6",
+          kind: "redeem_code",
+          name: "限量兑换码",
+          imageUrl: "/assets/code.png",
+          weight: 60,
+          totalStock: 6,
+          instructions: "核销测试",
+          expiresAt: "2027-12-31T23:59:59+08:00",
+        },
+        {
+          prizeId: "stress-lead-4",
+          kind: "lead_capture",
+          name: "限量实物礼盒",
+          imageUrl: "/assets/gift.png",
+          weight: 40,
+          totalStock: 4,
+          requiredFields: ["name", "phone"],
+        },
+        {
+          prizeId: "stress-miss",
+          kind: "none",
+          name: "谢谢参与",
+          imageUrl: "/assets/miss.png",
+          weight: 5,
+        },
+      ],
+    });
+
+    const store = new InMemoryGameStore({
+      activities: [stressActivity],
+      now: () => Date.parse("2026-06-01T16:00:00+08:00"),
+      rng: createSeededRng(20260601),
+    });
+    const app = await createApiServer({ store });
+
+    try {
+      const participants = Array.from({ length: 100 }, (_, index) => ({
+        id: `stress_user_${String(index + 1).padStart(3, "0")}`,
+        idemKey: `stress_idem_${String(index + 1).padStart(3, "0")}`,
+      }));
+
+      const drawResults = await Promise.all(
+        participants.map(async (participant) => {
+          const headers = makeParticipantHeaders({
+            id: participant.id,
+            name: `压测用户${participant.id}`,
+            hostEnv: "wechat",
+          });
+
+          const sessionRes = await app.inject({
+            method: "POST",
+            url: "/api/activities/act-stress-zero-oversell/sessions",
+            headers,
+            payload: {},
+          });
+          expect(sessionRes.statusCode).toBe(200);
+          const session = CreateSessionResponseSchema.parse(sessionRes.json());
+
+          const drawRes = await app.inject({
+            method: "POST",
+            url: "/api/activities/act-stress-zero-oversell/draws",
+            headers,
+            payload: {
+              idempotencyKey: participant.idemKey,
+              sessionId: session.sessionId,
+              playToken: session.playToken,
+            },
+          });
+          expect(drawRes.statusCode).toBe(200);
+          return DrawResponseSchema.parse(drawRes.json());
+        }),
+      );
+
+      expect(drawResults).toHaveLength(100);
+
+      let totalWins = 0;
+      let redeemWins = 0;
+      let leadWins = 0;
+      let misses = 0;
+      const issuedCodes: string[] = [];
+
+      for (const result of drawResults) {
+        if (result.outcome.kind === "miss") {
+          misses += 1;
+          continue;
+        }
+        totalWins += 1;
+        if (result.outcome.record.status === "issued") {
+          redeemWins += 1;
+          issuedCodes.push(result.outcome.record.redeemCode);
+        } else if (result.outcome.record.status === "pending_lead") {
+          leadWins += 1;
+        }
+      }
+
+      expect(totalWins).toBe(10);
+      expect(redeemWins).toBe(6);
+      expect(leadWins).toBe(4);
+      expect(misses).toBe(90);
+
+      // Every issued redeem code must be globally unique and formatted CF-XXXX-XXXX
+      expect(new Set(issuedCodes).size).toBe(6);
+      for (const code of issuedCodes) {
+        expect(code).toMatch(/^CF-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+      }
+
+      // Remaining stock on server must be exactly 0 (never negative)
+      const finalInit = ActivityInitResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/api/activities/act-stress-zero-oversell/init",
+          })
+        ).json(),
+      );
+      expect(finalInit.prizeInventory).toEqual([
+        { prizeId: "stress-redeem-6", remainingStock: 0 },
+        { prizeId: "stress-lead-4", remainingStock: 0 },
+        { prizeId: "stress-miss", remainingStock: null },
+      ]);
+    } finally {
+      await app.close();
+    }
+  });
+});
