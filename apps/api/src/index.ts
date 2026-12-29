@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createApiServer } from "./app.js";
+import { resolveAdminApiKeyFromEnv } from "./http/auth.js";
 import { createStoreFromEnv } from "./store/create-store.js";
 
 const EnvSchema = z.object({
@@ -13,8 +14,14 @@ async function main(): Promise<void> {
     HOST: process.env.HOST,
   });
 
+  const adminApiKey = resolveAdminApiKeyFromEnv(process.env);
   const { store, driver } = await createStoreFromEnv(process.env);
-  const app = await createApiServer({ store, ownStore: true, logger: true });
+  const app = await createApiServer({
+    store,
+    ownStore: true,
+    logger: true,
+    adminApiKey,
+  });
 
   const shutdown = async (signal: string): Promise<void> => {
     app.log.info({ signal, driver }, "Shutting down API server");

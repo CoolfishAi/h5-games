@@ -13,6 +13,7 @@ export {
   type GameApiClient,
   type GameApiClientOptions,
   type VerifyRedeemInput,
+  type VerifyRedeemOptions,
 } from "./api-client.js";
 export {
   createFreshIdempotencyKey,

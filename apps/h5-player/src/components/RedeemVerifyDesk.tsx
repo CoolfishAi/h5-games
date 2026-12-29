@@ -30,6 +30,7 @@ type VerifyAttempt =
 export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
   const [codeInput, setCodeInput] = useState("");
   const [operatorId, setOperatorId] = useState("staff-01");
+  const [adminKey, setAdminKey] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [latestResult, setLatestResult] = useState<VerifyAttempt | null>(null);
   const [history, setHistory] = useState<readonly VerifyAttempt[]>([]);
@@ -69,12 +70,27 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
       return;
     }
 
+    const trimmedAdminKey = adminKey.trim();
+    if (trimmedAdminKey.length === 0) {
+      setLatestResult({
+        kind: "error",
+        id: `${Date.now()}`,
+        codeInput: parsedCode.data,
+        errorCode: "UNAUTHORIZED",
+        message: "请填写管理员核销密钥（ADMIN_API_KEY）",
+      });
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const response = await props.api.verifyRedeem({
-        code: parsedCode.data,
-        operatorId: trimmedOperator,
-      });
+      const response = await props.api.verifyRedeem(
+        {
+          code: parsedCode.data,
+          operatorId: trimmedOperator,
+        },
+        { adminKey: trimmedAdminKey },
+      );
       const attempt: VerifyAttempt = {
         kind: "success",
         id: `${Date.now()}-${response.record.recordId}`,
@@ -143,6 +159,22 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
               value={operatorId}
               disabled={submitting}
               onChange={(e) => setOperatorId(e.target.value)}
+            />
+          </div>
+
+          <div className="app-field">
+            <label className="app-field-label" htmlFor="admin-key-input">
+              管理员核销密钥
+            </label>
+            <input
+              id="admin-key-input"
+              type="password"
+              autoComplete="off"
+              className="app-field-input app-field-input-mono"
+              placeholder="输入服务端 ADMIN_API_KEY"
+              value={adminKey}
+              disabled={submitting}
+              onChange={(e) => setAdminKey(e.target.value)}
             />
           </div>
 

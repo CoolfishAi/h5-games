@@ -26,7 +26,9 @@ import {
 } from "@h5-games/contract";
 import { toApiError, type StoreResult } from "./domain/errors.js";
 import {
+  requireAdmin,
   requireParticipant,
+  resolveAdminApiKeyFromEnv,
   resolveInitParticipant,
   resolveOptionalParticipant,
 } from "./http/auth.js";
@@ -36,6 +38,7 @@ export interface CreateApiServerOptions {
   readonly store?: GameStore;
   readonly ownStore?: boolean;
   readonly logger?: boolean;
+  readonly adminApiKey?: string;
 }
 
 const ActivityParamsSchema = z.object({
@@ -115,6 +118,8 @@ export async function createApiServer(
 ): Promise<FastifyInstance> {
   const store: GameStore = options.store ?? new InMemoryGameStore();
   const ownsStore = options.ownStore ?? options.store === undefined;
+  const adminApiKey =
+    options.adminApiKey?.trim() || resolveAdminApiKeyFromEnv(process.env);
   const app = Fastify({
     logger: options.logger ?? false,
   });
@@ -361,6 +366,13 @@ export async function createApiServer(
   });
 
   app.post("/api/admin/redeem/verify", async (request, reply) => {
+    const adminAuth = requireAdmin(request.headers, adminApiKey);
+    if (!adminAuth.ok) {
+      return reply
+        .status(adminAuth.error.statusCode)
+        .send(ApiErrorSchema.parse(toApiError(adminAuth.error)));
+    }
+
     const body = VerifyRedeemRequestSchema.safeParse(request.body);
     if (!body.success) {
       return sendBadRequest(
@@ -374,6 +386,16 @@ export async function createApiServer(
       code: body.data.code,
       operatorId: body.data.operatorId,
     });
+    request.log.info(
+      {
+        authScheme: adminAuth.value.scheme,
+        operatorId: body.data.operatorId,
+        code: body.data.code,
+        verified: result.ok,
+        errorCode: result.ok ? undefined : result.error.code,
+      },
+      "Admin redeem verification processed",
+    );
     return sendStoreResult(reply, result, VerifyRedeemResponseSchema);
   });
 

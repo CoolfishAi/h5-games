@@ -17,6 +17,7 @@ import {
 } from "@h5-games/contract";
 import { createApiServer } from "../src/app.js";
 import { loadTemplateActivities } from "../src/data/seed-activities.js";
+import { resolveAdminApiKeyFromEnv } from "../src/http/auth.js";
 import { InMemoryGameStore } from "../src/store/game-store.js";
 
 function createSeededRng(seed: number): () => number {
@@ -660,20 +661,39 @@ describe("@h5-games/api HTTP behavior", () => {
     }
   });
 
-  it("verifies redeem codes once, rejects duplicates, unknown codes, and expired codes", async () => {
+  it("enforces admin credentials on redeem verification, verifies once, and rejects duplicates, unknown, and expired codes", async () => {
     let currentNowMs = Date.parse("2026-06-01T15:00:00+08:00");
+    const adminKey = "test-admin-secret-key-2026";
+    const adminHeaders = { "x-admin-key": adminKey };
     const store = new InMemoryGameStore({
       now: () => currentNowMs,
       // Total weight = 100; prize-giftbox is [0,8), prize-coffee is [8,30)
       rng: () => 0.15,
     });
-    const app = await createApiServer({ store });
+    const app = await createApiServer({ store, adminApiKey: adminKey });
     const headers = makeParticipantHeaders({
       id: "winner_coffee_1",
       name: "咖啡爱好者",
     });
 
     try {
+      // Production env MUST fail closed without a strong ADMIN_API_KEY
+      expect(() =>
+        resolveAdminApiKeyFromEnv({ NODE_ENV: "production" }),
+      ).toThrow(/ADMIN_API_KEY/);
+      expect(() =>
+        resolveAdminApiKeyFromEnv({
+          NODE_ENV: "production",
+          ADMIN_API_KEY: "too-short",
+        }),
+      ).toThrow(/ADMIN_API_KEY/);
+      expect(
+        resolveAdminApiKeyFromEnv({
+          NODE_ENV: "production",
+          ADMIN_API_KEY: "strong-prod-admin-key-2026",
+        }),
+      ).toBe("strong-prod-admin-key-2026");
+
       // Win 1: valid redeem code verification
       const sess1 = CreateSessionResponseSchema.parse(
         (
@@ -710,10 +730,40 @@ describe("@h5-games/api HTTP behavior", () => {
       const redeemCode = draw1.outcome.record.redeemCode;
       expect(redeemCode).toMatch(/^CF-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
 
-      // Verify with lowercase + spaces (normalized at boundary)
+      // Unauthenticated request -> 401 UNAUTHORIZED (code remains unredeemed)
+      const unauthVerify = await app.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        payload: {
+          code: redeemCode,
+          operatorId: "intruder",
+        },
+      });
+      expect(unauthVerify.statusCode).toBe(401);
+      expect(ApiErrorSchema.parse(unauthVerify.json()).code).toBe(
+        "UNAUTHORIZED",
+      );
+
+      // Wrong admin key -> 403 FORBIDDEN (code remains unredeemed)
+      const wrongKeyVerify = await app.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        headers: { "x-admin-key": "wrong-admin-secret" },
+        payload: {
+          code: redeemCode,
+          operatorId: "intruder",
+        },
+      });
+      expect(wrongKeyVerify.statusCode).toBe(403);
+      expect(ApiErrorSchema.parse(wrongKeyVerify.json()).code).toBe(
+        "FORBIDDEN",
+      );
+
+      // Verify with lowercase + spaces (normalized at boundary) and valid x-admin-key
       const verifyRes = await app.inject({
         method: "POST",
         url: "/api/admin/redeem/verify",
+        headers: adminHeaders,
         payload: {
           code: `  ${redeemCode.toLowerCase()}  `,
           operatorId: "barista-007",
@@ -726,10 +776,11 @@ describe("@h5-games/api HTTP behavior", () => {
       expect(verified.record.operatorId).toBe("barista-007");
       expect(verified.record.redeemCode).toBe(redeemCode);
 
-      // Second verify returns 409 REDEEM_CODE_ALREADY_REDEEMED
+      // Second verify using Authorization Bearer admin token returns 409 REDEEM_CODE_ALREADY_REDEEMED
       const doubleVerify = await app.inject({
         method: "POST",
         url: "/api/admin/redeem/verify",
+        headers: { authorization: `Bearer ${adminKey}` },
         payload: {
           code: redeemCode,
           operatorId: "barista-008",
@@ -744,6 +795,7 @@ describe("@h5-games/api HTTP behavior", () => {
       const unknownRes = await app.inject({
         method: "POST",
         url: "/api/admin/redeem/verify",
+        headers: adminHeaders,
         payload: {
           code: "CF-ZZZZ-9999",
           operatorId: "barista-007",
@@ -790,6 +842,7 @@ describe("@h5-games/api HTTP behavior", () => {
       const expiredRes = await app.inject({
         method: "POST",
         url: "/api/admin/redeem/verify",
+        headers: adminHeaders,
         payload: {
           code: draw2.outcome.record.redeemCode,
           operatorId: "barista-007",

@@ -442,14 +442,18 @@ describe("API client headers, boundary validation, and registry", () => {
     expect(seenHeaders[0]?.["x-participant-id"]).toBe("guest-99");
 
     await expect(
-      client.verifyRedeem({
-        code: "cf-1234-abcd",
-        operatorId: "staff-01",
-      }),
+      client.verifyRedeem(
+        {
+          code: "cf-1234-abcd",
+          operatorId: "staff-01",
+        },
+        { adminKey: "test-admin-key-123" },
+      ),
     ).rejects.toMatchObject({
       status: 409,
       code: "REDEEM_CODE_ALREADY_REDEEMED",
     });
+    expect(seenHeaders[1]?.["x-admin-key"]).toBe("test-admin-key-123");
 
     try {
       await client.verifyRedeem({

@@ -313,7 +313,12 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
       activities: [wheelActivity],
     });
     await store2.initialize();
-    const app2 = await createApiServer({ store: store2, ownStore: true });
+    const adminKey = `pg-admin-secret-${runId}`;
+    const app2 = await createApiServer({
+      store: store2,
+      ownStore: true,
+      adminApiKey: adminKey,
+    });
 
     try {
       // Stock must still be decremented (1 each), NOT reset back to 2
@@ -356,10 +361,20 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
         "lead_submitted",
       );
 
-      // Redeem verification once succeeds, twice conflicts with 409
+      // Unauthenticated redeem verification is blocked with 401 before touching DB
+      const unauthVerify = await app2.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        payload: { code: issuedCode, operatorId: "intruder" },
+      });
+      expect(unauthVerify.statusCode).toBe(401);
+      expect(ApiErrorSchema.parse(unauthVerify.json()).code).toBe("UNAUTHORIZED");
+
+      // Redeem verification once succeeds with valid admin key, twice conflicts with 409
       const verify1 = await app2.inject({
         method: "POST",
         url: "/api/admin/redeem/verify",
+        headers: { "x-admin-key": adminKey },
         payload: { code: issuedCode, operatorId: "op_docker" },
       });
       expect(verify1.statusCode).toBe(200);
@@ -370,6 +385,7 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
       const verify2 = await app2.inject({
         method: "POST",
         url: "/api/admin/redeem/verify",
+        headers: { "x-admin-key": adminKey },
         payload: { code: issuedCode, operatorId: "op_docker" },
       });
       expect(verify2.statusCode).toBe(409);

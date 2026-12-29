@@ -51,6 +51,10 @@ export interface VerifyRedeemInput {
   readonly operatorId: string;
 }
 
+export interface VerifyRedeemOptions {
+  readonly adminKey?: string;
+}
+
 export class GameApiError extends Error {
   readonly status: number;
   readonly apiError: ApiError;
@@ -125,7 +129,10 @@ export interface GameApiClient {
     recordId: PrizeRecordId,
     body: SubmitLeadRequest,
   ): Promise<SubmitLeadResponse>;
-  verifyRedeem(body: VerifyRedeemInput): Promise<VerifyRedeemResponse>;
+  verifyRedeem(
+    body: VerifyRedeemInput,
+    options?: VerifyRedeemOptions,
+  ): Promise<VerifyRedeemResponse>;
 }
 
 function fallbackErrorCodeForStatus(status: number): ApiErrorCode {
@@ -177,11 +184,13 @@ export function createGameApiClient(
     readonly path: string;
     readonly schema: SchemaParser<T>;
     readonly body?: unknown;
+    readonly extraHeaders?: Readonly<Record<string, string>>;
   }): Promise<T> {
     const authHeaders = await options.getHeaders();
     const headers: Record<string, string> = {
       accept: "application/json",
       ...authHeaders,
+      ...params.extraHeaders,
     };
 
     const init: RequestInit = {
@@ -306,13 +315,17 @@ export function createGameApiClient(
       });
     },
 
-    verifyRedeem(body) {
+    verifyRedeem(body, verifyOptions) {
       const validatedBody = VerifyRedeemRequestSchema.parse(body);
+      const trimmedAdminKey = verifyOptions?.adminKey?.trim();
       return request({
         method: "POST",
         path: "/api/admin/redeem/verify",
         schema: VerifyRedeemResponseSchema,
         body: validatedBody,
+        ...(trimmedAdminKey && trimmedAdminKey.length > 0
+          ? { extraHeaders: { "x-admin-key": trimmedAdminKey } }
+          : {}),
       });
     },
   };
