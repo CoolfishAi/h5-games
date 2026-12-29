@@ -20,7 +20,7 @@ import { fail, ok, type StoreResult } from "../domain/errors.js";
 import {
   isActivityWindowOpen,
   toIsoDateTime,
-  toUtcDayKey,
+  toBusinessDayKey,
   type IdGenerator,
 } from "./game-store.js";
 import {
@@ -326,7 +326,7 @@ export async function executePostgresRedisDraw(
     }
   }
 
-  const dayKey = toUtcDayKey(nowMs);
+  const dayKey = toBusinessDayKey(nowMs);
   const idempKey = `${deps.keyPrefix}:idemp:${input.activityId}:${input.participantId}:${input.idempotencyKey}`;
   const sessDrawnKey = `${deps.keyPrefix}:sess_drawn:${input.sessionId}`;
   const quotaKey = `${deps.keyPrefix}:quota:${input.activityId}:${input.participantId}:${dayKey}`;

@@ -980,4 +980,97 @@ describe("@h5-games/api HTTP behavior", () => {
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("resets daily play quota at Asia/Shanghai midnight (+08:00) and not at UTC midnight (08:00 +08:00)", async () => {
+    let currentNowMs = Date.parse("2026-06-01T23:55:00+08:00");
+    const store = new InMemoryGameStore({
+      now: () => currentNowMs,
+    });
+    const app = await createApiServer({ store });
+    const headers = makeParticipantHeaders({
+      id: "user_tz_midnight",
+      name: "零点测试玩家",
+    });
+
+    try {
+      // Exhaust all 5 plays just before Beijing midnight (still 15:55 UTC)
+      for (let i = 0; i < 5; i += 1) {
+        const res = await app.inject({
+          method: "POST",
+          url: "/api/activities/act-spring-wheel/sessions",
+          headers,
+          payload: {},
+        });
+        expect(res.statusCode).toBe(200);
+      }
+
+      const exhaustedRes = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers,
+        payload: {},
+      });
+      expect(exhaustedRes.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(exhaustedRes.json()).code).toBe(
+        "NO_PLAYS_LEFT",
+      );
+
+      // Cross Beijing midnight to 00:05 +08:00 (still 2026-06-01 16:05 UTC)
+      currentNowMs = Date.parse("2026-06-02T00:05:00+08:00");
+      const afterMidnightInit = ActivityInitResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/api/activities/act-spring-wheel/init",
+            headers,
+          })
+        ).json(),
+      );
+      expect(afterMidnightInit.quota).toEqual({
+        remainingPlaysToday: 5,
+        maxPlaysPerDay: 5,
+        totalPlaysUsed: 5,
+      });
+
+      const firstNewDayRes = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers,
+        payload: {},
+      });
+      expect(firstNewDayRes.statusCode).toBe(200);
+      expect(
+        CreateSessionResponseSchema.parse(firstNewDayRes.json())
+          .remainingPlaysToday,
+      ).toBe(4);
+
+      // Advance across UTC midnight (07:55 +08:00 -> 08:05 +08:00): must NOT reset
+      currentNowMs = Date.parse("2026-06-02T07:55:00+08:00");
+      const beforeUtcMidnightRes = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers,
+        payload: {},
+      });
+      expect(beforeUtcMidnightRes.statusCode).toBe(200);
+      expect(
+        CreateSessionResponseSchema.parse(beforeUtcMidnightRes.json())
+          .remainingPlaysToday,
+      ).toBe(3);
+
+      currentNowMs = Date.parse("2026-06-02T08:05:00+08:00");
+      const afterUtcMidnightInit = ActivityInitResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/api/activities/act-spring-wheel/init",
+            headers,
+          })
+        ).json(),
+      );
+      expect(afterUtcMidnightInit.quota.remainingPlaysToday).toBe(3);
+    } finally {
+      await app.close();
+    }
+  });
 });

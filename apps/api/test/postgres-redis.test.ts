@@ -140,7 +140,8 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
   const wheelId = `act-pg-wheel-${runId}`;
   const catchId = `act-pg-catch-${runId}`;
   const stressId = `act-pg-stress-${runId}`;
-  const allActivityIds = [wheelId, catchId, stressId];
+  const tzId = `act-pg-tz-${runId}`;
+  const allActivityIds = [wheelId, catchId, stressId, tzId];
 
   beforeAll(async () => {
     await cleanupTestData(allActivityIds, keyPrefix);
@@ -627,4 +628,88 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
       await Promise.allSettled([verifyRedis.quit(), verifyPool.end(), app.close()]);
     }
   }, 30000);
+
+  it("resets daily quota at Asia/Shanghai midnight in Postgres chance_ledger and not at UTC midnight", async () => {
+    const tzActivity = makeTestActivity({
+      activityId: tzId,
+      engineId: "wheel-lottery",
+      prizes: [
+        {
+          prizeId: "tz-miss",
+          kind: "none",
+          name: "谢谢参与",
+          imageUrl: "/assets/miss.png",
+          weight: 100,
+        },
+      ],
+    });
+
+    let currentNowMs = Date.parse("2026-06-01T23:55:00+08:00");
+    const store = new PostgresRedisGameStore({
+      databaseUrl: DATABASE_URL,
+      redisUrl: REDIS_URL,
+      keyPrefix,
+      activities: [tzActivity],
+      now: () => currentNowMs,
+    });
+    await store.initialize();
+    const app = await createApiServer({ store, ownStore: true });
+
+    try {
+      const headers = {
+        "x-participant-id": `u_tz_${runId}`,
+        "x-participant-name": encodeURIComponent("时区测试用户"),
+        "x-host-env": "wechat",
+      };
+
+      for (let i = 0; i < 5; i += 1) {
+        const res = await app.inject({
+          method: "POST",
+          url: `/api/activities/${tzId}/sessions`,
+          headers,
+          payload: {},
+        });
+        expect(res.statusCode).toBe(200);
+      }
+
+      const exhausted = await app.inject({
+        method: "POST",
+        url: `/api/activities/${tzId}/sessions`,
+        headers,
+        payload: {},
+      });
+      expect(exhausted.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(exhausted.json()).code).toBe("NO_PLAYS_LEFT");
+
+      // Advance past Beijing midnight (still 2026-06-01 UTC)
+      currentNowMs = Date.parse("2026-06-02T00:05:00+08:00");
+      const nextDaySessionRes = await app.inject({
+        method: "POST",
+        url: `/api/activities/${tzId}/sessions`,
+        headers,
+        payload: {},
+      });
+      expect(nextDaySessionRes.statusCode).toBe(200);
+      expect(
+        CreateSessionResponseSchema.parse(nextDaySessionRes.json())
+          .remainingPlaysToday,
+      ).toBe(4);
+
+      // Advance past UTC midnight (08:05 +08:00) -> still 4 remaining, not reset to 5
+      currentNowMs = Date.parse("2026-06-02T08:05:00+08:00");
+      const initAfterUtcMidnight = ActivityInitResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: `/api/activities/${tzId}/init`,
+            headers,
+          })
+        ).json(),
+      );
+      expect(initAfterUtcMidnight.quota.remainingPlaysToday).toBe(4);
+      expect(initAfterUtcMidnight.quota.totalPlaysUsed).toBe(6);
+    } finally {
+      await app.close();
+    }
+  }, 20_000);
 });

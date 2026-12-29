@@ -45,7 +45,7 @@ import {
   isActivityWindowOpen,
   toActivitySummary,
   toIsoDateTime,
-  toUtcDayKey,
+  toBusinessDayKey,
   type GameStore,
   type IdGenerator,
   type StoreDriver,
@@ -276,7 +276,7 @@ export class PostgresRedisGameStore implements GameStore {
     }
 
     const nowMs = this.now();
-    const dayKey = toUtcDayKey(nowMs);
+    const dayKey = toBusinessDayKey(nowMs);
 
     const [quotaRes, invRes] = await Promise.all([
       this.pool.query(
@@ -352,7 +352,7 @@ export class PostgresRedisGameStore implements GameStore {
       });
     }
 
-    const dayKey = toUtcDayKey(nowMs);
+    const dayKey = toBusinessDayKey(nowMs);
     const lockKey = `${input.activityId}:${input.participant.participantId}:${dayKey}`;
     const sessionId = this.idGenerator.nextSessionId();
     const playToken = this.idGenerator.nextPlayToken();
