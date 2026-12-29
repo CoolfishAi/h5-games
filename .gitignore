@@ -5,6 +5,9 @@ node_modules/
 # Local linked worktrees
 .worktrees/
 
+# Local verification runs and proof artifacts
+.verify-runs/
+
 # Build outputs
 dist/
 build/
