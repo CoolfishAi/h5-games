@@ -6,6 +6,9 @@ import {
   type ActivitySummary,
 } from "@h5-games/contract";
 import { fallingCatchModule } from "@h5-games/game-falling-catch";
+import { gridLotteryModule } from "@h5-games/game-grid-lottery";
+import { quizStandardModule } from "@h5-games/game-quiz-standard";
+import { scratchCardModule } from "@h5-games/game-scratch-card";
 import { wheelLotteryModule } from "@h5-games/game-wheel-lottery";
 import { createHostBridge } from "@h5-games/host-bridge";
 import {
@@ -35,7 +38,14 @@ function readInitialActivityIdFromUrl(): ActivityId | null {
 
 export function App() {
   const registry = useMemo(
-    () => createGameRegistry([wheelLotteryModule, fallingCatchModule]),
+    () =>
+      createGameRegistry([
+        wheelLotteryModule,
+        fallingCatchModule,
+        quizStandardModule,
+        gridLotteryModule,
+        scratchCardModule,
+      ]),
     [],
   );
   const hostBridge = useMemo(() => createHostBridge(), []);
@@ -117,7 +127,14 @@ export function App() {
     ? registry.get(activeSummary.engineId)?.manifest
     : selectedActivityId.includes("wheel")
       ? wheelLotteryModule.manifest
-      : fallingCatchModule.manifest;
+      : selectedActivityId.includes("quiz")
+        ? quizStandardModule.manifest
+        : selectedActivityId.includes("grid") ||
+            selectedActivityId.includes("blindbox")
+          ? gridLotteryModule.manifest
+          : selectedActivityId.includes("scratch")
+            ? scratchCardModule.manifest
+            : fallingCatchModule.manifest;
 
   return (
     <div className="app-root">

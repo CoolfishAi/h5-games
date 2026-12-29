@@ -78,6 +78,10 @@ describe("@h5-games/api HTTP behavior", () => {
         "act-spring-wheel",
         "act-redpacket-rain",
         "act-midautumn-mooncake",
+        "act-knowledge-quiz",
+        "act-nine-grid",
+        "act-mystery-blindbox",
+        "act-lucky-scratch",
       ]);
 
       // Direct browser visit without auth headers falls back to guest_preview

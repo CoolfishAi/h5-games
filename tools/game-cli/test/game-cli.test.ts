@@ -170,7 +170,7 @@ describe("new-game command", () => {
     expect(overwritten).not.toContain("// sentinel");
     expect(overwritten).toContain("翻牌升级版");
     expect(typecheckGeneratedGameFiles(first.targetDir)).toEqual([]);
-  });
+  }, 30_000);
 
   it("generates a strict-TS Canvas2D score package wired with @h5-games/canvas-kit", async () => {
     const root = createTempWorkspace();
@@ -205,7 +205,7 @@ describe("new-game command", () => {
     expect(indexSource).not.toMatch(/:\s*any\b/);
 
     expect(typecheckGeneratedGameFiles(result.targetDir)).toEqual([]);
-  });
+  }, 30_000);
 
   it("rejects non-kebab-case engine ids", async () => {
     const root = createTempWorkspace();

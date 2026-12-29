@@ -347,11 +347,355 @@ const MIDAUTUMN_MOONCAKE_ACTIVITY: ActivitySnapshot =
     },
   });
 
+const KNOWLEDGE_QUIZ_ACTIVITY: ActivitySnapshot = ActivitySnapshotSchema.parse({
+  activityId: "act-knowledge-quiz",
+  title: "知识竞答闯关 · 答题赢好礼",
+  subtitle: "连对叠加连击奖励，满75分立即解锁福利抽奖",
+  engineId: "quiz-standard",
+  status: "active",
+  startsAt: "2025-01-01T00:00:00+08:00",
+  endsAt: "2028-12-31T23:59:59+08:00",
+  skin: {
+    themePrimary: "#2563eb",
+    themeSecondary: "#f59e0b",
+    themeBgTop: "#1e3a8a",
+    themeBgBottom: "#0f172a",
+    cardBg: "#ffffff",
+    badgeText: "限时知识闯关",
+  },
+  rules: {
+    maxPlaysPerDay: 5,
+    minScoreToDraw: 75,
+    gameDurationSec: 45,
+    rulesText: [
+      "共 5 道趣味单选题，每答对 1 题得 25 分，连续答对触发连击加分。",
+      "单局得分达到 75 分即可解锁一次幸运抽奖，高分同步计入排行榜。",
+      "实物奖品需填写联系信息，电子券码支持核销台一次性核销。",
+    ],
+  },
+  share: {
+    title: "知识竞答闯关 · 答题赢好礼",
+    description: "5道题测测你的知识段位，满75分立刻抽咖啡券与定制周边！",
+    imageUrl: makeBadgeSvgDataUrl({
+      bg: "#2563eb",
+      accent: "#93c5fd",
+      glyph: "答",
+    }),
+  },
+  prizes: [
+    {
+      prizeId: "prize-quiz-merch",
+      kind: "lead_capture",
+      name: "状元定制文创礼盒",
+      imageUrl: makeBadgeSvgDataUrl({
+        bg: "#1d4ed8",
+        accent: "#fde68a",
+        glyph: "魁",
+      }),
+      weight: 12,
+      totalStock: 8,
+      requiredFields: ["name", "phone", "address"],
+    },
+    {
+      prizeId: "prize-quiz-coffee",
+      kind: "redeem_code",
+      name: "学霸美式兑换码",
+      imageUrl: makeBadgeSvgDataUrl({
+        bg: "#0f766e",
+        accent: "#99f6e4",
+        glyph: "咖",
+      }),
+      weight: 38,
+      totalStock: 35,
+      instructions: "凭兑换码到门店或核销台领取现磨咖啡一杯",
+      expiresAt: "2027-12-31T23:59:59+08:00",
+    },
+    {
+      prizeId: "prize-quiz-miss",
+      kind: "none",
+      name: "再接再厉",
+      imageUrl: makeBadgeSvgDataUrl({
+        bg: "#475569",
+        accent: "#cbd5e1",
+        glyph: "赞",
+      }),
+      weight: 50,
+    },
+  ],
+  engineParams: {
+    pointsPerCorrect: 25,
+    streakBonus: 5,
+    feedbackDelayMs: 650,
+  },
+});
+
+const NINE_GRID_ACTIVITY: ActivitySnapshot = ActivitySnapshotSchema.parse({
+  activityId: "act-nine-grid",
+  title: "幸运九宫格 · 好礼连连抽",
+  subtitle: "跑马灯精准落点，点击中间按钮即刻开抽",
+  engineId: "grid-lottery",
+  status: "active",
+  startsAt: "2025-01-01T00:00:00+08:00",
+  endsAt: "2028-12-31T23:59:59+08:00",
+  skin: {
+    primaryColor: "#dc2626",
+    accentColor: "#fbbf24",
+    cellBg: "#fff7ed",
+    activeGlowColor: "#f59e0b",
+    centerButtonText: "立即抽奖",
+    themeBgTop: "#991b1b",
+    themeBgBottom: "#450a0a",
+  },
+  rules: {
+    maxPlaysPerDay: 5,
+    rulesText: [
+      "点击九宫格中央按钮启动跑马灯抽奖，中奖结果由服务端实时计算。",
+      "每日享有 5 次抽奖机会，中奖兑换码可于核销台一次性核销。",
+    ],
+  },
+  share: {
+    title: "幸运九宫格 · 好礼连连抽",
+    description: "九宫格跑马灯开抽，蓝牙耳机、星巴克券等你赢！",
+    imageUrl: makeBadgeSvgDataUrl({
+      bg: "#dc2626",
+      accent: "#fde047",
+      glyph: "九",
+    }),
+  },
+  prizes: [
+    {
+      prizeId: "prize-grid-earbud",
+      kind: "lead_capture",
+      name: "降噪蓝牙耳机",
+      imageUrl: makeBadgeSvgDataUrl({
+        bg: "#b91c1c",
+        accent: "#fde68a",
+        glyph: "耳",
+      }),
+      weight: 8,
+      totalStock: 4,
+      requiredFields: ["name", "phone", "address"],
+    },
+    {
+      prizeId: "prize-grid-tea",
+      kind: "redeem_code",
+      name: "霸王茶姬券",
+      imageUrl: makeBadgeSvgDataUrl({
+        bg: "#047857",
+        accent: "#a7f3d0",
+        glyph: "茶",
+      }),
+      weight: 28,
+      totalStock: 25,
+      instructions: "凭兑换码到门店或核销台领取饮品一杯",
+      expiresAt: "2027-12-31T23:59:59+08:00",
+    },
+    {
+      prizeId: "prize-grid-coupon",
+      kind: "redeem_code",
+      name: "20元立减券",
+      imageUrl: makeBadgeSvgDataUrl({
+        bg: "#d97706",
+        accent: "#fef08a",
+        glyph: "券",
+      }),
+      weight: 32,
+      totalStock: 40,
+      instructions: "下单立减20元，核销台或商城通用",
+      expiresAt: "2027-12-31T23:59:59+08:00",
+    },
+    {
+      prizeId: "prize-grid-vip",
+      kind: "lead_capture",
+      name: "季度黑金会员",
+      imageUrl: makeBadgeSvgDataUrl({
+        bg: "#6d28d9",
+        accent: "#ddd6fe",
+        glyph: "黑",
+      }),
+      weight: 12,
+      totalStock: 10,
+      requiredFields: ["name", "phone", "wechatId"],
+    },
+    {
+      prizeId: "prize-grid-miss",
+      kind: "none",
+      name: "谢谢参与",
+      imageUrl: makeBadgeSvgDataUrl({
+        bg: "#475569",
+        accent: "#cbd5e1",
+        glyph: "福",
+      }),
+      weight: 20,
+    },
+  ],
+  engineParams: {
+    variant: "nine_grid",
+  },
+});
+
+const MYSTERY_BLINDBOX_ACTIVITY: ActivitySnapshot = ActivitySnapshotSchema.parse({
+  activityId: "act-mystery-blindbox",
+  title: "盲盒拆惊喜 · 同内核双形态",
+  subtitle: "复用 grid-lottery 引擎盲盒模式，任选神秘礼盒翻牌揭晓",
+  engineId: "grid-lottery",
+  status: "active",
+  startsAt: "2025-01-01T00:00:00+08:00",
+  endsAt: "2028-12-31T23:59:59+08:00",
+  skin: {
+    primaryColor: "#7c3aed",
+    accentColor: "#f472b6",
+    cellBg: "#2e1065",
+    activeGlowColor: "#facc15",
+    centerButtonText: "随机拆盒",
+    themeBgTop: "#3b0764",
+    themeBgBottom: "#0f172a",
+  },
+  rules: {
+    maxPlaysPerDay: 5,
+    rulesText: [
+      "点击任意神秘盲盒或下方按钮随机开盒，奖品由后端实时权威发放。",
+      "本活动与九宫格共用同一引擎，仅通过 engineParams.variant 与皮肤配置切换形态。",
+    ],
+  },
+  share: {
+    title: "盲盒拆惊喜 · 同内核双形态",
+    description: "9个神秘潮玩盲盒任你拆，限定手办与免单券隐藏其中！",
+    imageUrl: makeBadgeSvgDataUrl({
+      bg: "#7c3aed",
+      accent: "#f472b6",
+      glyph: "盒",
+    }),
+  },
+  prizes: [
+    {
+      prizeId: "prize-box-figure",
+      kind: "lead_capture",
+      name: "隐藏款潮玩手办",
+      imageUrl: makeBadgeSvgDataUrl({
+        bg: "#6d28d9",
+        accent: "#facc15",
+        glyph: "藏",
+      }),
+      weight: 10,
+      totalStock: 5,
+      requiredFields: ["name", "phone", "address"],
+    },
+    {
+      prizeId: "prize-box-free",
+      kind: "redeem_code",
+      name: "饮品免单兑换码",
+      imageUrl: makeBadgeSvgDataUrl({
+        bg: "#db2777",
+        accent: "#fbcfe8",
+        glyph: "免",
+      }),
+      weight: 35,
+      totalStock: 30,
+      instructions: "凭兑换码到门店或核销台免费兑换任意饮品",
+      expiresAt: "2027-12-31T23:59:59+08:00",
+    },
+    {
+      prizeId: "prize-box-miss",
+      kind: "none",
+      name: "心想事成",
+      imageUrl: makeBadgeSvgDataUrl({
+        bg: "#334155",
+        accent: "#94a3b8",
+        glyph: "星",
+      }),
+      weight: 55,
+    },
+  ],
+  engineParams: {
+    variant: "blind_box",
+  },
+});
+
+const LUCKY_SCRATCH_ACTIVITY: ActivitySnapshot = ActivitySnapshotSchema.parse({
+  activityId: "act-lucky-scratch",
+  title: "幸运刮刮乐 · 刮出大奖",
+  subtitle: "Canvas 2D 金属涂层触控刮奖，刮开超 42% 自动揭晓好礼",
+  engineId: "scratch-card",
+  status: "active",
+  startsAt: "2025-01-01T00:00:00+08:00",
+  endsAt: "2028-12-31T23:59:59+08:00",
+  skin: {
+    primaryColor: "#d97706",
+    accentColor: "#fde047",
+    foilColor: "#94a3b8",
+    foilText: "滑动刮开涂层赢大奖",
+    themeBgTop: "#7c2d12",
+    themeBgBottom: "#1c1917",
+  },
+  rules: {
+    maxPlaysPerDay: 5,
+    rulesText: [
+      "点击卡面或下方抽奖按钮锁定本局奖品后，用手指或鼠标涂抹刮开银色涂层。",
+      "刮开面积超过 42% 或点击一键刮开按钮即刻揭晓结果并进入领奖流程。",
+    ],
+  },
+  share: {
+    title: "幸运刮刮乐 · 刮出大奖",
+    description: "指尖轻刮赢现金抵用券与实体好礼，每日5张免费刮刮卡！",
+    imageUrl: makeBadgeSvgDataUrl({
+      bg: "#d97706",
+      accent: "#fde047",
+      glyph: "刮",
+    }),
+  },
+  prizes: [
+    {
+      prizeId: "prize-scratch-gold",
+      kind: "lead_capture",
+      name: "头奖 定制保温杯礼盒",
+      imageUrl: makeBadgeSvgDataUrl({
+        bg: "#b45309",
+        accent: "#fde68a",
+        glyph: "金",
+      }),
+      weight: 12,
+      totalStock: 6,
+      requiredFields: ["name", "phone", "address"],
+    },
+    {
+      prizeId: "prize-scratch-cinema",
+      kind: "redeem_code",
+      name: "双人电影通兑码",
+      imageUrl: makeBadgeSvgDataUrl({
+        bg: "#be123c",
+        accent: "#fda4af",
+        glyph: "影",
+      }),
+      weight: 38,
+      totalStock: 30,
+      instructions: "凭兑换码到合作影院或线上票务页兑换2张电影票",
+      expiresAt: "2027-12-31T23:59:59+08:00",
+    },
+    {
+      prizeId: "prize-scratch-miss",
+      kind: "none",
+      name: "好运就在下一张",
+      imageUrl: makeBadgeSvgDataUrl({
+        bg: "#475569",
+        accent: "#cbd5e1",
+        glyph: "运",
+      }),
+      weight: 50,
+    },
+  ],
+  engineParams: {},
+});
+
 export function createSeedActivities(): readonly ActivitySnapshot[] {
   return [
     SPRING_WHEEL_ACTIVITY,
     REDPACKET_RAIN_ACTIVITY,
     MIDAUTUMN_MOONCAKE_ACTIVITY,
+    KNOWLEDGE_QUIZ_ACTIVITY,
+    NINE_GRID_ACTIVITY,
+    MYSTERY_BLINDBOX_ACTIVITY,
+    LUCKY_SCRATCH_ACTIVITY,
   ];
 }
 
@@ -412,6 +756,27 @@ export function createSeedLeaderboard(): readonly SeedLeaderboardRecord[] {
       displayName: "五仁月饼爱好者",
       score: 130,
       achievedAt: IsoDateTimeSchema.parse("2026-01-16T11:20:00+08:00"),
+    },
+    {
+      activityId: KNOWLEDGE_QUIZ_ACTIVITY.activityId,
+      participantId: ParticipantIdSchema.parse("seed_quiz_01"),
+      displayName: "百科全书林同学",
+      score: 175,
+      achievedAt: IsoDateTimeSchema.parse("2026-01-17T09:15:00+08:00"),
+    },
+    {
+      activityId: KNOWLEDGE_QUIZ_ACTIVITY.activityId,
+      participantId: ParticipantIdSchema.parse("seed_quiz_02"),
+      displayName: "答题小能手",
+      score: 140,
+      achievedAt: IsoDateTimeSchema.parse("2026-01-17T10:08:00+08:00"),
+    },
+    {
+      activityId: KNOWLEDGE_QUIZ_ACTIVITY.activityId,
+      participantId: ParticipantIdSchema.parse("seed_quiz_03"),
+      displayName: "冷静思考者",
+      score: 105,
+      achievedAt: IsoDateTimeSchema.parse("2026-01-17T11:42:00+08:00"),
     },
   ];
 }

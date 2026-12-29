@@ -1,0 +1,152 @@
+import type {
+  EightGridSlots,
+  GridLotteryState,
+  GridVariant,
+} from "./controller.js";
+import { withHexAlpha, type GridSkinConfig } from "./manifest.js";
+import { mountBlindBoxCells } from "./view-blind-box.js";
+import { mountNineGridCells } from "./view-nine-grid.js";
+
+const BOARD_KEYFRAMES_CSS = `
+@keyframes gl-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+@keyframes gl-shake {
+  0%, 100% { transform: rotate(0deg) scale(1.03); }
+  25% { transform: rotate(-5deg) scale(1.05); }
+  75% { transform: rotate(5deg) scale(1.05); }
+}
+@keyframes gl-flip-open {
+  0% { transform: perspective(420px) rotateY(0deg) scale(1); }
+  50% { transform: perspective(420px) rotateY(90deg) scale(1.06); }
+  100% { transform: perspective(420px) rotateY(0deg) scale(1.04); }
+}
+@keyframes gl-reveal-pop {
+  0% { transform: scale(0.88); }
+  65% { transform: scale(1.06); }
+  100% { transform: scale(1.02); }
+}
+.gl-btn { transition: transform 140ms ease, box-shadow 160ms ease, opacity 160ms ease; }
+.gl-btn:active:not(:disabled) { transform: scale(0.95); }
+.gl-tile { transition: transform 110ms ease, box-shadow 110ms ease, background-color 110ms ease; }
+`;
+
+export interface GridBoardViewOptions {
+  readonly container: HTMLElement;
+  readonly variant: GridVariant;
+  readonly slots: EightGridSlots;
+  readonly initialSkin: GridSkinConfig;
+  readonly initialState: GridLotteryState;
+  readonly onCenterAction: () => void;
+  readonly onBoxSelect: (boxIndex: number) => void;
+}
+
+export interface GridBoardView {
+  applySkin(skin: GridSkinConfig): void;
+  renderState(state: GridLotteryState): void;
+  destroy(): void;
+}
+
+export function createGridBoardView(
+  options: GridBoardViewOptions,
+): GridBoardView {
+  const doc = options.container.ownerDocument;
+  let skin = options.initialSkin;
+  let lastState = options.initialState;
+
+  const stage = doc.createElement("div");
+  stage.dataset["role"] = "grid-lottery-stage";
+  stage.dataset["variant"] = options.variant;
+  stage.style.width = "100%";
+  stage.style.height = "100%";
+  stage.style.display = "flex";
+  stage.style.alignItems = "center";
+  stage.style.justifyContent = "center";
+  stage.style.padding = "10px";
+  stage.style.boxSizing = "border-box";
+  stage.style.borderRadius = "20px";
+  stage.style.position = "relative";
+  stage.style.overflow = "hidden";
+  stage.style.userSelect = "none";
+  stage.style.fontFamily =
+    '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif';
+
+  const styleEl = doc.createElement("style");
+  styleEl.textContent = BOARD_KEYFRAMES_CSS;
+  stage.appendChild(styleEl);
+
+  const cabinet = doc.createElement("div");
+  cabinet.setAttribute("role", "region");
+  cabinet.setAttribute(
+    "aria-label",
+    options.variant === "blind_box" ? "九宫格盲盒抽奖面板" : "九宫格跑马灯抽奖面板",
+  );
+  cabinet.style.width = "100%";
+  cabinet.style.height = "100%";
+  cabinet.style.maxWidth = "360px";
+  cabinet.style.maxHeight = "360px";
+  cabinet.style.aspectRatio = "1 / 1";
+  cabinet.style.padding = "10px";
+  cabinet.style.boxSizing = "border-box";
+  cabinet.style.borderRadius = "18px";
+  cabinet.style.border = `2px solid ${skin.accentColor}`;
+  cabinet.style.background = "rgba(0, 0, 0, 0.24)";
+
+  const grid = doc.createElement("div");
+  grid.style.display = "grid";
+  grid.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
+  grid.style.gridTemplateRows = "repeat(3, minmax(0, 1fr))";
+  grid.style.gap = "8px";
+  grid.style.width = "100%";
+  grid.style.height = "100%";
+
+  const variantHandle =
+    options.variant === "nine_grid"
+      ? mountNineGridCells({
+          doc,
+          grid,
+          slots: options.slots,
+          onCenterAction: options.onCenterAction,
+        })
+      : mountBlindBoxCells({
+          doc,
+          grid,
+          onBoxSelect: options.onBoxSelect,
+        });
+
+  cabinet.appendChild(grid);
+  stage.appendChild(cabinet);
+  options.container.textContent = "";
+  options.container.appendChild(stage);
+
+  const paintAll = (): void => {
+    const activeGlow =
+      lastState.kind === "animating" || lastState.kind === "revealed";
+    stage.style.background = `linear-gradient(180deg, ${skin.themeBgTop} 0%, ${skin.themeBgBottom} 100%)`;
+    cabinet.style.borderColor = skin.accentColor;
+    cabinet.style.boxShadow = activeGlow
+      ? `inset 0 2px 12px rgba(0, 0, 0, 0.36), 0 0 24px ${withHexAlpha(skin.activeGlowColor, "55")}`
+      : "inset 0 2px 12px rgba(0, 0, 0, 0.36), 0 8px 24px rgba(0, 0, 0, 0.28)";
+    variantHandle.paint(skin, lastState);
+  };
+
+  paintAll();
+
+  return {
+    applySkin(nextSkin: GridSkinConfig): void {
+      skin = nextSkin;
+      paintAll();
+    },
+    renderState(nextState: GridLotteryState): void {
+      lastState = nextState;
+      paintAll();
+    },
+    destroy(): void {
+      variantHandle.destroy();
+      if (stage.parentElement === options.container) {
+        options.container.removeChild(stage);
+      }
+    },
+  };
+}

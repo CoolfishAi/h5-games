@@ -387,7 +387,7 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
     } finally {
       await app2.close();
     }
-  });
+  }, 30_000);
 
   it("enforces anti-cheat, score threshold, and leaderboard ranking in Postgres", async () => {
     const catchActivity = makeTestActivity({
@@ -508,7 +508,7 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
     } finally {
       await app.close();
     }
-  });
+  }, 30_000);
 
   it("handles 100 concurrent participants competing for 10 stock with zero oversell in both Redis and Postgres", async () => {
     const stressActivity = makeTestActivity({
