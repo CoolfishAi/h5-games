@@ -314,7 +314,11 @@ export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {
       : undefined) ?? FALLING_CATCH_PRESETS;
 
   return (
-    <aside className="app-skin-drawer" aria-label="换皮实时预览">
+    <aside
+      className="app-skin-drawer"
+      aria-label="换皮实时预览"
+      data-testid="skin-drawer"
+    >
       <div className="app-drawer-header">
         <div>
           <h3 className="app-drawer-title">皮肤实时调试</h3>
@@ -335,10 +339,11 @@ export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {
       <div className="app-drawer-section">
         <div className="app-drawer-label">一键主题换皮预设</div>
         <div className="app-preset-grid">
-          {presets.map((preset) => (
+          {presets.map((preset, idx) => (
             <button
               type="button"
               key={preset.label}
+              data-testid={`skin-preset-${idx}`}
               className="app-preset-btn"
               onClick={() => handleApplyPreset(preset)}
             >
@@ -400,7 +405,7 @@ export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {
 
       <div className="app-drawer-footer">
         <div className="app-postmessage-status">
-          已发送热更新消息：<strong>{sentCount}</strong> 条
+          已发送热更新消息：<strong data-testid="skin-sent-count">{sentCount}</strong> 条
         </div>
         <div className="app-drawer-actions">
           <button

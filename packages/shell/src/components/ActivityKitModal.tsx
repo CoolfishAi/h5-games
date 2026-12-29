@@ -132,7 +132,12 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
     switch (record.status) {
       case "issued":
         return (
-          <div className="h5s-prize-record" key={record.recordId}>
+          <div
+            className="h5s-prize-record"
+            data-testid="kit-prize-record"
+            data-prize-status="issued"
+            key={record.recordId}
+          >
             <div className="h5s-prize-record-top">
               <strong className="h5s-prize-record-name">
                 {record.prizeName}
@@ -160,7 +165,12 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
 
       case "pending_lead":
         return (
-          <div className="h5s-prize-record" key={record.recordId}>
+          <div
+            className="h5s-prize-record"
+            data-testid="kit-prize-record"
+            data-prize-status="pending_lead"
+            key={record.recordId}
+          >
             <div className="h5s-prize-record-top">
               <strong className="h5s-prize-record-name">
                 {record.prizeName}
@@ -184,7 +194,12 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
 
       case "lead_submitted":
         return (
-          <div className="h5s-prize-record" key={record.recordId}>
+          <div
+            className="h5s-prize-record"
+            data-testid="kit-prize-record"
+            data-prize-status="lead_submitted"
+            key={record.recordId}
+          >
             <div className="h5s-prize-record-top">
               <strong className="h5s-prize-record-name">
                 {record.prizeName}
@@ -214,7 +229,12 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
 
       case "redeemed":
         return (
-          <div className="h5s-prize-record" key={record.recordId}>
+          <div
+            className="h5s-prize-record"
+            data-testid="kit-prize-record"
+            data-prize-status="redeemed"
+            key={record.recordId}
+          >
             <div className="h5s-prize-record-top">
               <strong className="h5s-prize-record-name">
                 {record.prizeName}
@@ -250,6 +270,8 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
       role="dialog"
       aria-modal="true"
       aria-label="活动锦囊"
+      data-testid="activity-kit-modal"
+      data-active-tab={activeTab}
     >
       <div className="h5s-modal-card h5s-kit-modal">
         <div className="h5s-kit-header">
@@ -257,6 +279,7 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
           <button
             type="button"
             className="h5s-modal-close h5s-kit-close"
+            data-testid="kit-close-btn"
             aria-label="关闭活动锦囊"
             onClick={props.onClose}
           >
@@ -268,6 +291,7 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
           <button
             type="button"
             role="tab"
+            data-testid="kit-tab-info"
             aria-selected={activeTab === "info"}
             className={`h5s-tab${activeTab === "info" ? " h5s-tab-active" : ""}`}
             onClick={() => {
@@ -280,6 +304,7 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
           <button
             type="button"
             role="tab"
+            data-testid="kit-tab-leaderboard"
             aria-selected={activeTab === "leaderboard"}
             className={`h5s-tab${activeTab === "leaderboard" ? " h5s-tab-active" : ""}`}
             onClick={() => {
@@ -292,6 +317,7 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
           <button
             type="button"
             role="tab"
+            data-testid="kit-tab-prizes"
             aria-selected={activeTab === "prizes"}
             className={`h5s-tab${activeTab === "prizes" ? " h5s-tab-active" : ""}`}
             onClick={() => setActiveTab("prizes")}

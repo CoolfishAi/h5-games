@@ -60,7 +60,11 @@ export function ActivityGallery(props: ActivityGalleryProps) {
             const icon = manifest?.display?.icon ?? "🎮";
 
             return (
-              <article className="app-activity-card" key={activity.activityId}>
+              <article
+                className="app-activity-card"
+                data-testid={`activity-card-${activity.activityId}`}
+                key={activity.activityId}
+              >
                 <div
                   className="app-card-banner"
                   style={{ background: accent }}
@@ -95,6 +99,7 @@ export function ActivityGallery(props: ActivityGalleryProps) {
                   <button
                     type="button"
                     className="app-btn app-btn-primary app-btn-full"
+                    data-testid={`activity-open-${activity.activityId}`}
                     onClick={() => props.onSelectActivity(activity.activityId)}
                   >
                     进入体验

@@ -112,7 +112,12 @@ export function LeadCaptureForm(props: LeadCaptureFormProps) {
   };
 
   return (
-    <form className="h5s-lead-form" onSubmit={(e) => void handleSubmit(e)} noValidate>
+    <form
+      className="h5s-lead-form"
+      data-testid="lead-form"
+      onSubmit={(e) => void handleSubmit(e)}
+      noValidate
+    >
       <div className="h5s-lead-hint">
         请填写「{props.prizeName}」的领奖信息，工作人员将尽快为您安排发奖
       </div>
@@ -132,6 +137,7 @@ export function LeadCaptureForm(props: LeadCaptureFormProps) {
             {isMultiline ? (
               <textarea
                 id={fieldId}
+                data-testid={`lead-input-${field}`}
                 className={`h5s-input h5s-textarea${errorText ? " h5s-input-error" : ""}`}
                 rows={2}
                 value={draft[field]}
@@ -142,6 +148,7 @@ export function LeadCaptureForm(props: LeadCaptureFormProps) {
             ) : (
               <input
                 id={fieldId}
+                data-testid={`lead-input-${field}`}
                 type={inputType}
                 className={`h5s-input${errorText ? " h5s-input-error" : ""}`}
                 value={draft[field]}
@@ -165,6 +172,7 @@ export function LeadCaptureForm(props: LeadCaptureFormProps) {
         <button
           type="submit"
           className="h5s-btn h5s-btn-primary h5s-btn-block"
+          data-testid="lead-submit-btn"
           disabled={submitting}
         >
           {submitting ? "正在提交..." : "提交领奖信息"}

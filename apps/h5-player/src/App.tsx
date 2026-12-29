@@ -129,6 +129,7 @@ export function App() {
         <nav className="app-nav" aria-label="主导航">
           <button
             type="button"
+            data-testid="workbench-nav-gallery"
             className={`app-nav-item${view === "gallery" ? " app-nav-active" : ""}`}
             onClick={handleBackToGallery}
           >
@@ -136,6 +137,7 @@ export function App() {
           </button>
           <button
             type="button"
+            data-testid="workbench-nav-player"
             className={`app-nav-item${view === "player" ? " app-nav-active" : ""}`}
             onClick={() => setView("player")}
           >
@@ -143,6 +145,7 @@ export function App() {
           </button>
           <button
             type="button"
+            data-testid="workbench-nav-verify"
             className={`app-nav-item${view === "verify" ? " app-nav-active" : ""}`}
             onClick={() => {
               setSkinDrawerOpen(false);
@@ -157,6 +160,7 @@ export function App() {
           {view === "player" ? (
             <button
               type="button"
+              data-testid="workbench-skin-toggle"
               className={`app-skin-toggle${skinDrawerOpen ? " app-skin-toggle-on" : ""}`}
               onClick={() => setSkinDrawerOpen((prev) => !prev)}
             >

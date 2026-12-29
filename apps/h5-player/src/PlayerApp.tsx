@@ -62,11 +62,12 @@ export function PlayerApp() {
 
   if (bootError !== null) {
     return (
-      <main className="player-boot-panel">
+      <main className="player-boot-panel" data-testid="player-boot-error">
         <p>{bootError}</p>
         <button
           type="button"
           className="player-boot-btn"
+          data-testid="player-boot-retry-btn"
           onClick={() => void resolveDefaultActivity()}
         >
           重试加载
@@ -77,7 +78,7 @@ export function PlayerApp() {
 
   if (activityId === null) {
     return (
-      <main className="player-boot-panel">
+      <main className="player-boot-panel" data-testid="player-boot-loading">
         <p>正在进入活动...</p>
       </main>
     );

@@ -138,6 +138,7 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
             </label>
             <input
               id="redeem-code-input"
+              data-testid="redeem-code-input"
               type="text"
               className="app-field-input app-field-input-mono"
               placeholder="例如：CF-8X92-K4M1"
@@ -153,6 +154,7 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
             </label>
             <input
               id="operator-id-input"
+              data-testid="redeem-operator-input"
               type="text"
               className="app-field-input"
               placeholder="例如：staff-01"
@@ -168,6 +170,7 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
             </label>
             <input
               id="admin-key-input"
+              data-testid="redeem-admin-key-input"
               type="password"
               autoComplete="off"
               className="app-field-input app-field-input-mono"
@@ -180,6 +183,7 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
 
           <button
             type="submit"
+            data-testid="redeem-submit-btn"
             className="app-btn app-btn-primary app-btn-full"
             disabled={submitting}
           >
@@ -189,7 +193,12 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
 
         {latestResult ? (
           latestResult.kind === "success" ? (
-            <div className="app-verify-banner app-verify-ok" role="status">
+            <div
+              className="app-verify-banner app-verify-ok"
+              role="status"
+              data-testid="redeem-result-banner"
+              data-verify-status="success"
+            >
               <div className="app-verify-banner-head">
                 <span className="app-verify-tag app-verify-tag-ok">
                   ✓ 核销成功
@@ -227,7 +236,13 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
               </div>
             </div>
           ) : (
-            <div className="app-verify-banner app-verify-fail" role="alert">
+            <div
+              className="app-verify-banner app-verify-fail"
+              role="alert"
+              data-testid="redeem-result-banner"
+              data-verify-status="error"
+              data-error-code={latestResult.errorCode}
+            >
               <div className="app-verify-banner-head">
                 <span className="app-verify-tag app-verify-tag-fail">
                   ✕ 核销未通过

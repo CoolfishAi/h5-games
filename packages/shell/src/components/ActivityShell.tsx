@@ -581,7 +581,14 @@ export function ActivityShell(props: ActivityShellProps) {
 
   return (
     <div className="h5s-shell-outer">
-      <div className="h5s-phone-stage" style={stageStyle}>
+      <div
+        className="h5s-phone-stage"
+        style={stageStyle}
+        data-testid="activity-shell"
+        data-shell-state={state.kind}
+        data-activity-id={props.activityId}
+        data-engine-id={activeEngineId ?? ""}
+      >
         {/* Top Floating Marketing Header */}
         <header className="h5s-header">
           <div className="h5s-header-left">
@@ -599,9 +606,9 @@ export function ActivityShell(props: ActivityShellProps) {
               {formatHostEnvLabel(hostBridge.env)}
             </span>
             {shellData ? (
-              <span className="h5s-quota-pill">
+              <span className="h5s-quota-pill" data-testid="quota-pill">
                 今日剩余{" "}
-                <strong>
+                <strong data-testid="quota-remaining">
                   {shellData.quota.remainingPlaysToday}/
                   {shellData.quota.maxPlaysPerDay}
                 </strong>{" "}
@@ -614,6 +621,7 @@ export function ActivityShell(props: ActivityShellProps) {
             <button
               type="button"
               className="h5s-icon-btn"
+              data-testid="mute-btn"
               aria-label={muted ? "开启音效" : "静音"}
               title={muted ? "开启音效" : "静音"}
               onClick={() => {
@@ -627,6 +635,7 @@ export function ActivityShell(props: ActivityShellProps) {
               <button
                 type="button"
                 className="h5s-kit-trigger"
+                data-testid="kit-trigger"
                 onClick={() => setKitTab("info")}
               >
                 活动锦囊
@@ -720,6 +729,7 @@ export function ActivityShell(props: ActivityShellProps) {
               ) : (
                 <div
                   ref={stageContainerRef}
+                  data-testid="stage-host"
                   className={`h5s-canvas-host${gameMode === "lottery" ? " h5s-canvas-square" : " h5s-canvas-tall"}`}
                 />
               )}
@@ -749,6 +759,7 @@ export function ActivityShell(props: ActivityShellProps) {
                     <button
                       type="button"
                       className="h5s-btn h5s-btn-gold h5s-btn-lg h5s-btn-block"
+                      data-testid="score-start-btn"
                       disabled={shellData.quota.remainingPlaysToday <= 0}
                       onClick={() => void handleScoreGameStart()}
                     >
@@ -777,6 +788,7 @@ export function ActivityShell(props: ActivityShellProps) {
                 <button
                   type="button"
                   className="h5s-btn h5s-btn-gold h5s-btn-lg h5s-btn-block"
+                  data-testid="lottery-draw-btn"
                   style={{
                     boxShadow: `0 10px 28px ${primaryColor}55`,
                   }}
@@ -799,6 +811,7 @@ export function ActivityShell(props: ActivityShellProps) {
                   <button
                     type="button"
                     className="h5s-link-pill"
+                    data-testid="my-prizes-btn"
                     onClick={() => setKitTab("prizes")}
                   >
                     🎁 我的奖品
@@ -806,6 +819,7 @@ export function ActivityShell(props: ActivityShellProps) {
                   <button
                     type="button"
                     className="h5s-link-pill"
+                    data-testid="leaderboard-btn"
                     onClick={() => setKitTab("leaderboard")}
                   >
                     🏆 排行榜
@@ -818,14 +832,19 @@ export function ActivityShell(props: ActivityShellProps) {
 
         {/* Toast Notification */}
         {toastMessage ? (
-          <div className="h5s-toast" role="status">
+          <div className="h5s-toast" role="status" data-testid="shell-toast">
             {toastMessage}
           </div>
         ) : null}
 
         {/* Recoverable Operation Error Modal */}
         {state.kind === "error" && state.previousData !== null ? (
-          <div className="h5s-modal-backdrop" role="alertdialog" aria-modal="true">
+          <div
+            className="h5s-modal-backdrop"
+            role="alertdialog"
+            aria-modal="true"
+            data-testid="error-modal"
+          >
             <div className="h5s-modal-card h5s-error-modal">
               <div className="h5s-result-body">
                 <div className="h5s-error-icon" aria-hidden="true">

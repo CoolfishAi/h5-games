@@ -109,6 +109,20 @@ function autoGameRegistryPlugin(): Plugin {
   };
 }
 
+const API_PROXY_TARGET =
+  process.env.VITE_API_TARGET?.trim() || "http://127.0.0.1:3100";
+
+const PROXY_CONFIG = {
+  "/api": {
+    target: API_PROXY_TARGET,
+    changeOrigin: true,
+  },
+  "/health": {
+    target: API_PROXY_TARGET,
+    changeOrigin: true,
+  },
+};
+
 export default defineConfig({
   plugins: [react(), autoGameRegistryPlugin()],
   build: {
@@ -122,15 +136,10 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    proxy: {
-      "/api": {
-        target: "http://127.0.0.1:3100",
-        changeOrigin: true,
-      },
-      "/health": {
-        target: "http://127.0.0.1:3100",
-        changeOrigin: true,
-      },
-    },
+    proxy: PROXY_CONFIG,
+  },
+  preview: {
+    port: 4173,
+    proxy: PROXY_CONFIG,
   },
 });

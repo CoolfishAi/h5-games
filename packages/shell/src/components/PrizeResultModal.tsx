@@ -70,10 +70,14 @@ export function PrizeResultModal(props: PrizeResultModalProps) {
         return (
           <div className="h5s-result-body">
             <div className="h5s-result-ribbon">恭喜中奖</div>
-            <h3 className="h5s-result-title">{record.prizeName}</h3>
+            <h3 className="h5s-result-title" data-testid="prize-result-title">
+              {record.prizeName}
+            </h3>
             <div className="h5s-redeem-card">
               <div className="h5s-redeem-label">专属兑换码</div>
-              <div className="h5s-redeem-code">{record.redeemCode}</div>
+              <div className="h5s-redeem-code" data-testid="prize-redeem-code">
+                {record.redeemCode}
+              </div>
               <button
                 type="button"
                 className="h5s-btn h5s-btn-gold h5s-btn-sm"
@@ -92,6 +96,7 @@ export function PrizeResultModal(props: PrizeResultModalProps) {
               <button
                 type="button"
                 className="h5s-btn h5s-btn-primary h5s-btn-block"
+                data-testid="prize-close-btn"
                 onClick={props.onClose}
               >
                 {props.remainingPlaysToday > 0 ? "开心收下，继续参与" : "开心收下"}
@@ -99,6 +104,7 @@ export function PrizeResultModal(props: PrizeResultModalProps) {
               <button
                 type="button"
                 className="h5s-btn h5s-btn-ghost h5s-btn-block"
+                data-testid="prize-open-my-prizes-btn"
                 onClick={props.onOpenMyPrizes}
               >
                 查看我的奖品
@@ -112,7 +118,9 @@ export function PrizeResultModal(props: PrizeResultModalProps) {
         return (
           <div className="h5s-result-body">
             <div className="h5s-result-ribbon">恭喜中奖</div>
-            <h3 className="h5s-result-title">{record.prizeName}</h3>
+            <h3 className="h5s-result-title" data-testid="prize-result-title">
+              {record.prizeName}
+            </h3>
             <LeadCaptureForm
               recordId={record.recordId}
               prizeName={record.prizeName}
@@ -181,11 +189,23 @@ export function PrizeResultModal(props: PrizeResultModalProps) {
   };
 
   return (
-    <div className="h5s-modal-backdrop" role="dialog" aria-modal="true">
+    <div
+      className="h5s-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      data-testid="prize-result-modal"
+      data-outcome={props.draw.outcome.kind}
+      data-prize-status={
+        props.draw.outcome.kind === "win"
+          ? props.draw.outcome.record.status
+          : "miss"
+      }
+    >
       <div className="h5s-modal-card h5s-result-modal">
         <button
           type="button"
           className="h5s-modal-close"
+          data-testid="prize-modal-dismiss-btn"
           aria-label="关闭弹窗"
           onClick={props.onClose}
         >
@@ -197,12 +217,15 @@ export function PrizeResultModal(props: PrizeResultModalProps) {
             <div className="h5s-miss-emblem" aria-hidden="true">
               ✨
             </div>
-            <h3 className="h5s-result-title">{props.draw.outcome.prizeName}</h3>
+            <h3 className="h5s-result-title" data-testid="prize-result-title">
+              {props.draw.outcome.prizeName}
+            </h3>
             <p className="h5s-result-desc">{props.draw.outcome.message}</p>
             <div className="h5s-modal-footer-actions">
               <button
                 type="button"
                 className="h5s-btn h5s-btn-primary h5s-btn-block"
+                data-testid="prize-close-btn"
                 onClick={props.onClose}
               >
                 {props.remainingPlaysToday > 0
