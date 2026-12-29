@@ -34,40 +34,85 @@ afterEach(() => {
   }
 });
 
+const SHARED_TYPECHECK_OPTIONS: ts.CompilerOptions = {
+  target: ts.ScriptTarget.ES2022,
+  module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
+  strict: true,
+  noUncheckedIndexedAccess: true,
+  isolatedModules: true,
+  skipLibCheck: true,
+  noEmit: true,
+  baseUrl: MONOREPO_ROOT,
+  paths: {
+    "@h5-games/contract": ["packages/contract/src/index.ts"],
+    "@h5-games/canvas-kit": ["packages/canvas-kit/src/index.ts"],
+    zod: ["packages/contract/node_modules/zod/index.d.ts"],
+  },
+};
+
+const sharedSourceFileCache = new Map<string, ts.SourceFile>();
+
+function normalizeComparePath(filePath: string): string {
+  const resolved = path.resolve(filePath);
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+
 function typecheckGeneratedGameFiles(gameDir: string): readonly string[] {
   const entryFiles = [
     path.join(gameDir, "src", "manifest.ts"),
     path.join(gameDir, "src", "index.ts"),
   ];
 
-  const compilerOptions: ts.CompilerOptions = {
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
-    strict: true,
-    noUncheckedIndexedAccess: true,
-    isolatedModules: true,
-    skipLibCheck: true,
-    noEmit: true,
-    baseUrl: MONOREPO_ROOT,
-    paths: {
-      "@h5-games/contract": ["packages/contract/src/index.ts"],
-      "@h5-games/canvas-kit": ["packages/canvas-kit/src/index.ts"],
-      zod: ["packages/contract/node_modules/zod/index.d.ts"],
-    },
+  const normalizedGameDirPrefix = `${normalizeComparePath(gameDir)}${path.sep}`;
+  const baseHost = ts.createCompilerHost(SHARED_TYPECHECK_OPTIONS);
+  const originalGetSourceFile = baseHost.getSourceFile.bind(baseHost);
+  baseHost.getSourceFile = (
+    fileName,
+    languageVersionOrOptions,
+    onError,
+    shouldCreateNewSourceFile,
+  ) => {
+    const normalized = normalizeComparePath(fileName);
+    if (normalized.startsWith(normalizedGameDirPrefix)) {
+      return originalGetSourceFile(
+        fileName,
+        languageVersionOrOptions,
+        onError,
+        true,
+      );
+    }
+    const cached = sharedSourceFileCache.get(normalized);
+    if (cached !== undefined && shouldCreateNewSourceFile !== true) {
+      return cached;
+    }
+    const parsed = originalGetSourceFile(
+      fileName,
+      languageVersionOrOptions,
+      onError,
+      shouldCreateNewSourceFile,
+    );
+    if (parsed !== undefined) {
+      sharedSourceFileCache.set(normalized, parsed);
+    }
+    return parsed;
   };
 
-  const program = ts.createProgram(entryFiles, compilerOptions);
+  const program = ts.createProgram(
+    entryFiles,
+    SHARED_TYPECHECK_OPTIONS,
+    baseHost,
+  );
   const diagnostics = ts
     .getPreEmitDiagnostics(program)
     .filter((diagnostic) => {
       if (!diagnostic.file) {
         return true;
       }
-      return path
-        .resolve(diagnostic.file.fileName)
-        .startsWith(path.resolve(gameDir));
+      return normalizeComparePath(diagnostic.file.fileName).startsWith(
+        normalizedGameDirPrefix,
+      );
     });
 
   return diagnostics.map((diagnostic) => {
@@ -170,7 +215,7 @@ describe("new-game command", () => {
     expect(overwritten).not.toContain("// sentinel");
     expect(overwritten).toContain("翻牌升级版");
     expect(typecheckGeneratedGameFiles(first.targetDir)).toEqual([]);
-  });
+  }, 30_000);
 
   it("generates a strict-TS Canvas2D score package wired with @h5-games/canvas-kit", async () => {
     const root = createTempWorkspace();
@@ -205,7 +250,7 @@ describe("new-game command", () => {
     expect(indexSource).not.toMatch(/:\s*any\b/);
 
     expect(typecheckGeneratedGameFiles(result.targetDir)).toEqual([]);
-  });
+  }, 30_000);
 
   it("rejects non-kebab-case engine ids", async () => {
     const root = createTempWorkspace();
