@@ -89,23 +89,10 @@ export function computeContainRect(
   };
 }
 
-function drawCoverImage(
-  ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
-  targetWidth: number,
-  targetHeight: number,
-): void {
-  const imgW = image.naturalWidth;
-  const imgH = image.naturalHeight;
-  if (imgW <= 0 || imgH <= 0 || targetWidth <= 0 || targetHeight <= 0) {
-    return;
-  }
-  const scale = Math.max(targetWidth / imgW, targetHeight / imgH);
-  const drawW = imgW * scale;
-  const drawH = imgH * scale;
-  const drawX = (targetWidth - drawW) / 2;
-  const drawY = (targetHeight - drawH) / 2;
-  ctx.drawImage(image, drawX, drawY, drawW, drawH);
+export function resolveFallingCatchBackdropMode(
+  skin: FallingCatchSkinConfig,
+): "transparent" | "gradient" {
+  return (skin.bgImage ?? "").trim().length > 0 ? "transparent" : "gradient";
 }
 
 function drawRoundedRectPath(
@@ -389,10 +376,19 @@ export function renderFallingCatchCanvas(params: RenderFallingCatchParams): void
   } = params;
   const { logicalWidth, logicalHeight } = state.config;
 
-  // Clear full backing canvas (including letterbox strips) and clip to logical playfield
+  const backdropMode = resolveFallingCatchBackdropMode(skin);
+
+  // Clear full backing canvas (including letterbox strips) and paint edge-to-edge fallback gradient when bgImage is empty
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  if (backdropMode === "gradient") {
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, ctx.canvas.height);
+    bgGrad.addColorStop(0, skin.themeBgTop);
+    bgGrad.addColorStop(1, skin.themeBgBottom);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  }
   ctx.restore();
 
   ctx.save();
@@ -400,39 +396,7 @@ export function renderFallingCatchCanvas(params: RenderFallingCatchParams): void
   ctx.rect(0, 0, logicalWidth, logicalHeight);
   ctx.clip();
 
-  // Sky gradient backdrop
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, logicalHeight);
-  bgGrad.addColorStop(0, skin.themeBgTop);
-  bgGrad.addColorStop(1, skin.themeBgBottom);
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, logicalWidth, logicalHeight);
-
-  const bgImage = images.get("bgImage");
-  const hasBgImage = isDrawableImage(bgImage);
-  if (hasBgImage) {
-    ctx.save();
-    ctx.globalAlpha = 0.92;
-    drawCoverImage(ctx, bgImage, logicalWidth, logicalHeight);
-    ctx.restore();
-
-    // Light top/bottom vignette for HUD and catcher contrast
-    const topVignette = ctx.createLinearGradient(0, 0, 0, 180);
-    topVignette.addColorStop(0, "rgba(0, 0, 0, 0.22)");
-    topVignette.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = topVignette;
-    ctx.fillRect(0, 0, logicalWidth, 180);
-
-    const bottomVignette = ctx.createLinearGradient(
-      0,
-      logicalHeight - 210,
-      0,
-      logicalHeight,
-    );
-    bottomVignette.addColorStop(0, "rgba(0, 0, 0, 0)");
-    bottomVignette.addColorStop(1, "rgba(0, 0, 0, 0.28)");
-    ctx.fillStyle = bottomVignette;
-    ctx.fillRect(0, logicalHeight - 210, logicalWidth, 210);
-  }
+  const hasBgImage = backdropMode === "transparent";
 
   // Subtle decorative festive moon / glow orb in upper background (fallback only)
   if (!hasBgImage) {

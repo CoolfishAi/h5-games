@@ -7,7 +7,9 @@ import {
   createSimulationConfig,
   fallingCatchManifest,
   resetFallingItem,
+  resolveFallingCatchBackdropMode,
   resolveFallingCatchSkin,
+  shouldAssignRelativePosition,
   startSimulationState,
   stepFallingCatchSimulation,
   type FallingItem,
@@ -66,6 +68,25 @@ describe("falling-catch manifest and multi-theme skin resolution", () => {
     expect(mooncakeSkin.themeBgTop).toBe("#1E1B4B");
     expect(mooncakeSkin.catcherLabel).toBe("玉兔篮");
     expect(mooncakeSkin.goodItemLabel).toBe("月饼");
+
+    expect(
+      resolveFallingCatchBackdropMode({
+        ...mooncakeSkin,
+        bgImage: "/assets/nano-banana/midautumn-mooncake-bg.jpg",
+      }),
+    ).toBe("transparent");
+    expect(
+      resolveFallingCatchBackdropMode({
+        ...mooncakeSkin,
+        bgImage: "",
+      }),
+    ).toBe("gradient");
+
+    expect(shouldAssignRelativePosition("static")).toBe(true);
+    expect(shouldAssignRelativePosition("")).toBe(true);
+    expect(shouldAssignRelativePosition(undefined)).toBe(true);
+    expect(shouldAssignRelativePosition("absolute")).toBe(false);
+    expect(shouldAssignRelativePosition("relative")).toBe(false);
   });
 });
 

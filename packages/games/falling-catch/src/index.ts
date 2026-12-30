@@ -35,13 +35,16 @@ import {
   type FallingItem,
 } from "./simulation.js";
 
+export function shouldAssignRelativePosition(
+  computedPosition: string | undefined,
+): boolean {
+  return !computedPosition || computedPosition === "static";
+}
+
 function collectSkinImageManifest(
   skin: FallingCatchSkinConfig,
 ): Record<string, string> {
   const manifest: Record<string, string> = {};
-  if (skin.bgImage) {
-    manifest.bgImage = skin.bgImage;
-  }
   if (skin.catcherImage) {
     manifest.catcherImage = skin.catcherImage;
   }
@@ -62,7 +65,10 @@ export const fallingCatchModule: GameModule = {
   mount(context: GameRuntimeContext): GameRuntime {
     const doc = context.container.ownerDocument;
     const win = doc.defaultView;
-    if (context.container.style.position === "" || context.container.style.position === "static") {
+    const computedPosition =
+      win?.getComputedStyle?.(context.container).position ||
+      context.container.style.position;
+    if (shouldAssignRelativePosition(computedPosition)) {
       context.container.style.position = "relative";
     }
     const canvas = doc.createElement("canvas");
@@ -512,7 +518,11 @@ export {
   resolveFallingCatchSkin,
   type FallingCatchSkinConfig,
 } from "./manifest.js";
-export { computeContainRect, type ContainRect } from "./renderer.js";
+export {
+  computeContainRect,
+  resolveFallingCatchBackdropMode,
+  type ContainRect,
+} from "./renderer.js";
 export {
   DEFAULT_SIMULATION_CONFIG,
   clampCatcherX,
