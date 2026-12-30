@@ -16,6 +16,8 @@ import {
   createGameApiClient,
   mountStageRuntime,
   resolveStageMountTarget,
+  shouldAllowLotteryDrawRequest,
+  shouldPauseRuntimeForShell,
   shouldRenderPrizeThumbImage,
 } from "../src/index.js";
 
@@ -315,5 +317,23 @@ describe("resolveStageMountTarget for lazy game page attachment", () => {
     await Promise.resolve();
     expect(storedCancelled).toBe(false);
     expect(destroyCount).toBe(2);
+  });
+
+  it("pauses runtime whenever a shell modal is open and blocks lottery draw requests outside clean ready state", () => {
+    expect(shouldPauseRuntimeForShell("ready", null)).toBe(false);
+    expect(shouldPauseRuntimeForShell("playing", null)).toBe(false);
+    expect(shouldPauseRuntimeForShell("drawing", null)).toBe(false);
+
+    expect(shouldPauseRuntimeForShell("ready", "prizes")).toBe(true);
+    expect(shouldPauseRuntimeForShell("ready", "info")).toBe(true);
+    expect(shouldPauseRuntimeForShell("prize_result", null)).toBe(true);
+    expect(shouldPauseRuntimeForShell("settled", null)).toBe(true);
+    expect(shouldPauseRuntimeForShell("error", null)).toBe(true);
+
+    expect(shouldAllowLotteryDrawRequest("ready", false, null)).toBe(true);
+    expect(shouldAllowLotteryDrawRequest("ready", true, null)).toBe(false);
+    expect(shouldAllowLotteryDrawRequest("ready", false, "prizes")).toBe(false);
+    expect(shouldAllowLotteryDrawRequest("prize_result", false, null)).toBe(false);
+    expect(shouldAllowLotteryDrawRequest("drawing", false, null)).toBe(false);
   });
 });

@@ -41,6 +41,8 @@ export {
 export {
   mountStageRuntime,
   resolveStageMountTarget,
+  shouldAllowLotteryDrawRequest,
+  shouldPauseRuntimeForShell,
   useActivityController,
   type ActivityControllerHandle,
   type MountStageRuntimeParams,
