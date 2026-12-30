@@ -95,34 +95,28 @@ async function cleanupTestData(
   const redis = new Redis(REDIS_URL);
   try {
     if (activityIds.length > 0) {
-      await pool.query(
-        `DELETE FROM draw_idempotency WHERE activity_id = ANY($1::varchar[])`,
-        [activityIds],
-      );
-      await pool.query(
-        `DELETE FROM prize_records WHERE activity_id = ANY($1::varchar[])`,
-        [activityIds],
-      );
-      await pool.query(
-        `DELETE FROM chance_ledger WHERE activity_id = ANY($1::varchar[])`,
-        [activityIds],
-      );
-      await pool.query(
-        `DELETE FROM leaderboard_scores WHERE activity_id = ANY($1::varchar[])`,
-        [activityIds],
-      );
-      await pool.query(
-        `DELETE FROM play_sessions WHERE activity_id = ANY($1::varchar[])`,
-        [activityIds],
-      );
-      await pool.query(
-        `DELETE FROM prize_inventory WHERE activity_id = ANY($1::varchar[])`,
-        [activityIds],
-      );
-      await pool.query(
-        `DELETE FROM activities WHERE activity_id = ANY($1::varchar[])`,
-        [activityIds],
-      );
+      const tables = [
+        "draw_idempotency",
+        "prize_records",
+        "chance_ledger",
+        "leaderboard_scores",
+        "play_sessions",
+        "prize_inventory",
+        "activities",
+      ];
+      for (const table of tables) {
+        const reg = await pool.query<{ exists: string | null }>(
+          "SELECT to_regclass($1) AS exists",
+          [`public.${table}`],
+        );
+        if (!reg.rows[0]?.exists) {
+          continue;
+        }
+        await pool.query(
+          `DELETE FROM ${table} WHERE activity_id = ANY($1::varchar[])`,
+          [activityIds],
+        );
+      }
     }
     const keys = await redis.keys(`${keyPrefix}:*`);
     if (keys.length > 0) {
