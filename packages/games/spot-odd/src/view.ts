@@ -4,6 +4,7 @@ import type { SpotOddSkin } from "./manifest.js";
 export interface SpotOddView {
   applySkin(skin: SpotOddSkin): void;
   render(snapshot: SpotOddSnapshot): void;
+  focusIndex(index: number): void;
   destroy(): void;
 }
 
@@ -82,6 +83,11 @@ const CSS_TEXT = `
 }
 .h5so-cell:active {
   transform: scale(0.93);
+}
+.h5so-cell:focus-visible {
+  outline: 3px solid var(--so-primary, #ea580c);
+  outline-offset: 2px;
+  z-index: 4;
 }
 .h5so-cell.h5so-odd-hint {
   border-color: var(--so-odd-ring, #f97316);
@@ -198,7 +204,52 @@ export function createSpotOddView(
   };
   gridEl.addEventListener("click", onGridClick);
 
+  interface SpotSlot {
+    readonly btn: HTMLButtonElement;
+    readonly img: HTMLImageElement;
+    readonly fb: HTMLSpanElement;
+    lastSrc: string;
+  }
+
+  const MAX_CELLS = 25;
+  const slots: SpotSlot[] = [];
+  const imgErrorCleanups: (() => void)[] = [];
+  let destroyed = false;
+
+  for (let idx = 0; idx < MAX_CELLS; idx += 1) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "h5so-cell";
+    btn.dataset.soIndex = String(idx);
+    btn.setAttribute("aria-label", `方格 ${idx + 1}`);
+    btn.style.display = "none";
+
+    const img = document.createElement("img");
+    img.className = "h5so-img";
+    img.alt = "";
+    img.draggable = false;
+
+    const fb = document.createElement("span");
+    fb.className = "h5so-fb";
+    fb.style.display = "none";
+
+    const slot: SpotSlot = { btn, img, fb, lastSrc: "" };
+    const onImgErr = (): void => {
+      if (destroyed) return;
+      if (slot.lastSrc) brokenUrls.add(slot.lastSrc);
+      img.style.display = "none";
+      fb.style.display = "grid";
+    };
+    img.addEventListener("error", onImgErr);
+    imgErrorCleanups.push(() => img.removeEventListener("error", onImgErr));
+
+    btn.append(img, fb);
+    gridEl.appendChild(btn);
+    slots.push(slot);
+  }
+
   const render = (snapshot: SpotOddSnapshot): void => {
+    if (destroyed) return;
     lastSnapshot = snapshot;
     roundPill.textContent = `第 ${snapshot.round} 关 · ${snapshot.gridSize}×${snapshot.gridSize} 方阵`;
     comboPill.textContent =
@@ -209,44 +260,43 @@ export function createSpotOddView(
 
     gridEl.style.gridTemplateColumns = `repeat(${snapshot.gridSize}, 1fr)`;
     gridEl.style.gridTemplateRows = `repeat(${snapshot.gridSize}, 1fr)`;
-    gridEl.innerHTML = "";
 
-    for (let idx = 0; idx < snapshot.cells.length; idx += 1) {
+    const activeCount = snapshot.cells.length;
+    for (let idx = 0; idx < MAX_CELLS; idx += 1) {
+      const slot = slots[idx]!;
+      if (idx >= activeCount) {
+        slot.btn.style.display = "none";
+        slot.btn.disabled = true;
+        slot.btn.setAttribute("aria-hidden", "true");
+        continue;
+      }
+
       const typeVal = snapshot.cells[idx] ?? 0;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "h5so-cell";
-      if (idx === snapshot.oddIndex && snapshot.round <= 2) {
-        btn.classList.add("h5so-odd-hint");
-      }
-      if (snapshot.lastWrongIndex === idx) {
-        btn.classList.add("h5so-wrong");
-      }
-      btn.dataset.soIndex = String(idx);
-      btn.setAttribute("aria-label", `方格 ${idx + 1}`);
+      slot.btn.style.display = "grid";
+      slot.btn.disabled = false;
+      slot.btn.removeAttribute("aria-hidden");
+      slot.btn.classList.toggle(
+        "h5so-odd-hint",
+        idx === snapshot.oddIndex && snapshot.round <= 2,
+      );
+      slot.btn.classList.toggle("h5so-wrong", snapshot.lastWrongIndex === idx);
 
       const url = tileUrls[typeVal] ?? "";
-      const fb = FALLBACK_TILES[typeVal % FALLBACK_TILES.length]!;
-      if (url && !brokenUrls.has(url)) {
-        const img = document.createElement("img");
-        img.className = "h5so-img";
-        img.src = url;
-        img.alt = "";
-        img.draggable = false;
-        img.addEventListener("error", () => {
-          brokenUrls.add(url);
-          if (lastSnapshot) render(lastSnapshot);
-        });
-        btn.appendChild(img);
-      } else {
-        const span = document.createElement("span");
-        span.className = "h5so-fb";
-        span.style.background = fb.bg;
-        span.textContent = fb.label;
-        btn.appendChild(span);
-      }
+      const fbMeta = FALLBACK_TILES[typeVal % FALLBACK_TILES.length]!;
+      slot.fb.style.background = fbMeta.bg;
+      slot.fb.textContent = fbMeta.label;
 
-      gridEl.appendChild(btn);
+      if (url && !brokenUrls.has(url)) {
+        if (slot.lastSrc !== url) {
+          slot.lastSrc = url;
+          slot.img.src = url;
+        }
+        slot.img.style.display = "block";
+        slot.fb.style.display = "none";
+      } else {
+        slot.img.style.display = "none";
+        slot.fb.style.display = "grid";
+      }
     }
   };
 
@@ -269,7 +319,16 @@ export function createSpotOddView(
   return {
     applySkin,
     render,
+    focusIndex(index: number): void {
+      if (destroyed) return;
+      const slot = slots[index];
+      if (slot && !slot.btn.disabled) {
+        slot.btn.focus();
+      }
+    },
     destroy(): void {
+      destroyed = true;
+      for (const cleanup of imgErrorCleanups) cleanup();
       gridEl.removeEventListener("click", onGridClick);
       root.remove();
     },

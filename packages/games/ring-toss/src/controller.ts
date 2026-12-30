@@ -26,20 +26,20 @@ export function resolveRingTossTargetIndex(
   prizes: readonly PrizeConfig[],
   outcome: DrawOutcome,
 ): number {
-  const count = Math.max(1, Math.min(6, prizes.length));
+  const count = Math.max(1, prizes.length);
   if (outcome.kind === "win") {
-    const idx = prizes.slice(0, count).findIndex(
+    const idx = prizes.findIndex(
       (p) => p.prizeId === outcome.record.prizeId,
     );
     return idx >= 0 ? idx : 0;
   }
   if (outcome.prizeId !== null) {
-    const idx = prizes.slice(0, count).findIndex(
+    const idx = prizes.findIndex(
       (p) => p.prizeId === outcome.prizeId,
     );
     if (idx >= 0) return idx;
   }
-  const missIdx = prizes.slice(0, count).findIndex((p) => p.kind === "none");
+  const missIdx = prizes.findIndex((p) => p.kind === "none");
   return missIdx >= 0 ? missIdx : count - 1;
 }
 
@@ -60,7 +60,7 @@ export class RingTossController {
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(options: RingTossControllerOptions) {
-    this.prizes = options.prizes.slice(0, 6);
+    this.prizes = [...options.prizes];
     this.tossDurationMs = Math.max(700, Math.min(3000, options.tossDurationMs ?? 1300));
     this.onEmit = options.onEmit;
     this.onStateChange = options.onStateChange;

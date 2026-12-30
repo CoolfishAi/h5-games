@@ -105,6 +105,12 @@ describe("@h5-games/game-jump-hop", () => {
     expect(
       shouldAcceptJumpHopInput("running", false, { tagName: "SELECT" }),
     ).toBe(false);
+    expect(
+      shouldAcceptJumpHopInput("running", false, { tagName: "BUTTON" }),
+    ).toBe(false);
+    expect(
+      shouldAcceptJumpHopInput("running", false, { tagName: "A" }),
+    ).toBe(false);
     expect(sim.beginCharge()).toBe(false);
   });
 

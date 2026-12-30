@@ -4,6 +4,7 @@ import type { LinkMatchSkin } from "./manifest.js";
 export interface LinkMatchView {
   applySkin(skin: LinkMatchSkin): void;
   render(snapshot: LinkMatchSnapshot): void;
+  focusCell(r: number, c: number): void;
   destroy(): void;
 }
 
@@ -84,6 +85,11 @@ const CSS_TEXT = `
 }
 .h5lm-cell:active {
   transform: scale(0.93);
+}
+.h5lm-cell:focus-visible {
+  outline: 3px solid var(--lm-line, #f43f5e);
+  outline-offset: 2px;
+  z-index: 4;
 }
 .h5lm-cell.h5lm-selected {
   border-color: var(--lm-line, #f43f5e);
@@ -243,6 +249,7 @@ export function createLinkMatchView(
 
   const slots: TileSlot[] = [];
   const imgErrorCleanups: (() => void)[] = [];
+  let destroyed = false;
   for (let r = 0; r < 6; r += 1) {
     for (let c = 0; c < 6; c += 1) {
       const btn = document.createElement("button");
@@ -262,6 +269,7 @@ export function createLinkMatchView(
 
       const slot: TileSlot = { btn, img, fb, lastSrc: "", lastType: null };
       const onImgErr = (): void => {
+        if (destroyed) return;
         if (slot.lastSrc) brokenUrls.add(slot.lastSrc);
         img.style.display = "none";
         fb.style.display = "grid";
@@ -361,7 +369,15 @@ export function createLinkMatchView(
   return {
     applySkin,
     render,
+    focusCell(r: number, c: number): void {
+      if (destroyed) return;
+      const slot = slots[r * 6 + c];
+      if (slot && !slot.btn.disabled) {
+        slot.btn.focus();
+      }
+    },
     destroy(): void {
+      destroyed = true;
       for (const cleanup of imgErrorCleanups) cleanup();
       gridEl.removeEventListener("click", onGridClick);
       root.remove();

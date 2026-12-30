@@ -42,10 +42,28 @@ export function shouldAcceptPinballLaunchTrigger(
     return false;
   }
   if (target && typeof target === "object") {
-    const el = target as { tagName?: string; isContentEditable?: boolean };
+    const el = target as {
+      tagName?: string;
+      isContentEditable?: boolean;
+      getAttribute?: (name: string) => string | null;
+      closest?: (selector: string) => unknown;
+    };
     if (el.isContentEditable) return false;
     const tag = (el.tagName ?? "").toUpperCase();
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+    if (
+      tag === "INPUT" ||
+      tag === "TEXTAREA" ||
+      tag === "SELECT" ||
+      tag === "BUTTON" ||
+      tag === "A"
+    ) {
+      return false;
+    }
+    if (el.getAttribute?.("role")?.toLowerCase() === "button") return false;
+    if (
+      typeof el.closest === "function" &&
+      el.closest("button,a,[role='button'],input,textarea,select,[contenteditable]")
+    ) {
       return false;
     }
   }
@@ -277,8 +295,9 @@ export const pinballDropModule: GameModule = {
           void audio.unlock();
           paused = false;
           sim.setPaused(false);
-          pendingPrizeId = command.prizeId;
-          sim.beginDrop(command.prizeId, command.outcome.kind);
+          if (sim.beginDrop(command.prizeId, command.outcome.kind)) {
+            pendingPrizeId = command.prizeId;
+          }
           if (loop.getState() === "paused") {
             loop.resume();
           } else if (loop.getState() === "idle") {

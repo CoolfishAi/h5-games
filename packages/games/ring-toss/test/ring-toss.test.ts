@@ -151,4 +151,58 @@ describe("@h5-games/game-ring-toss", () => {
       vi.useRealTimers();
     }
   });
+
+  it("supports >6 prizes without silently truncating prize index to 0", () => {
+    const eightPrizes = Array.from({ length: 8 }, (_, idx) =>
+      PrizeConfigSchema.parse({
+        prizeId: `rt-${idx + 1}`,
+        kind: idx === 7 ? "none" : "redeem_code",
+        name: `奖品 ${idx + 1}`,
+        imageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
+        weight: idx === 0 ? 30 : 10,
+        ...(idx < 7
+          ? {
+              totalStock: 10,
+              instructions: "核销",
+              expiresAt: "2028-12-31T23:59:59+08:00",
+            }
+          : {}),
+      }),
+    );
+    const outcome7 = DrawOutcomeSchema.parse({
+      kind: "win",
+      record: {
+        recordId: "rec-7",
+        activityId: "act-ring-toss",
+        participantId: "p-1",
+        prizeId: "rt-7",
+        prizeName: "奖品 7",
+        kind: "redeem_code",
+        prizeImageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
+        status: "issued",
+        redeemCode: "CODE7",
+        instructions: "核销",
+        expiresAt: "2028-12-31T23:59:59+08:00",
+        wonAt: "2026-06-01T10:00:00+08:00",
+      },
+    });
+    expect(resolveRingTossTargetIndex(eightPrizes, outcome7)).toBe(6);
+    const ctrl = new RingTossController({
+      prizes: eightPrizes,
+      tossDurationMs: 1000,
+      onEmit: () => {},
+    });
+    ctrl.requestToss(6);
+    ctrl.dispatch({
+      kind: "reveal_draw",
+      prizeId: parsePrizeId("rt-7"),
+      outcome: outcome7,
+    });
+    const st = ctrl.getState();
+    expect(st.kind).toBe("tossing");
+    if (st.kind === "tossing") {
+      expect(st.targetIndex).toBe(6);
+    }
+    ctrl.destroy();
+  });
 });

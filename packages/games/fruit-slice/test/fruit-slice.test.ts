@@ -97,6 +97,18 @@ describe("@h5-games/game-fruit-slice", () => {
     expect(
       shouldAcceptFruitSliceInput("running", false, { tagName: "TEXTAREA" }),
     ).toBe(false);
+    expect(
+      shouldAcceptFruitSliceInput("running", false, { tagName: "BUTTON" }),
+    ).toBe(false);
+    expect(
+      shouldAcceptFruitSliceInput("running", false, { tagName: "A" }),
+    ).toBe(false);
+    expect(
+      shouldAcceptFruitSliceInput("running", false, {
+        tagName: "SPAN",
+        closest: (sel: string) => (sel.includes("button") ? {} : null),
+      }),
+    ).toBe(false);
     sim.spawnTarget({ kind: "bonus", x: 375, y: 500, vx: 0, vy: 0, radius: 48 });
     expect(sim.quickSlash()).toEqual([]);
 

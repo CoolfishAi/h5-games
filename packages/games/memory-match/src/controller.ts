@@ -69,7 +69,11 @@ export function createMemoryMatchController(
 
   let tickTimer: ReturnType<typeof setInterval> | null = null;
   let peekTimer: ReturnType<typeof setTimeout> | null = null;
+  let peekRemainingMs = 0;
+  let peekStartedAt = 0;
   let mismatchTimer: ReturnType<typeof setTimeout> | null = null;
+  let mismatchRemainingMs = 0;
+  let mismatchStartedAt = 0;
 
   const nextRand = (): number => {
     rngState = (Math.imul(rngState, 1664525) + 1013904223) >>> 0;
@@ -85,10 +89,50 @@ export function createMemoryMatchController(
       clearTimeout(peekTimer);
       peekTimer = null;
     }
+    peekRemainingMs = 0;
     if (mismatchTimer !== null) {
       clearTimeout(mismatchTimer);
       mismatchTimer = null;
     }
+    mismatchRemainingMs = 0;
+  };
+
+  const schedulePeek = (ms: number): void => {
+    if (peekTimer !== null) clearTimeout(peekTimer);
+    if (ms <= 0) {
+      peekTimer = null;
+      peekRemainingMs = 0;
+      peeking = false;
+      notify();
+      return;
+    }
+    peekRemainingMs = ms;
+    peekStartedAt = Date.now();
+    peekTimer = setTimeout(() => {
+      peekTimer = null;
+      peekRemainingMs = 0;
+      peeking = false;
+      notify();
+    }, ms);
+  };
+
+  const scheduleMismatch = (ms: number): void => {
+    if (mismatchTimer !== null) clearTimeout(mismatchTimer);
+    if (ms <= 0) {
+      mismatchTimer = null;
+      mismatchRemainingMs = 0;
+      resolvePendingMismatch();
+      notify();
+      return;
+    }
+    mismatchRemainingMs = ms;
+    mismatchStartedAt = Date.now();
+    mismatchTimer = setTimeout(() => {
+      mismatchTimer = null;
+      mismatchRemainingMs = 0;
+      resolvePendingMismatch();
+      notify();
+    }, ms);
   };
 
   const dealBoard = (): void => {
@@ -192,11 +236,7 @@ export function createMemoryMatchController(
         progress: 0,
       });
       startTickLoop();
-      peekTimer = setTimeout(() => {
-        peekTimer = null;
-        peeking = false;
-        notify();
-      }, peekMs);
+      schedulePeek(peekMs);
     },
 
     pause(): void {
@@ -206,6 +246,19 @@ export function createMemoryMatchController(
         clearInterval(tickTimer);
         tickTimer = null;
       }
+      if (peeking && peekTimer !== null) {
+        peekRemainingMs = Math.max(0, peekRemainingMs - (Date.now() - peekStartedAt));
+        clearTimeout(peekTimer);
+        peekTimer = null;
+      }
+      if (mismatchPending && mismatchTimer !== null) {
+        mismatchRemainingMs = Math.max(
+          0,
+          mismatchRemainingMs - (Date.now() - mismatchStartedAt),
+        );
+        clearTimeout(mismatchTimer);
+        mismatchTimer = null;
+      }
       notify();
     },
 
@@ -213,6 +266,12 @@ export function createMemoryMatchController(
       if (status !== "paused") return;
       status = "running";
       startTickLoop();
+      if (peeking) {
+        schedulePeek(peekRemainingMs);
+      }
+      if (mismatchPending) {
+        scheduleMismatch(mismatchRemainingMs);
+      }
       notify();
     },
 
@@ -271,10 +330,7 @@ export function createMemoryMatchController(
         } else {
           combo = 0;
           mismatchPending = true;
-          mismatchTimer = setTimeout(() => {
-            resolvePendingMismatch();
-            notify();
-          }, MISMATCH_DELAY_MS);
+          scheduleMismatch(MISMATCH_DELAY_MS);
         }
       }
 

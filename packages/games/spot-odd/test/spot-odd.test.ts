@@ -140,5 +140,22 @@ describe("@h5-games/game-spot-odd", () => {
       "utf8",
     );
     expect(viewSrc).not.toContain("/assets/");
+    expect(viewSrc).toContain("focusIndex(");
+    expect(viewSrc).toContain("removeEventListener(\"error\"");
+    expect(viewSrc).toContain("destroyed");
+
+    // Non-grid buttons/links rejected; grid tile buttons allowed
+    expect(
+      shouldAcceptSpotOddKey("running", false, { tagName: "BUTTON" }),
+    ).toBe(false);
+    expect(
+      shouldAcceptSpotOddKey("running", false, { tagName: "A" }),
+    ).toBe(false);
+    expect(
+      shouldAcceptSpotOddKey("running", false, {
+        tagName: "BUTTON",
+        dataset: { soIndex: "0" },
+      }),
+    ).toBe(true);
   });
 });

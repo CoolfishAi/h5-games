@@ -100,6 +100,12 @@ describe("@h5-games/game-archery-target", () => {
     expect(
       shouldAcceptArcheryInput("running", false, { isContentEditable: true }),
     ).toBe(false);
+    expect(
+      shouldAcceptArcheryInput("running", false, { tagName: "BUTTON" }),
+    ).toBe(false);
+    expect(
+      shouldAcceptArcheryInput("running", false, { tagName: "A" }),
+    ).toBe(false);
     expect(sim.fireArrow()).toBe(false);
   });
 

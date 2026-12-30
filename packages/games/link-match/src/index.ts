@@ -20,13 +20,30 @@ const EDITABLE_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 export function shouldAcceptLinkMatchKey(
   status: LinkMatchStatus,
   paused: boolean,
-  target?: { tagName?: string; isContentEditable?: boolean } | null,
+  target?: {
+    tagName?: string;
+    isContentEditable?: boolean;
+    dataset?: Record<string, string | undefined>;
+    getAttribute?: (name: string) => string | null;
+    closest?: (selector: string) => unknown;
+  } | null,
 ): boolean {
   if (paused || status !== "running") return false;
   if (target) {
     if (target.isContentEditable) return false;
     const tag = (target.tagName ?? "").toUpperCase();
     if (EDITABLE_TAGS.has(tag)) return false;
+    const isGridTile = target.dataset?.lmR !== undefined;
+    if (!isGridTile) {
+      if (tag === "BUTTON" || tag === "A") return false;
+      if (target.getAttribute?.("role")?.toLowerCase() === "button") return false;
+      if (
+        typeof target.closest === "function" &&
+        target.closest("button:not([data-lm-r]),a,[role='button'],input,textarea,select,[contenteditable]")
+      ) {
+        return false;
+      }
+    }
   }
   return true;
 }
@@ -116,18 +133,19 @@ export const linkMatchModule: GameModule = {
         if (ev.key === "ArrowUp") {
           ev.preventDefault();
           focusR = (focusR + 5) % 6;
+          view?.focusCell(focusR, focusC);
         } else if (ev.key === "ArrowDown") {
           ev.preventDefault();
           focusR = (focusR + 1) % 6;
+          view?.focusCell(focusR, focusC);
         } else if (ev.key === "ArrowLeft") {
           ev.preventDefault();
           focusC = (focusC + 5) % 6;
+          view?.focusCell(focusR, focusC);
         } else if (ev.key === "ArrowRight") {
           ev.preventDefault();
           focusC = (focusC + 1) % 6;
-        } else if (ev.key === "Enter" || ev.key === " ") {
-          ev.preventDefault();
-          controller.selectCell(focusR, focusC);
+          view?.focusCell(focusR, focusC);
         }
       };
       window.addEventListener("keydown", keyListener);

@@ -206,7 +206,8 @@ export function createRingTossView(options: RingTossViewOptions): RingTossView {
   const doc = container.ownerDocument;
   ensureStyle(doc);
 
-  const displayPrizes = options.prizes.slice(0, 6);
+  const displayPrizes = [...options.prizes];
+  const cols = displayPrizes.length > 6 ? 4 : 3;
   const cleanups: Array<() => void> = [];
 
   const root = doc.createElement("div");
@@ -215,6 +216,7 @@ export function createRingTossView(options: RingTossViewOptions): RingTossView {
 
   const booth = doc.createElement("div");
   booth.className = "h5g-rt-booth";
+  booth.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
   booth.setAttribute("role", "group");
   booth.setAttribute("aria-label", "庙会奖品陈列台");
 
@@ -345,9 +347,10 @@ export function createRingTossView(options: RingTossViewOptions): RingTossView {
       return;
     }
 
-    const col = state.targetIndex % 3;
-    const row = Math.floor(state.targetIndex / 3);
-    const dx = (col - 1) * 102;
+    const col = state.targetIndex % cols;
+    const row = Math.floor(state.targetIndex / cols);
+    const colCenter = (cols - 1) / 2;
+    const dx = Math.round((col - colCenter) * (cols > 3 ? 78 : 102));
     const dy = row === 0 ? -220 : -118;
     ringBtn.style.setProperty("--rt-dx", `${dx}px`);
     ringBtn.style.setProperty("--rt-dy", `${dy}px`);

@@ -115,7 +115,7 @@ function hashString(input: string): number {
 function buildPockets(prizes: readonly PinballPrizeSlot[]): PinballPocket[] {
   const safePrizes: readonly PinballPrizeSlot[] =
     prizes.length > 0
-      ? prizes.slice(0, 6)
+      ? prizes
       : [{ prizeId: "default-miss", label: "谢谢参与", isMiss: true }];
   const count = safePrizes.length;
   const totalWidth = BOARD_RIGHT - BOARD_LEFT;

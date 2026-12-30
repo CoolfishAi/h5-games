@@ -106,7 +106,7 @@ export function createBasketballShotSimulation(
   let missCount = 0;
 
   let hoopX = START_X;
-  let hoopDir = 1;
+  let hoopDir: 1 | -1 = 1;
   let netRippleSec = 0;
 
   let ballX = START_X;
@@ -153,6 +153,30 @@ export function createBasketballShotSimulation(
     resetBall();
   };
 
+  const advanceHoop = (
+    x: number,
+    dir: 1 | -1,
+    speed: number,
+    dtSec: number,
+  ): { x: number; dir: 1 | -1 } => {
+    const minX = 195;
+    const maxX = logicalWidth - 195;
+    let nx = x + dir * speed * dtSec;
+    let ndir: 1 | -1 = dir;
+    let guard = 0;
+    while ((nx < minX || nx > maxX) && guard < 8) {
+      if (nx > maxX) {
+        nx = maxX - (nx - maxX);
+        ndir = -1;
+      } else if (nx < minX) {
+        nx = minX + (minX - nx);
+        ndir = 1;
+      }
+      guard += 1;
+    }
+    return { x: clamp(nx, minX, maxX), dir: ndir };
+  };
+
   const shoot = (aimDx: number, power = 1): boolean => {
     if (status !== "running" || shotPhase !== "ready") return false;
     const clampedPower = clamp(power, 0.75, 1.25);
@@ -165,15 +189,11 @@ export function createBasketballShotSimulation(
     dragAimDx = null;
     shotPhase = "flying";
 
-    // Predict hoop position at rim crossing (~72% of flight)
+    // Predict hoop position at rim crossing (~72% of flight) with wall reflection
     const impactSec = FLIGHT_DURATION_SEC * 0.72;
     let predictedHoopX = hoopX;
     if (combo >= 3 && hoopMoveSpeed > 0) {
-      predictedHoopX = clamp(
-        hoopX + hoopDir * hoopMoveSpeed * impactSec,
-        195,
-        logicalWidth - 195,
-      );
+      predictedHoopX = advanceHoop(hoopX, hoopDir, hoopMoveSpeed, impactSec).x;
     }
     const errX = Math.abs(targetX - predictedHoopX);
     if (errX <= 30) {
@@ -221,14 +241,9 @@ export function createBasketballShotSimulation(
       netRippleSec = Math.max(0, netRippleSec - dt);
 
       if (combo >= 3 && hoopMoveSpeed > 0) {
-        hoopX += hoopDir * hoopMoveSpeed * dt;
-        if (hoopX >= logicalWidth - 195) {
-          hoopX = logicalWidth - 195;
-          hoopDir = -1;
-        } else if (hoopX <= 195) {
-          hoopX = 195;
-          hoopDir = 1;
-        }
+        const nextHoop = advanceHoop(hoopX, hoopDir, hoopMoveSpeed, dt);
+        hoopX = nextHoop.x;
+        hoopDir = nextHoop.dir;
       }
 
       for (let i = popups.length - 1; i >= 0; i -= 1) {

@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ActivitySnapshotSchema,
+  DrawOutcomeSchema,
+  parsePrizeId,
   type GameEvent,
 } from "@h5-games/contract";
 import {
@@ -97,6 +99,18 @@ describe("@h5-games/game-pinball-drop", () => {
     ).toBe(false);
     expect(
       shouldAcceptPinballLaunchTrigger("idle", false, { isContentEditable: true }),
+    ).toBe(false);
+    expect(
+      shouldAcceptPinballLaunchTrigger("idle", false, { tagName: "BUTTON" }),
+    ).toBe(false);
+    expect(
+      shouldAcceptPinballLaunchTrigger("idle", false, { tagName: "A" }),
+    ).toBe(false);
+    expect(
+      shouldAcceptPinballLaunchTrigger("idle", false, {
+        tagName: "DIV",
+        getAttribute: (name: string) => (name === "role" ? "button" : null),
+      }),
     ).toBe(false);
     expect(shouldAssignPinballRelativePosition("static")).toBe(true);
     expect(shouldAssignPinballRelativePosition("absolute")).toBe(false);
@@ -245,6 +259,126 @@ describe("@h5-games/game-pinball-drop", () => {
       expect(emitted).toEqual([{ kind: "draw_request", source: "wheel_spin" }]);
     } finally {
       runtime.destroy();
+    }
+  });
+
+  it("supports >6 prizes without silent truncation and ignores overlapping reveal_draw prizeId overwrite", async () => {
+    const eightPrizes: PinballPrizeSlot[] = Array.from({ length: 8 }, (_, idx) => ({
+      prizeId: `p-${idx + 1}`,
+      label: `奖品 ${idx + 1}`,
+      isMiss: idx === 7,
+    }));
+    const sim = createPinballDropSimulation({
+      prizes: eightPrizes,
+      dropDurationMs: 1800,
+      pegRows: 6,
+    });
+    expect(sim.getSnapshot().pockets).toHaveLength(8);
+    expect(sim.requestLaunch()).toBe(true);
+    expect(sim.beginDrop("p-8", "miss")).toBe(true);
+    expect(sim.getSnapshot().targetPocketIndex).toBe(7);
+
+    // Runtime overlapping reveal_draw must NOT overwrite pendingPrizeId when beginDrop returns false
+    vi.useFakeTimers();
+    const stubCanvas = {
+      style: {} as Record<string, string>,
+      width: 0,
+      height: 0,
+      parentElement: null as unknown,
+      setAttribute: () => {},
+      getContext: () => null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const stubContainer = {
+      style: { position: "relative" },
+      textContent: "",
+      ownerDocument: {
+        defaultView: null,
+        createElement: () => stubCanvas,
+      },
+      appendChild: (el: typeof stubCanvas) => {
+        el.parentElement = stubContainer;
+      },
+      removeChild: (el: typeof stubCanvas) => {
+        el.parentElement = null;
+      },
+      getBoundingClientRect: () => ({ width: 340, height: 450 }),
+    };
+    const emitted: GameEvent[] = [];
+    const snapshot = ActivitySnapshotSchema.parse({
+      activityId: "act-pinball-drop",
+      engineId: "pinball-drop",
+      title: "幸运弹珠台",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: { themePrimary: "#7C3AED" },
+      rules: { maxPlaysPerDay: 5, rulesText: ["规则"] },
+      share: {
+        title: "弹珠台",
+        description: "描述",
+        imageUrl: "/assets/saas/cover-pinball-drop.jpg",
+      },
+      prizes: [
+        {
+          prizeId: "p-1",
+          kind: "none",
+          name: "谢谢参与",
+          imageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
+          weight: 50,
+        },
+        {
+          prizeId: "p-2",
+          kind: "none",
+          name: "再接再厉",
+          imageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
+          weight: 50,
+        },
+      ],
+      engineParams: { dropDurationMs: 1200, pegRows: 5 },
+    });
+    const runtime = await pinballDropModule.mount({
+      container: stubContainer as unknown as HTMLElement,
+      snapshot,
+      hostEnv: "browser",
+      muted: true,
+      emit: (ev) => emitted.push(ev),
+    });
+    try {
+      const outcome1 = DrawOutcomeSchema.parse({
+        kind: "miss",
+        prizeId: "p-1",
+        prizeName: "谢谢参与",
+        message: "未中奖",
+      });
+      const outcome2 = DrawOutcomeSchema.parse({
+        kind: "miss",
+        prizeId: "p-2",
+        prizeName: "再接再厉",
+        message: "未中奖",
+      });
+      runtime.start();
+      runtime.dispatch({
+        kind: "reveal_draw",
+        prizeId: parsePrizeId("p-1"),
+        outcome: outcome1,
+      });
+      // Overlapping duplicate reveal_draw while animating -> must be ignored
+      runtime.dispatch({
+        kind: "reveal_draw",
+        prizeId: parsePrizeId("p-2"),
+        outcome: outcome2,
+      });
+      vi.advanceTimersByTime(2000);
+      const complete = emitted.find((e) => e.kind === "reveal_complete");
+      expect(complete).toEqual({
+        kind: "reveal_complete",
+        prizeId: parsePrizeId("p-1"),
+      });
+    } finally {
+      runtime.destroy();
+      vi.useRealTimers();
     }
   });
 });

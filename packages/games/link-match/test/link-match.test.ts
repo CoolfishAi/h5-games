@@ -10,6 +10,7 @@ import {
   findLinkPath,
   hasAnyValidLink,
 } from "../src/controller.js";
+import { shouldAcceptLinkMatchKey } from "../src/index.js";
 
 function seededRng(seed: number): () => number {
   let state = seed >>> 0;
@@ -241,5 +242,20 @@ describe("@h5-games/game-link-match", () => {
       "utf8",
     );
     expect(viewSrc).not.toContain("/assets/");
+    expect(viewSrc).toContain("focusCell(");
+
+    // Non-grid buttons/links must not be hijacked by keyboard handler; grid buttons allowed
+    expect(
+      shouldAcceptLinkMatchKey("running", false, { tagName: "BUTTON" }),
+    ).toBe(false);
+    expect(
+      shouldAcceptLinkMatchKey("running", false, { tagName: "A" }),
+    ).toBe(false);
+    expect(
+      shouldAcceptLinkMatchKey("running", false, {
+        tagName: "BUTTON",
+        dataset: { lmR: "0", lmC: "0" },
+      }),
+    ).toBe(true);
   });
 });

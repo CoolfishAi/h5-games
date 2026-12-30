@@ -104,6 +104,12 @@ describe("@h5-games/game-basketball-shot", () => {
     expect(
       shouldAcceptBasketballInput("running", false, { tagName: "INPUT" }),
     ).toBe(false);
+    expect(
+      shouldAcceptBasketballInput("running", false, { tagName: "BUTTON" }),
+    ).toBe(false);
+    expect(
+      shouldAcceptBasketballInput("running", false, { tagName: "A" }),
+    ).toBe(false);
     expect(sim.quickShoot()).toBe(false);
   });
 
@@ -141,5 +147,35 @@ describe("@h5-games/game-basketball-shot", () => {
       "utf8",
     );
     expect(rendererSrc).not.toContain("ctx.roundRect(");
+  });
+
+  it("reflects hoop wall-bounce accurately in shot prediction when combo >= 3 near wall", () => {
+    const sim = createBasketballShotSimulation({
+      durationSec: 40,
+      swishPoints: 20,
+      bankPoints: 15,
+      hoopMoveSpeed: 240,
+    });
+    sim.start();
+    // Reach combo === 3 with centered swishes
+    for (let i = 0; i < 3; i += 1) {
+      sim.shoot(0, 1);
+      sim.step(900);
+      sim.step(300);
+    }
+    expect(sim.getSnapshot().combo).toBe(3);
+
+    // After 3rd make reload (300ms), hoopX is already 375 + 72 = 447;
+    // stepping 400ms more moves +96px to x=543 (12px from right wall 555, still heading right).
+    sim.step(400);
+    const snapBefore = sim.getSnapshot();
+    expect(snapBefore.hoopX).toBeGreaterThan(530);
+
+    // Over impactSec = 0.72 * 0.72 = 0.5184s, hoop travels 240 * 0.5184 = 124.416px:
+    // Hits right wall 555 after 12px, then bounces LEFT by 112.416px -> real rim X ~ 442.58!
+    // Aiming at real reflected rim X (442.58 - 375 = +67.58) MUST register as swish!
+    expect(sim.shoot(442.58 - 375, 1)).toBe(true);
+    const evs = sim.step(900);
+    expect(evs.some((e) => e.kind === "scored" && e.shotKind === "swish")).toBe(true);
   });
 });

@@ -20,13 +20,30 @@ const EDITABLE_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 export function shouldAcceptSpotOddKey(
   status: SpotOddStatus,
   paused: boolean,
-  target?: { tagName?: string; isContentEditable?: boolean } | null,
+  target?: {
+    tagName?: string;
+    isContentEditable?: boolean;
+    dataset?: Record<string, string | undefined>;
+    getAttribute?: (name: string) => string | null;
+    closest?: (selector: string) => unknown;
+  } | null,
 ): boolean {
   if (paused || status !== "running") return false;
   if (target) {
     if (target.isContentEditable) return false;
     const tag = (target.tagName ?? "").toUpperCase();
     if (EDITABLE_TAGS.has(tag)) return false;
+    const isGridTile = target.dataset?.soIndex !== undefined;
+    if (!isGridTile) {
+      if (tag === "BUTTON" || tag === "A") return false;
+      if (target.getAttribute?.("role")?.toLowerCase() === "button") return false;
+      if (
+        typeof target.closest === "function" &&
+        target.closest("button:not([data-so-index]),a,[role='button'],input,textarea,select,[contenteditable]")
+      ) {
+        return false;
+      }
+    }
   }
   return true;
 }
@@ -126,18 +143,19 @@ export const spotOddModule: GameModule = {
         if (ev.key === "ArrowUp") {
           ev.preventDefault();
           focusIndex = (focusIndex - n + total) % total;
+          view?.focusIndex(focusIndex);
         } else if (ev.key === "ArrowDown") {
           ev.preventDefault();
           focusIndex = (focusIndex + n) % total;
+          view?.focusIndex(focusIndex);
         } else if (ev.key === "ArrowLeft") {
           ev.preventDefault();
           focusIndex = (focusIndex - 1 + total) % total;
+          view?.focusIndex(focusIndex);
         } else if (ev.key === "ArrowRight") {
           ev.preventDefault();
           focusIndex = (focusIndex + 1) % total;
-        } else if (ev.key === "Enter" || ev.key === " ") {
-          ev.preventDefault();
-          controller.pickCell(focusIndex);
+          view?.focusIndex(focusIndex);
         }
       };
       window.addEventListener("keydown", keyListener);

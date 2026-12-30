@@ -128,4 +128,51 @@ describe("@h5-games/game-memory-match", () => {
       vi.useRealTimers();
     }
   });
+
+  it("pauses and resumes both opening peekTimer and mismatchTimer without forfeiting remaining time", () => {
+    vi.useFakeTimers();
+    try {
+      const controller = createMemoryMatchController({
+        durationSec: 40,
+        pairPoints: 20,
+        clearBonus: 40,
+        peekMs: 1200,
+        onEmit: () => {},
+      });
+
+      controller.start();
+      vi.advanceTimersByTime(400); // 800ms peek remaining
+      controller.pause();
+      vi.advanceTimersByTime(5000); // paused: peek must NOT expire
+      expect(controller.getSnapshot().peeking).toBe(true);
+
+      controller.resume();
+      vi.advanceTimersByTime(600); // still 200ms left
+      expect(controller.getSnapshot().peeking).toBe(true);
+      vi.advanceTimersByTime(250);
+      expect(controller.getSnapshot().peeking).toBe(false);
+
+      // Now test mismatch timer pause/resume
+      const cards = controller.getSnapshot().cards;
+      const idxMismatch = cards.findIndex((c, i) => i !== 0 && c.pairId !== cards[0]!.pairId);
+      controller.flipCard(0);
+      controller.flipCard(idxMismatch);
+      expect(controller.getSnapshot().mismatchPending).toBe(true);
+
+      vi.advanceTimersByTime(200); // 350ms mismatch delay remaining
+      controller.pause();
+      vi.advanceTimersByTime(5000); // paused: mismatch must NOT flip back
+      expect(controller.getSnapshot().mismatchPending).toBe(true);
+
+      controller.resume();
+      vi.advanceTimersByTime(200);
+      expect(controller.getSnapshot().mismatchPending).toBe(true);
+      vi.advanceTimersByTime(200);
+      expect(controller.getSnapshot().mismatchPending).toBe(false);
+
+      controller.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
