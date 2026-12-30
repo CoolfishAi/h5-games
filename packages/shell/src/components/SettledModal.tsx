@@ -1,4 +1,5 @@
 import type { FinishSessionResponse } from "@h5-games/contract";
+import { X } from "lucide-react";
 
 export interface SettledModalProps {
   readonly result: FinishSessionResponse;
@@ -28,7 +29,7 @@ export function SettledModal(props: SettledModalProps) {
           aria-label="关闭结算弹窗"
           onClick={props.onClose}
         >
-          ×
+          <X size={18} strokeWidth={2.2} />
         </button>
 
         <div className="h5s-result-body">

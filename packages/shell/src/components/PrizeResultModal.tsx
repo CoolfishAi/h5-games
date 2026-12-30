@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Check, Sparkles, X } from "lucide-react";
 import type {
   DrawResponse,
   LeadInfo,
@@ -36,7 +37,10 @@ function renderSubmittedLeadSummary(record: LeadSubmittedPrizeRecord) {
 
   return (
     <div className="h5s-submitted-box">
-      <div className="h5s-submitted-badge">✓ 领奖信息已登记</div>
+      <div className="h5s-submitted-badge">
+        <Check size={14} strokeWidth={2.5} style={{ display: "inline", verticalAlign: "-2px", marginRight: 4 }} />
+        领奖信息已登记
+      </div>
       <div className="h5s-submitted-list">
         {entries.map((entry) => (
           <div className="h5s-submitted-row" key={entry.field}>
@@ -90,7 +94,14 @@ export function PrizeResultModal(props: PrizeResultModalProps) {
                 className="h5s-btn h5s-btn-gold h5s-btn-sm"
                 onClick={() => void handleCopyCode(record.redeemCode)}
               >
-                {copied ? "已复制兑换码 ✓" : "一键复制兑换码"}
+                {copied ? (
+                  <>
+                    <Check size={14} strokeWidth={2.5} style={{ display: "inline", verticalAlign: "-2px", marginRight: 4 }} />
+                    已复制兑换码
+                  </>
+                ) : (
+                  "一键复制兑换码"
+                )}
               </button>
             </div>
             <div className="h5s-redeem-meta">
@@ -234,13 +245,13 @@ export function PrizeResultModal(props: PrizeResultModalProps) {
           aria-label="关闭弹窗"
           onClick={props.onClose}
         >
-          ×
+          <X size={18} strokeWidth={2.2} />
         </button>
 
         {props.draw.outcome.kind === "miss" ? (
           <div className="h5s-result-body">
             <div className="h5s-miss-emblem" aria-hidden="true">
-              ✨
+              <Sparkles size={28} strokeWidth={2} />
             </div>
             <h3 className="h5s-result-title" data-testid="prize-result-title">
               {props.draw.outcome.prizeName}

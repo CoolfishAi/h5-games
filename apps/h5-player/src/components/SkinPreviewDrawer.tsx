@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { X } from "lucide-react";
 import {
   EditorPreviewMessageSchema,
   type ActivityId,
@@ -453,7 +454,7 @@ export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {
             aria-label="收起皮肤调试"
             onClick={props.onClose}
           >
-            ×
+            <X size={18} strokeWidth={2.2} />
           </button>
         </div>
 

@@ -161,7 +161,6 @@
   color: #fef3c7;
   background: rgba(45, 8, 14, 0.66);
   border: 1px solid rgba(253, 224, 71, 0.38);
-  backdrop-filter: blur(6px);
 }
 
 .gp-wheel-proof-chip strong,
@@ -208,7 +207,6 @@
   border-radius: 12px;
   border: 1px solid rgba(253, 224, 71, 0.32);
   background: rgba(30, 8, 14, 0.62);
-  backdrop-filter: blur(8px);
   color: #fef3c7;
   font-size: 12px;
   font-weight: 700;

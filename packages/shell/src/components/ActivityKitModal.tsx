@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Check, Medal, X } from "lucide-react";
 import type {
   ActivitySnapshot,
   LeadInfo,
@@ -162,7 +163,14 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
                   void handleCopy(record.recordId, record.redeemCode)
                 }
               >
-                {copiedRecordId === record.recordId ? "已复制 ✓" : "复制"}
+                {copiedRecordId === record.recordId ? (
+                  <>
+                    <Check size={12} strokeWidth={2.5} style={{ display: "inline", verticalAlign: "-1px", marginRight: 2 }} />
+                    已复制
+                  </>
+                ) : (
+                  "复制"
+                )}
               </button>
             </div>
             <p className="h5s-prize-record-note">{record.instructions}</p>
@@ -316,7 +324,7 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
             aria-label="关闭活动锦囊"
             onClick={props.onClose}
           >
-            ×
+            <X size={18} strokeWidth={2.2} />
           </button>
         </div>
 
@@ -455,13 +463,15 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
                   <div className="h5s-rank-list">
                     {leaderboard.entries.map((entry) => {
                       const medal =
-                        entry.rank === 1
-                          ? "🥇"
-                          : entry.rank === 2
-                            ? "🥈"
-                            : entry.rank === 3
-                              ? "🥉"
-                              : `#${entry.rank}`;
+                        entry.rank === 1 ? (
+                          <Medal size={18} color="#eab308" strokeWidth={2.2} aria-label="第1名" />
+                        ) : entry.rank === 2 ? (
+                          <Medal size={18} color="#94a3b8" strokeWidth={2.2} aria-label="第2名" />
+                        ) : entry.rank === 3 ? (
+                          <Medal size={18} color="#d97706" strokeWidth={2.2} aria-label="第3名" />
+                        ) : (
+                          `#${entry.rank}`
+                        );
                       return (
                         <div
                           className={`h5s-rank-row${entry.rank <= 3 ? ` h5s-rank-top-${entry.rank}` : ""}`}

@@ -1,3 +1,4 @@
+import { ArrowUp, Check, MessageCircle } from "lucide-react";
 import type { WorkbenchView } from "../saas-assets.js";
 
 export interface SiteFooterProps {
@@ -199,7 +200,7 @@ export function FloatingServiceBar(props: {
         className="saas-floating-btn saas-floating-btn-primary"
         onClick={props.onOpenPricing}
       >
-        <span>💬</span>
+        <MessageCircle size={18} strokeWidth={2} />
         <span>咨询</span>
       </button>
       <div className="saas-floating-sep" />
@@ -208,12 +209,12 @@ export function FloatingServiceBar(props: {
         className="saas-floating-btn"
         onClick={props.onOpenVerify}
       >
-        <span>✓</span>
+        <Check size={18} strokeWidth={2.2} />
         <span>核销</span>
       </button>
       <div className="saas-floating-sep" />
       <button type="button" className="saas-floating-btn" onClick={scrollToTop}>
-        <span>↑</span>
+        <ArrowUp size={18} strokeWidth={2.2} />
         <span>置顶</span>
       </button>
     </aside>

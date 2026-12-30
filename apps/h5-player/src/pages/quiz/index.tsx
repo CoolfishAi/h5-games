@@ -1,4 +1,5 @@
 import { formatCountdownMs } from "@h5-games/shell";
+import { ChevronLeft } from "lucide-react";
 import {
   GamePageFrame,
   formatMainTitle,
@@ -91,7 +92,7 @@ export default function QuizGamePage(props: GamePageProps) {
                       aria-label="返回活动广场"
                       onClick={onBack}
                     >
-                      ←
+                      <ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" />
                     </button>
                   ) : null}
                   <span className="gp-quiz-live-pill">

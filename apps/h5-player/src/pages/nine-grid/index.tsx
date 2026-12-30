@@ -4,6 +4,7 @@ import {
   resolveStageBgUrl,
 } from "../GamePageFrame.js";
 import { UiIcon } from "../UiIcon.js";
+import { ChevronLeft } from "lucide-react";
 import type { GamePageProps } from "../types.js";
 import "./nine-grid.css";
 
@@ -61,7 +62,7 @@ export default function NineGridPage(props: GamePageProps) {
                 aria-label="返回活动广场"
                 onClick={onBack}
               >
-                ←
+                <ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" />
               </button>
             ) : null}
 
