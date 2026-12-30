@@ -319,93 +319,98 @@ export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {
       aria-label="换皮实时预览"
       data-testid="skin-drawer"
     >
-      <div className="app-drawer-header">
-        <div>
-          <h3 className="app-drawer-title">皮肤实时调试</h3>
-          <p className="app-drawer-subtitle">
-            通过 <code>postMessage(EditorPreviewMessage)</code> 零刷新热更新
-          </p>
+      <div className="app-drawer-body">
+        <div className="app-drawer-header">
+          <div>
+            <h3 className="app-drawer-title">皮肤实时调试</h3>
+            <p className="app-drawer-subtitle">
+              通过 <code>postMessage(EditorPreviewMessage)</code> 零刷新热更新
+            </p>
+          </div>
+          <button
+            type="button"
+            className="app-drawer-close"
+            aria-label="收起皮肤调试"
+            onClick={props.onClose}
+          >
+            ×
+          </button>
         </div>
-        <button
-          type="button"
-          className="app-drawer-close"
-          aria-label="收起皮肤调试"
-          onClick={props.onClose}
-        >
-          ×
-        </button>
-      </div>
 
-      <div className="app-drawer-section">
-        <div className="app-drawer-label">一键主题换皮预设</div>
-        <div className="app-preset-grid">
-          {presets.map((preset, idx) => (
-            <button
-              type="button"
-              key={preset.label}
-              data-testid={`skin-preset-${idx}`}
-              className="app-preset-btn"
-              onClick={() => handleApplyPreset(preset)}
-            >
-              <span
-                className="app-preset-dot"
-                style={{ backgroundColor: preset.swatch }}
-              />
-              {preset.label}
-            </button>
-          ))}
+        <div className="app-drawer-section">
+          <div className="app-drawer-label">一键主题换皮预设</div>
+          <div className="app-preset-grid">
+            {presets.map((preset, idx) => (
+              <button
+                type="button"
+                key={preset.label}
+                data-testid={`skin-preset-${idx}`}
+                className="app-preset-btn"
+                onClick={() => handleApplyPreset(preset)}
+              >
+                <span
+                  className="app-preset-dot"
+                  style={{ backgroundColor: preset.swatch }}
+                />
+                {preset.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
 
-      <div className="app-drawer-section app-slot-list">
-        <div className="app-drawer-label">
-          引擎皮肤槽位（{props.manifest?.name ?? "加载中"}）
-        </div>
-        {props.manifest?.skinSlots.map((slot) => {
-          const val = draft[slot.key] ?? slot.defaultValue;
-          return (
-            <div className="app-slot-field" key={slot.key}>
-              <div className="app-slot-head">
-                <label className="app-slot-name" htmlFor={`skin-${slot.key}`}>
-                  {slot.label}
-                </label>
-                <code className="app-slot-key">{slot.key}</code>
-              </div>
+        <div className="app-drawer-section">
+          <div className="app-drawer-label">
+            引擎皮肤槽位（{props.manifest?.name ?? "加载中"}）
+          </div>
+          {props.manifest?.skinSlots.map((slot) => {
+            const val = draft[slot.key] ?? slot.defaultValue;
+            return (
+              <div className="app-slot-field" key={slot.key}>
+                <div className="app-slot-head">
+                  <label className="app-slot-name" htmlFor={`skin-${slot.key}`}>
+                    {slot.label}
+                  </label>
+                  <code className="app-slot-key">{slot.key}</code>
+                </div>
 
-              {slot.type === "color" ? (
-                <div className="app-color-row">
+                {slot.type === "color" ? (
+                  <div className="app-color-row">
+                    <input
+                      id={`skin-${slot.key}`}
+                      type="color"
+                      className="app-color-picker"
+                      value={isHexColor(val) ? val : slot.defaultValue}
+                      onChange={(e) => handleSlotChange(slot.key, e.target.value)}
+                    />
+                    <input
+                      type="text"
+                      className="app-text-input"
+                      value={val}
+                      aria-label={`${slot.label} 色值`}
+                      onChange={(e) => handleSlotChange(slot.key, e.target.value)}
+                    />
+                  </div>
+                ) : (
                   <input
                     id={`skin-${slot.key}`}
-                    type="color"
-                    className="app-color-picker"
-                    value={isHexColor(val) ? val : slot.defaultValue}
-                    onChange={(e) => handleSlotChange(slot.key, e.target.value)}
-                  />
-                  <input
                     type="text"
                     className="app-text-input"
                     value={val}
-                    aria-label={`${slot.label} 色值`}
                     onChange={(e) => handleSlotChange(slot.key, e.target.value)}
                   />
-                </div>
-              ) : (
-                <input
-                  id={`skin-${slot.key}`}
-                  type="text"
-                  className="app-text-input"
-                  value={val}
-                  onChange={(e) => handleSlotChange(slot.key, e.target.value)}
-                />
-              )}
-            </div>
-          );
-        })}
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       <div className="app-drawer-footer">
         <div className="app-postmessage-status">
-          已发送热更新消息：<strong data-testid="skin-sent-count">{sentCount}</strong> 条
+          <span>已发送热更新消息</span>
+          <span>
+            <strong data-testid="skin-sent-count">{sentCount}</strong> 条 · 实时同步
+          </span>
         </div>
         <div className="app-drawer-actions">
           <button

@@ -14,10 +14,18 @@ import {
 } from "@h5-games/shell";
 import { workbenchEngineRegistry } from "virtual:h5-workbench-engines";
 import { ActivityGallery } from "./components/ActivityGallery.js";
+import { CustomerCasesPage } from "./components/CustomerCasesPage.js";
+import { MarketingHome } from "./components/MarketingHome.js";
+import { PricingPage } from "./components/PricingPage.js";
 import { RedeemVerifyDesk } from "./components/RedeemVerifyDesk.js";
+import {
+  BrandLogoSvg,
+  FloatingServiceBar,
+  QrCodeSvg,
+  SiteFooter,
+} from "./components/SiteChrome.js";
 import { SkinPreviewDrawer } from "./components/SkinPreviewDrawer.js";
-
-type AppView = "gallery" | "player" | "verify";
+import type { WorkbenchView } from "./saas-assets.js";
 
 const DEFAULT_ACTIVITY_ID = parseActivityId("act-spring-wheel");
 
@@ -31,13 +39,37 @@ function readInitialActivityIdFromUrl(): ActivityId | null {
   return parsed.success ? parsed.data : null;
 }
 
+function readInitialViewFromUrl(hasActivity: boolean): WorkbenchView {
+  if (hasActivity) {
+    return "player";
+  }
+  if (typeof window === "undefined") {
+    return "gallery";
+  }
+  const tab = new URLSearchParams(window.location.search).get("view");
+  switch (tab) {
+    case "home":
+    case "gallery":
+    case "player":
+    case "verify":
+    case "pricing":
+    case "cases":
+      return tab;
+    default:
+      return "gallery";
+  }
+}
+
 export function App() {
   const registry = workbenchEngineRegistry;
   const hostBridge = useMemo(() => createHostBridge(), []);
 
-  const initialActivityFromUrl = useMemo(() => readInitialActivityIdFromUrl(), []);
-  const [view, setView] = useState<AppView>(
-    initialActivityFromUrl ? "player" : "gallery",
+  const initialActivityFromUrl = useMemo(
+    () => readInitialActivityIdFromUrl(),
+    [],
+  );
+  const [view, setView] = useState<WorkbenchView>(() =>
+    readInitialViewFromUrl(initialActivityFromUrl !== null),
   );
   const [selectedActivityId, setSelectedActivityId] = useState<ActivityId>(
     initialActivityFromUrl ?? DEFAULT_ACTIVITY_ID,
@@ -49,6 +81,7 @@ export function App() {
   const [activeSkin, setActiveSkin] = useState<Readonly<Record<string, string>>>(
     {},
   );
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const api = useMemo(
     () =>
@@ -85,23 +118,54 @@ export function App() {
     void fetchActivities();
   }, [fetchActivities]);
 
+  const navigateTo = (nextView: WorkbenchView): void => {
+    setView(nextView);
+    if (nextView !== "player") {
+      setSkinDrawerOpen(false);
+    }
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (nextView === "player") {
+        url.searchParams.set("activity", selectedActivityId);
+        url.searchParams.delete("view");
+      } else {
+        url.searchParams.delete("activity");
+        if (nextView === "gallery") {
+          url.searchParams.delete("view");
+        } else {
+          url.searchParams.set("view", nextView);
+        }
+      }
+      window.history.replaceState(null, "", url.toString());
+    }
+  };
+
   const handleOpenActivity = (activityId: ActivityId): void => {
     setSelectedActivityId(activityId);
     setView("player");
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       url.searchParams.set("activity", activityId);
+      url.searchParams.delete("view");
       window.history.replaceState(null, "", url.toString());
     }
   };
 
   const handleBackToGallery = (): void => {
-    setView("gallery");
-    setSkinDrawerOpen(false);
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("activity");
-      window.history.replaceState(null, "", url.toString());
+    navigateTo("gallery");
+  };
+
+  const handleCopyShareLink = async (): Promise<void> => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const cEndUrl = `${window.location.origin}/?activity=${encodeURIComponent(selectedActivityId)}`;
+    try {
+      await navigator.clipboard.writeText(cEndUrl);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      setCopiedLink(false);
     }
   };
 
@@ -114,63 +178,117 @@ export function App() {
 
   return (
     <div className="app-root">
+      {/* Sticky Light SaaS Top Navigation Bar */}
       <header className="app-topbar">
-        <button
-          type="button"
-          className="app-brand"
-          onClick={handleBackToGallery}
-        >
-          <span className="app-brand-mark" aria-hidden="true">
-            ★
-          </span>
-          <span className="app-brand-name">酷鱼互动 H5 工作台</span>
-        </button>
-
-        <nav className="app-nav" aria-label="主导航">
-          <button
-            type="button"
-            data-testid="workbench-nav-gallery"
-            className={`app-nav-item${view === "gallery" ? " app-nav-active" : ""}`}
-            onClick={handleBackToGallery}
-          >
-            活动广场
-          </button>
-          <button
-            type="button"
-            data-testid="workbench-nav-player"
-            className={`app-nav-item${view === "player" ? " app-nav-active" : ""}`}
-            onClick={() => setView("player")}
-          >
-            活动体验
-          </button>
-          <button
-            type="button"
-            data-testid="workbench-nav-verify"
-            className={`app-nav-item${view === "verify" ? " app-nav-active" : ""}`}
-            onClick={() => {
-              setSkinDrawerOpen(false);
-              setView("verify");
-            }}
-          >
-            兑换码核销台
-          </button>
-        </nav>
-
-        <div className="app-topbar-right">
-          {view === "player" ? (
+        <div className="app-topbar-inner">
+          <div className="app-brand-cluster">
             <button
               type="button"
-              data-testid="workbench-skin-toggle"
-              className={`app-skin-toggle${skinDrawerOpen ? " app-skin-toggle-on" : ""}`}
-              onClick={() => setSkinDrawerOpen((prev) => !prev)}
+              className="app-brand"
+              onClick={handleBackToGallery}
             >
-              皮肤实时调试
+              <span className="app-brand-mark">
+                <BrandLogoSvg />
+              </span>
+              <span>酷鱼互动</span>
             </button>
-          ) : null}
+            <span className="app-sub-badge">酷鱼AI旗下产品</span>
+            <span className="app-wecom-badge">✓ 企业微信服务商</span>
+          </div>
+
+          <nav className="app-nav" aria-label="主导航">
+            <button
+              type="button"
+              data-testid="workbench-nav-home"
+              className={`app-nav-item${view === "home" ? " app-nav-active" : ""}`}
+              onClick={() => navigateTo("home")}
+            >
+              首页
+            </button>
+            <button
+              type="button"
+              data-testid="workbench-nav-gallery"
+              className={`app-nav-item${view === "gallery" ? " app-nav-active" : ""}`}
+              onClick={handleBackToGallery}
+            >
+              模板广场
+            </button>
+            <button
+              type="button"
+              data-testid="workbench-nav-player"
+              className={`app-nav-item${view === "player" ? " app-nav-active" : ""}`}
+              onClick={() => navigateTo("player")}
+            >
+              活动体验
+            </button>
+            <button
+              type="button"
+              data-testid="workbench-nav-verify"
+              className={`app-nav-item${view === "verify" ? " app-nav-active" : ""}`}
+              onClick={() => navigateTo("verify")}
+            >
+              核销台
+            </button>
+            <button
+              type="button"
+              data-testid="workbench-nav-pricing"
+              className={`app-nav-item${view === "pricing" ? " app-nav-active" : ""}`}
+              onClick={() => navigateTo("pricing")}
+            >
+              价格
+            </button>
+            <button
+              type="button"
+              data-testid="workbench-nav-cases"
+              className={`app-nav-item${view === "cases" ? " app-nav-active" : ""}`}
+              onClick={() => navigateTo("cases")}
+            >
+              案例
+            </button>
+          </nav>
+
+          <div className="app-topbar-right">
+            {view === "player" ? (
+              <button
+                type="button"
+                data-testid="workbench-skin-toggle"
+                className={`app-skin-toggle${skinDrawerOpen ? " app-skin-toggle-on" : ""}`}
+                onClick={() => setSkinDrawerOpen((prev) => !prev)}
+              >
+                <span className="app-skin-dot" aria-hidden="true" />
+                <span>皮肤实时调试</span>
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="app-auth-pill app-auth-pill-primary"
+                  onClick={() => navigateTo("gallery")}
+                >
+                  免费体验
+                </button>
+                <button
+                  type="button"
+                  className="app-auth-pill app-auth-pill-outline"
+                  onClick={() => navigateTo("verify")}
+                >
+                  核销控制台
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
       <main className="app-main">
+        {view === "home" ? (
+          <MarketingHome
+            activities={activities}
+            onNavigate={navigateTo}
+            onSelectActivity={handleOpenActivity}
+          />
+        ) : null}
+
         {view === "gallery" ? (
           <ActivityGallery
             activities={activities}
@@ -183,45 +301,122 @@ export function App() {
         ) : null}
 
         {view === "player" ? (
-          <div className="app-player-workspace">
-            <div className="app-player-column">
-              {activities.length > 0 ? (
-                <div className="app-activity-switcher" role="group" aria-label="切换活动">
-                  {activities.map((item) => (
+          <>
+            {activities.length > 0 ? (
+              <div className="saas-switcher-strip">
+                <div className="saas-switcher-inner">
+                  <div
+                    className="app-activity-switcher"
+                    role="group"
+                    aria-label="切换活动"
+                  >
+                    {activities.map((item) => (
+                      <button
+                        type="button"
+                        key={item.activityId}
+                        className={`app-switch-chip${item.activityId === selectedActivityId ? " app-switch-chip-active" : ""}`}
+                        onClick={() => handleOpenActivity(item.activityId)}
+                      >
+                        {item.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="app-player-workspace">
+              <div className="app-player-column">
+                <div className="saas-telemetry-pill">
+                  <span className="saas-telemetry-dot" aria-hidden="true" />
+                  <span className="saas-telemetry-code">
+                    引擎：{activeSummary?.engineId ?? "loading"}
+                  </span>
+                  <span>·</span>
+                  <span>服务端权威抽奖</span>
+                  <span>·</span>
+                  <span className="saas-telemetry-highlight">
+                    postMessage 热更新 0ms
+                  </span>
+                </div>
+
+                <div className="saas-player-stage-row">
+                  <div className="saas-phone-wrap">
+                    <ActivityShell
+                      key={selectedActivityId}
+                      activityId={selectedActivityId}
+                      registry={registry}
+                      hostBridge={hostBridge}
+                      onBack={handleBackToGallery}
+                      onSkinChange={setActiveSkin}
+                    />
+                  </div>
+
+                  <aside className="saas-qr-helper-card" aria-label="真机链接信息">
+                    <h3 className="saas-qr-title">扫码真机体验</h3>
+                    <p className="saas-qr-sub">独立 C 端轻量入口 (&lt;150KB)</p>
+                    <div className="saas-qr-box">
+                      <QrCodeSvg size={88} />
+                    </div>
+                    <div className="saas-qr-meta-list">
+                      <div className="saas-qr-meta-row">
+                        <span className="saas-qr-meta-k">活动 ID</span>
+                        <span className="saas-qr-meta-v">
+                          {selectedActivityId}
+                        </span>
+                      </div>
+                      <div className="saas-qr-meta-row">
+                        <span className="saas-qr-meta-k">奖品池</span>
+                        <span className="saas-qr-meta-v">
+                          {activeSummary ? `${activeSummary.prizeCount} 项` : "—"}
+                        </span>
+                      </div>
+                      <div className="saas-qr-meta-row">
+                        <span className="saas-qr-meta-k">引擎</span>
+                        <span className="saas-qr-meta-v">
+                          {activeManifest?.name ?? "按需懒加载"}
+                        </span>
+                      </div>
+                    </div>
                     <button
                       type="button"
-                      key={item.activityId}
-                      className={`app-switch-chip${item.activityId === selectedActivityId ? " app-switch-chip-active" : ""}`}
-                      onClick={() => handleOpenActivity(item.activityId)}
+                      className="app-btn app-btn-secondary app-btn-full"
+                      onClick={() => void handleCopyShareLink()}
                     >
-                      {item.title}
+                      {copiedLink ? "已复制 C 端链接 ✓" : "复制 C 端分享链接"}
                     </button>
-                  ))}
+                  </aside>
                 </div>
-              ) : null}
+              </div>
 
-              <ActivityShell
-                key={selectedActivityId}
+              <SkinPreviewDrawer
+                open={skinDrawerOpen}
                 activityId={selectedActivityId}
-                registry={registry}
-                hostBridge={hostBridge}
-                onBack={handleBackToGallery}
-                onSkinChange={setActiveSkin}
+                manifest={activeManifest}
+                currentSkin={activeSkin}
+                onClose={() => setSkinDrawerOpen(false)}
               />
             </div>
-
-            <SkinPreviewDrawer
-              open={skinDrawerOpen}
-              activityId={selectedActivityId}
-              manifest={activeManifest}
-              currentSkin={activeSkin}
-              onClose={() => setSkinDrawerOpen(false)}
-            />
-          </div>
+          </>
         ) : null}
 
         {view === "verify" ? <RedeemVerifyDesk api={api} /> : null}
+
+        {view === "pricing" ? <PricingPage onNavigate={navigateTo} /> : null}
+
+        {view === "cases" ? (
+          <CustomerCasesPage onSelectActivity={handleOpenActivity} />
+        ) : null}
       </main>
+
+      {view !== "player" ? <SiteFooter onNavigate={navigateTo} /> : null}
+
+      {view === "gallery" || view === "home" ? (
+        <FloatingServiceBar
+          onOpenPricing={() => navigateTo("pricing")}
+          onOpenVerify={() => navigateTo("verify")}
+        />
+      ) : null}
     </div>
   );
 }

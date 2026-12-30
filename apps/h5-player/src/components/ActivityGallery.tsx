@@ -1,5 +1,14 @@
-import type { ActivityId, ActivitySummary } from "@h5-games/contract";
+import { useMemo, useState } from "react";
+import {
+  parseActivityId,
+  type ActivityId,
+  type ActivitySummary,
+} from "@h5-games/contract";
 import { formatIsoDateTime, type GameRegistry } from "@h5-games/shell";
+import {
+  resolveActivityVisualMeta,
+  SHOWCASE_EXTENSION_CARDS,
+} from "../saas-assets.js";
 
 export interface ActivityGalleryProps {
   readonly activities: readonly ActivitySummary[];
@@ -10,106 +19,358 @@ export interface ActivityGalleryProps {
   readonly onSelectActivity: (activityId: ActivityId) => void;
 }
 
-const DEFAULT_ACCENT = "linear-gradient(135deg, #334155 0%, #0F172A 100%)";
+const CATEGORIES = [
+  "全部",
+  "节日",
+  "活动抽奖",
+  "裂变引流",
+  "商业促销",
+  "红包活动",
+  "长期活动",
+  "投票竞猜",
+  "答题活动",
+  "AR活动",
+  "现场活动",
+  "企微活动",
+] as const;
+
+const HOT_KEYWORDS = [
+  "大转盘",
+  "红包雨",
+  "中秋月饼",
+  "盲盒",
+  "刮刮乐",
+  "知识竞答",
+  "九宫格",
+] as const;
+
+const ENGINE_FILTERS = [
+  { id: "all", label: "全部引擎" },
+  { id: "wheel-lottery", label: "🎡 幸运大转盘" },
+  { id: "falling-catch", label: "🧧 接物红包雨" },
+  { id: "quiz-standard", label: "🧠 知识竞答" },
+  { id: "grid-lottery", label: "🎁 九宫格 / 盲盒" },
+  { id: "scratch-card", label: "🎫 触控刮刮乐" },
+] as const;
 
 export function ActivityGallery(props: ActivityGalleryProps) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("全部");
+  const [selectedEngine, setSelectedEngine] = useState<string>("all");
+
   const engineCount = props.registry.listManifests().length;
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const filteredActivities = useMemo(() => {
+    return props.activities.filter((activity) => {
+      const visual = resolveActivityVisualMeta(activity);
+      if (selectedEngine !== "all" && activity.engineId !== selectedEngine) {
+        return false;
+      }
+      if (
+        selectedCategory !== "全部" &&
+        visual.category !== selectedCategory
+      ) {
+        return false;
+      }
+      if (normalizedQuery.length > 0) {
+        const haystack =
+          `${activity.title} ${activity.subtitle ?? ""} ${activity.activityId} ${visual.engineTag} ${visual.category}`.toLowerCase();
+        return haystack.includes(normalizedQuery);
+      }
+      return true;
+    });
+  }, [props.activities, selectedEngine, selectedCategory, normalizedQuery]);
+
+  const filteredExtensions = useMemo(() => {
+    if (selectedEngine !== "all") {
+      return [];
+    }
+    return SHOWCASE_EXTENSION_CARDS.filter((card) => {
+      if (selectedCategory !== "全部" && card.category !== selectedCategory) {
+        return false;
+      }
+      if (normalizedQuery.length > 0) {
+        const haystack =
+          `${card.title} ${card.engineTag} ${card.category} ${card.meta}`.toLowerCase();
+        return haystack.includes(normalizedQuery);
+      }
+      return true;
+    });
+  }, [selectedEngine, selectedCategory, normalizedQuery]);
+
+  const totalVisible = filteredActivities.length + filteredExtensions.length;
+
+  const resetFilters = (): void => {
+    setSearchQuery("");
+    setSelectedCategory("全部");
+    setSelectedEngine("all");
+  };
 
   return (
-    <section className="app-gallery">
-      <div className="app-gallery-hero">
-        <div className="app-gallery-pill">
-          {engineCount} 大核心引擎 · 统一营销外壳 · PostgreSQL + Redis 真库闭环
+    <section className="saas-marketplace">
+      {/* Coral-Pink to Tangerine Hero Search Banner */}
+      <div className="saas-search-hero">
+        <div className="saas-search-hero-inner">
+          <span className="saas-hero-kicker">
+            {engineCount} 大核心引擎 · 1 分钟零代码换皮上线 · PostgreSQL + Redis 真库闭环
+          </span>
+          <h1 className="saas-hero-title">
+            海量 H5 互动营销游戏模板 · 0 元免费体验
+          </h1>
+
+          <form
+            className="saas-search-capsule"
+            onSubmit={(e) => e.preventDefault()}
+          >
+            <input
+              type="search"
+              className="saas-search-input"
+              placeholder="搜索活动名称，如：大转盘、红包雨、盲盒、刮刮乐..."
+              aria-label="搜索活动模板"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <button type="submit" className="saas-search-submit">
+              搜索
+            </button>
+          </form>
+
+          <div className="saas-hot-keywords">
+            <span>热门搜索：</span>
+            {HOT_KEYWORDS.map((kw) => (
+              <button
+                type="button"
+                key={kw}
+                className="saas-hot-kw-btn"
+                onClick={() => {
+                  setSelectedCategory("全部");
+                  setSelectedEngine("all");
+                  setSearchQuery(kw);
+                }}
+              >
+                {kw}
+              </button>
+            ))}
+          </div>
         </div>
-        <h1 className="app-gallery-title">企业级 H5 互动营销活动广场</h1>
-        <p className="app-gallery-desc">
-          同一套 <code>@h5-games/shell</code> 通用营销壳按需懒加载引擎插件，支持纯配置换皮、服务端权威抽奖、留资登记与兑换码鉴权核销。
-        </p>
       </div>
 
-      {props.loading ? (
-        <div className="app-gallery-status">
-          <div className="app-spinner" aria-hidden="true" />
-          <p>正在拉取活动列表...</p>
+      {/* Sticky 12-Category Bar */}
+      <div className="saas-category-bar" role="tablist" aria-label="营销分类筛选">
+        <div className="saas-category-inner">
+          {CATEGORIES.map((cat) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedCategory === cat}
+              key={cat}
+              className={`saas-cat-tab${selectedCategory === cat ? " saas-cat-tab-active" : ""}`}
+              onClick={() => setSelectedCategory(cat)}
+            >
+              {cat}
+            </button>
+          ))}
         </div>
-      ) : props.error ? (
-        <div className="app-gallery-error">
-          <h3>未能连接活动服务端</h3>
-          <p>{props.error}</p>
-          <button
-            type="button"
-            className="app-btn app-btn-primary"
-            onClick={props.onRetry}
-          >
-            重新加载活动广场
-          </button>
-        </div>
-      ) : props.activities.length === 0 ? (
-        <div className="app-gallery-status">
-          <p>当前暂无上线活动。</p>
-        </div>
-      ) : (
-        <div className="app-card-grid">
-          {props.activities.map((activity) => {
-            const manifest = props.registry.getManifest(activity.engineId);
-            const label =
-              manifest?.display?.badgeLabel ??
-              manifest?.name ??
-              activity.engineId;
-            const accent = manifest?.display?.accent ?? DEFAULT_ACCENT;
-            const icon = manifest?.display?.icon ?? "🎮";
+      </div>
 
-            return (
-              <article
-                className="app-activity-card"
-                data-testid={`activity-card-${activity.activityId}`}
-                key={activity.activityId}
+      {/* Main Content Grid */}
+      <div className="saas-marketplace-body">
+        <div className="saas-subtoolbar">
+          <div className="saas-chip-row" role="group" aria-label="引擎筛选">
+            {ENGINE_FILTERS.map((eng) => (
+              <button
+                type="button"
+                key={eng.id}
+                className={`saas-filter-chip${selectedEngine === eng.id ? " saas-filter-chip-active" : ""}`}
+                onClick={() => setSelectedEngine(eng.id)}
               >
-                <div
-                  className="app-card-banner"
-                  style={{ background: accent }}
+                {eng.id === "all"
+                  ? `${eng.label} (${props.activities.length + SHOWCASE_EXTENSION_CARDS.length})`
+                  : eng.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="saas-sort-meta">
+            <span className="saas-sort-active">综合排序</span>
+            <span>最热使用</span>
+            <span>最新上线</span>
+          </div>
+        </div>
+
+        {props.loading ? (
+          <div className="app-gallery-status">
+            <div className="app-spinner" aria-hidden="true" />
+            <p>正在拉取活动模板列表...</p>
+          </div>
+        ) : props.error ? (
+          <div className="app-gallery-error">
+            <h3 style={{ margin: 0 }}>未能连接活动服务端</h3>
+            <p style={{ margin: 0, color: "var(--color-text-secondary)" }}>
+              {props.error}
+            </p>
+            <button
+              type="button"
+              className="app-btn app-btn-primary"
+              onClick={props.onRetry}
+            >
+              重新加载模板广场
+            </button>
+          </div>
+        ) : totalVisible === 0 ? (
+          <div className="app-gallery-status">
+            <p style={{ margin: 0 }}>当前筛选条件下暂无匹配的活动模板。</p>
+            <button
+              type="button"
+              className="app-btn app-btn-secondary"
+              onClick={resetFilters}
+            >
+              清除筛选查看全部模板
+            </button>
+          </div>
+        ) : (
+          <div className="app-card-grid">
+            {filteredActivities.map((activity) => {
+              const manifest = props.registry.getManifest(activity.engineId);
+              const visual = resolveActivityVisualMeta(activity);
+              const label =
+                manifest?.display?.badgeLabel ?? visual.engineTag;
+
+              return (
+                <article
+                  className="app-activity-card"
+                  data-testid={`activity-card-${activity.activityId}`}
+                  key={activity.activityId}
                 >
-                  <span className="app-card-emoji" aria-hidden="true">
-                    {icon}
-                  </span>
-                  <div className="app-card-badges">
-                    <span className="app-card-engine">{label}</span>
-                    <span className="app-card-prizes">
-                      {activity.prizeCount} 项奖品
+                  <div className="saas-phone-statusbar">
+                    <span>9:41</span>
+                    <span className="saas-phone-statusbar-title">
+                      {activity.title.split(" · ")[0]}
                     </span>
+                    <span>•••</span>
+                  </div>
+
+                  <div
+                    className="saas-card-cover"
+                    style={{ backgroundColor: visual.fallbackBg }}
+                  >
+                    <img
+                      className="saas-card-cover-img"
+                      src={visual.coverUrl}
+                      alt={activity.title}
+                      loading="lazy"
+                    />
+                    <span className="saas-card-engine-pill">{label}</span>
+                    <span className="saas-card-status-dot">
+                      {activity.status === "active" ? "进行中" : activity.status}
+                    </span>
+
+                    <div className="saas-card-hover-cta">
+                      <button
+                        type="button"
+                        className="app-card-open-btn"
+                        data-testid={`activity-open-${activity.activityId}`}
+                        onClick={() => props.onSelectActivity(activity.activityId)}
+                      >
+                        进入体验 / 实时换皮
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="app-card-body">
+                    <h2 className="app-card-title" title={activity.title}>
+                      {activity.title}
+                    </h2>
+                    <div className="app-card-meta-row">
+                      <span>
+                        {activity.prizeCount} 项奖品 · {visual.featureNote}
+                      </span>
+                      <span className="app-card-heat">
+                        🔥 {visual.heatLabel}
+                      </span>
+                    </div>
+                    <div className="app-card-id-row">
+                      <span>{activity.activityId}</span>
+                      <span>
+                        截止 {formatIsoDateTime(activity.endsAt).slice(0, 10)}
+                      </span>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+
+            {filteredExtensions.map((card) => (
+              <article className="app-activity-card" key={card.id}>
+                <div className="saas-phone-statusbar">
+                  <span>9:41</span>
+                  <span className="saas-phone-statusbar-title">
+                    {card.title.split(" · ")[0]}
+                  </span>
+                  <span>•••</span>
+                </div>
+
+                <div className="saas-card-cover">
+                  <img
+                    className="saas-card-cover-img"
+                    src={card.coverUrl}
+                    alt={card.title}
+                    loading="lazy"
+                  />
+                  <span className="saas-card-engine-pill">{card.engineTag}</span>
+                  <div className="saas-card-hover-cta">
+                    <button
+                      type="button"
+                      className="app-card-open-btn"
+                      onClick={() =>
+                        props.onSelectActivity(
+                          parseActivityId(card.linkedActivityId),
+                        )
+                      }
+                    >
+                      0 元体验同款内核
+                    </button>
                   </div>
                 </div>
 
                 <div className="app-card-body">
-                  <div className="app-card-title-row">
-                    <h2 className="app-card-title">{activity.title}</h2>
-                    <span className="app-card-status">
-                      {activity.status === "active" ? "进行中" : activity.status}
-                    </span>
+                  <h2 className="app-card-title" title={card.title}>
+                    {card.title}
+                  </h2>
+                  <div className="app-card-meta-row">
+                    <span>{card.meta}</span>
+                    <span className="app-card-heat">🔥 {card.heatLabel}</span>
                   </div>
-                  {activity.subtitle ? (
-                    <p className="app-card-subtitle">{activity.subtitle}</p>
-                  ) : null}
-                  <div className="app-card-meta">
-                    <span>ID: {activity.activityId}</span>
-                    <span>
-                      截止 {formatIsoDateTime(activity.endsAt).slice(0, 10)}
-                    </span>
+                  <div className="app-card-id-row">
+                    <span>场景扩展方案</span>
+                    <span>支持一键换皮</span>
                   </div>
-                  <button
-                    type="button"
-                    className="app-btn app-btn-primary app-btn-full"
-                    data-testid={`activity-open-${activity.activityId}`}
-                    onClick={() => props.onSelectActivity(activity.activityId)}
-                  >
-                    进入体验
-                  </button>
                 </div>
               </article>
-            );
-          })}
+            ))}
+          </div>
+        )}
+
+        <div className="saas-pagination-bar">
+          <span>
+            当前展示 <strong>{totalVisible}</strong> 款互动模板（含{" "}
+            <strong>{props.activities.length}</strong>{" "}
+            款真实可运行引擎活动），支持零代码在线换皮与真库闭环核销
+          </span>
+          {(selectedCategory !== "全部" ||
+            selectedEngine !== "all" ||
+            normalizedQuery.length > 0) && (
+            <button
+              type="button"
+              className="app-btn app-btn-outline"
+              onClick={resetFilters}
+            >
+              重置全部筛选
+            </button>
+          )}
         </div>
-      )}
+      </div>
     </section>
   );
 }
