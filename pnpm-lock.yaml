@@ -501,9 +501,15 @@ importers:
 
   packages/games/cup-shuffle:
     dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -559,9 +565,15 @@ importers:
 
   packages/games/emoji-equation:
     dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -617,9 +629,15 @@ importers:
 
   packages/games/flag-quiz:
     dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1011,9 +1029,15 @@ importers:
 
   packages/games/mines-sweep:
     dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1205,9 +1229,15 @@ importers:
 
   packages/games/simon-beats:
     dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1289,9 +1319,15 @@ importers:
 
   packages/games/stop-watch:
     dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1344,9 +1380,15 @@ importers:
 
   packages/games/tetris-drop:
     dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1373,9 +1415,15 @@ importers:
 
   packages/games/trash-sort:
     dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1399,9 +1447,15 @@ importers:
 
   packages/games/water-sort:
     dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1454,9 +1508,15 @@ importers:
 
   packages/games/word-scramble:
     dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
