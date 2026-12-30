@@ -1,0 +1,81 @@
+{
+  "activityId": "act-link-match",
+  "engineId": "link-match",
+  "title": "萌宠连连看 · 糖果花园 6×6 快消",
+  "subtitle": "45 秒两折连线快消萌宠，满 60 分解锁幸运抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0D9488",
+    "accentColor": "#F472B6",
+    "themeBgTop": "#0F766E",
+    "themeBgBottom": "#134E4A",
+    "bgImage": "/assets/nano-banana/link-match-stage-bg.jpg",
+    "boardBg": "#FFF7ED",
+    "lineColor": "#F43F5E",
+    "tile1Image": "/assets/nano-banana/tile-m3-1.jpg",
+    "tile2Image": "/assets/nano-banana/tile-m3-2.jpg",
+    "tile3Image": "/assets/nano-banana/tile-m3-3.jpg",
+    "tile4Image": "/assets/nano-banana/tile-m3-4.jpg",
+    "tile5Image": "/assets/nano-banana/tile-m3-5.jpg",
+    "tile6Image": "/assets/nano-banana/tile-m3-6.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 45,
+    "minScoreToDraw": 60,
+    "rulesText": [
+      "1. 依次点击两只相同萌宠，两图块间不超过 2 次直角转弯即可连线消除。",
+      "2. 每消除一对 +15 分，连续消除每对额外 +5 连消分，整盘清空奖 +60 分并开启新一轮。",
+      "3. 若遇无可连对子系统自动重排洗牌；单局满 60 分即可解锁抽奖。"
+    ]
+  },
+  "share": {
+    "title": "萌宠连连看 · 糖果花园极速连消",
+    "description": "45 秒两折连线快消萌宠，满 60 分赢联名盲盒与立减咖啡券！",
+    "imageUrl": "/assets/saas/cover-link-match.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "lm-prize-giftbox",
+      "kind": "lead_capture",
+      "name": "一等奖 萌宠联名盲盒礼盒",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 10,
+      "totalStock": 12,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "lm-prize-cinema",
+      "kind": "redeem_code",
+      "name": "二等奖 糖果乐园双人影票",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 26,
+      "totalStock": 45,
+      "instructions": "凭兑换码在合作购票平台立抵双人影票",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lm-prize-coffee",
+      "kind": "redeem_code",
+      "name": "三等奖 生椰拿铁通兑券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 40,
+      "totalStock": 100,
+      "instructions": "凭券码到店兑换大杯生椰拿铁 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lm-prize-miss",
+      "kind": "none",
+      "name": "手速还差一点 · 再连一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 24
+    }
+  ],
+  "engineParams": {
+    "matchPoints": 15,
+    "clearBonus": 60
+  }
+}
