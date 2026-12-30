@@ -1,0 +1,148 @@
+import type { ActivitySummary } from "@h5-games/contract";
+
+export type WorkbenchView =
+  | "home"
+  | "gallery"
+  | "player"
+  | "verify"
+  | "pricing"
+  | "cases";
+
+export interface ActivityVisualMeta {
+  readonly coverUrl: string;
+  readonly category: string;
+  readonly engineTag: string;
+  readonly heatLabel: string;
+  readonly featureNote: string;
+  readonly fallbackBg: string;
+}
+
+const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
+  "act-spring-wheel": {
+    coverUrl: "/assets/saas/cover-spring-wheel.jpg",
+    category: "活动抽奖",
+    engineTag: "大转盘引擎",
+    heatLabel: "12.8w",
+    featureNote: "免费试用",
+    fallbackBg: "#9F1239",
+  },
+  "act-redpacket-rain": {
+    coverUrl: "/assets/saas/cover-redpacket-rain.jpg",
+    category: "红包活动",
+    engineTag: "接物引擎",
+    heatLabel: "9.6w",
+    featureNote: "满60分抽奖",
+    fallbackBg: "#B91C1C",
+  },
+  "act-midautumn-mooncake": {
+    coverUrl: "/assets/saas/cover-midautumn-mooncake.jpg",
+    category: "节日",
+    engineTag: "接物 · 换皮",
+    heatLabel: "8.4w",
+    featureNote: "零代码皮肤",
+    fallbackBg: "#1E1B4B",
+  },
+  "act-knowledge-quiz": {
+    coverUrl: "/assets/saas/cover-knowledge-quiz.jpg",
+    category: "答题活动",
+    engineTag: "答题引擎",
+    heatLabel: "7.9w",
+    featureNote: "连击加分",
+    fallbackBg: "#1E3A8A",
+  },
+  "act-nine-grid": {
+    coverUrl: "/assets/saas/cover-nine-grid.jpg",
+    category: "活动抽奖",
+    engineTag: "九宫格引擎",
+    heatLabel: "10.2w",
+    featureNote: "跑马灯落点",
+    fallbackBg: "#991B1B",
+  },
+  "act-mystery-blindbox": {
+    coverUrl: "/assets/saas/cover-mystery-blindbox.jpg",
+    category: "商业促销",
+    engineTag: "九宫格 · 盲盒",
+    heatLabel: "11.4w",
+    featureNote: "翻牌揭晓",
+    fallbackBg: "#3B0764",
+  },
+  "act-lucky-scratch": {
+    coverUrl: "/assets/saas/cover-lucky-scratch.jpg",
+    category: "裂变引流",
+    engineTag: "刮刮乐引擎",
+    heatLabel: "9.1w",
+    featureNote: "42%自动揭晓",
+    fallbackBg: "#7C2D12",
+  },
+};
+
+const VISUAL_BY_ENGINE_ID: Readonly<Record<string, ActivityVisualMeta>> = {
+  "wheel-lottery": VISUAL_BY_ACTIVITY_ID["act-spring-wheel"]!,
+  "falling-catch": VISUAL_BY_ACTIVITY_ID["act-redpacket-rain"]!,
+  "quiz-standard": VISUAL_BY_ACTIVITY_ID["act-knowledge-quiz"]!,
+  "grid-lottery": VISUAL_BY_ACTIVITY_ID["act-nine-grid"]!,
+  "scratch-card": VISUAL_BY_ACTIVITY_ID["act-lucky-scratch"]!,
+};
+
+const DEFAULT_VISUAL_META: ActivityVisualMeta = {
+  coverUrl: "/assets/saas/cover-flash-coupon.jpg",
+  category: "商业促销",
+  engineTag: "互动引擎",
+  heatLabel: "6.8w",
+  featureNote: "在线体验",
+  fallbackBg: "#1E3A8A",
+};
+
+export function resolveActivityVisualMeta(
+  activity: Pick<ActivitySummary, "activityId" | "engineId">,
+): ActivityVisualMeta {
+  return (
+    VISUAL_BY_ACTIVITY_ID[activity.activityId] ??
+    VISUAL_BY_ENGINE_ID[activity.engineId] ??
+    DEFAULT_VISUAL_META
+  );
+}
+
+export interface ShowcaseExtensionCard {
+  readonly id: string;
+  readonly title: string;
+  readonly engineTag: string;
+  readonly category: string;
+  readonly meta: string;
+  readonly heatLabel: string;
+  readonly coverUrl: string;
+  readonly linkedActivityId: string;
+}
+
+export const SHOWCASE_EXTENSION_CARDS: readonly ShowcaseExtensionCard[] = [
+  {
+    id: "ext-flash-coupon",
+    title: "限时神券大派送 · 大促",
+    engineTag: "商业促销",
+    category: "商业促销",
+    meta: "4 项奖品 · 领券核销",
+    heatLabel: "6.8w",
+    coverUrl: "/assets/saas/cover-flash-coupon.jpg",
+    linkedActivityId: "act-lucky-scratch",
+  },
+  {
+    id: "ext-shake-live",
+    title: "现场摇一摇 · 展会大屏",
+    engineTag: "现场活动",
+    category: "现场活动",
+    meta: "5 项奖品 · 万人同屏",
+    heatLabel: "5.9w",
+    coverUrl: "/assets/saas/cover-shake-live.jpg",
+    linkedActivityId: "act-redpacket-rain",
+  },
+  {
+    id: "ext-brand-checkin",
+    title: "企微每日打卡 · 裂变拉新",
+    engineTag: "企微活动",
+    category: "企微活动",
+    meta: "4 项奖品 · 连续签到",
+    heatLabel: "7.3w",
+    coverUrl: "/assets/saas/cover-brand-checkin.jpg",
+    linkedActivityId: "act-spring-wheel",
+  },
+];
