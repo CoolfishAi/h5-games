@@ -1,0 +1,51 @@
+import { assetUrl } from "../asset-url.js";
+
+export type UiIconName =
+  | "ui-gift-box"
+  | "ui-rules-scroll"
+  | "ui-trophy-cup"
+  | "ui-sound-on"
+  | "ui-sound-off"
+  | "ui-sparkle-star"
+  | "ui-megaphone"
+  | "ui-fire-combo"
+  | "ui-wheel-mini"
+  | "ui-lightning"
+  | "ui-ticket"
+  | "ui-playing-card"
+  | "ui-mooncake-moon"
+  | "redpacket"
+  | "jade-rabbit"
+  | "gashapon"
+  | "hammer";
+
+const SPECIAL_ICON_PATHS: Readonly<Partial<Record<UiIconName, string>>> = {
+  hammer: "/assets/nano-banana/egg-golden-hammer.png",
+  redpacket: "/assets/nano-banana/sprite-rp-good.png",
+  "jade-rabbit": "/assets/nano-banana/sprite-ma-catcher.png",
+  gashapon: "/assets/nano-banana/gashapon-capsule.png",
+};
+
+export interface UiIconProps {
+  readonly name: UiIconName;
+  readonly size?: number;
+  readonly className?: string;
+}
+
+export function UiIcon(props: UiIconProps) {
+  const size = props.size ?? 18;
+  const path =
+    SPECIAL_ICON_PATHS[props.name] ?? `/assets/nano-banana/ui/${props.name}.png`;
+  return (
+    <img
+      src={assetUrl(path)}
+      alt=""
+      aria-hidden="true"
+      width={size}
+      height={size}
+      draggable={false}
+      className={props.className ? `h5p-ui-icon ${props.className}` : "h5p-ui-icon"}
+      style={{ width: size, height: size }}
+    />
+  );
+}

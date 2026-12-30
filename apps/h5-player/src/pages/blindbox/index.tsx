@@ -3,6 +3,7 @@ import {
   formatMainTitle,
   resolveStageBgUrl,
 } from "../GamePageFrame.js";
+import { UiIcon } from "../UiIcon.js";
 import type { GamePageProps } from "../types.js";
 import "./blindbox.css";
 
@@ -59,7 +60,8 @@ export default function BlindBoxPage(props: GamePageProps) {
                 </button>
               ) : null}
               <span className="gp-box-quota-badge" data-testid="quota-pill">
-                ✨ 今日可拆{" "}
+                <UiIcon name="ui-sparkle-star" size={14} className="h5p-ui-icon-inline" />
+                今日可拆{" "}
                 <strong data-testid="quota-remaining">
                   {remaining}/{maxPlays}
                 </strong>{" "}
@@ -75,7 +77,7 @@ export default function BlindBoxPage(props: GamePageProps) {
                 aria-label={muted ? "开启音效" : "静音"}
                 onClick={toggleMute}
               >
-                {muted ? "🔇" : "🎵"}
+                <UiIcon name={muted ? "ui-sound-off" : "ui-sound-on"} size={18} />
               </button>
               <button
                 type="button"
@@ -83,7 +85,8 @@ export default function BlindBoxPage(props: GamePageProps) {
                 data-testid="kit-trigger"
                 onClick={() => setKitTab("info")}
               >
-                🐰 锦囊
+                <UiIcon name="jade-rabbit" size={15} className="h5p-ui-icon-inline" />
+                <span>锦囊</span>
               </button>
             </div>
           </div>
@@ -98,7 +101,14 @@ export default function BlindBoxPage(props: GamePageProps) {
                   key={prize.prizeId}
                   className={`gp-box-rarity-chip${index === 0 ? " gp-box-rarity-ssr" : ""}`}
                 >
-                  {index === 0 ? "🌟 隐藏款 · " : "🎟️ "}
+                  {index === 0 ? (
+                    <>
+                      <UiIcon name="ui-sparkle-star" size={13} className="h5p-ui-icon-inline" />
+                      <span>隐藏款 · </span>
+                    </>
+                  ) : (
+                    <UiIcon name="ui-ticket" size={13} className="h5p-ui-icon-inline" />
+                  )}
                   {prize.name}
                 </span>
               ))}
@@ -129,11 +139,16 @@ export default function BlindBoxPage(props: GamePageProps) {
               disabled={!canDraw}
               onClick={() => void startLotteryDraw()}
             >
-              {isDrawing
-                ? "正在拆开神秘盲盒..."
-                : remaining > 0
-                  ? `✨ ${ctaText}`
-                  : "今日拆盒机会已用完"}
+              {isDrawing ? (
+                "正在拆开神秘盲盒..."
+              ) : remaining > 0 ? (
+                <>
+                  <UiIcon name="ui-sparkle-star" size={18} className="h5p-ui-icon-inline" />
+                  <span>{ctaText}</span>
+                </>
+              ) : (
+                "今日拆盒机会已用完"
+              )}
             </button>
 
             <div className="gp-box-sub-actions">
@@ -143,14 +158,16 @@ export default function BlindBoxPage(props: GamePageProps) {
                 data-testid="my-prizes-btn"
                 onClick={() => setKitTab("prizes")}
               >
-                🎁 盲盒柜
+                <UiIcon name="ui-gift-box" size={16} className="h5p-ui-icon-inline" />
+                <span>盲盒柜</span>
               </button>
               <button
                 type="button"
                 className="gp-box-glass-btn"
                 onClick={() => setKitTab("info")}
               >
-                📋 规则
+                <UiIcon name="ui-rules-scroll" size={16} className="h5p-ui-icon-inline" />
+                <span>规则</span>
               </button>
               <button
                 type="button"
@@ -158,7 +175,8 @@ export default function BlindBoxPage(props: GamePageProps) {
                 data-testid="leaderboard-btn"
                 onClick={() => setKitTab("leaderboard")}
               >
-                🏆 榜单
+                <UiIcon name="ui-trophy-cup" size={16} className="h5p-ui-icon-inline" />
+                <span>榜单</span>
               </button>
             </div>
           </div>

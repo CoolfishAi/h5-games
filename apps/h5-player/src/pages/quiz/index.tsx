@@ -4,6 +4,7 @@ import {
   formatMainTitle,
   resolveStageBgUrl,
 } from "../GamePageFrame.js";
+import { UiIcon } from "../UiIcon.js";
 import type { GamePageProps } from "../types.js";
 import "./quiz.css";
 
@@ -53,7 +54,7 @@ export default function QuizGamePage(props: GamePageProps) {
                 <span
                   className={`gp-quiz-countdown${remainingMs <= 10000 && isPlaying ? " gp-quiz-countdown-urgent" : ""}`}
                 >
-                  ⏱ {formatCountdownMs(remainingMs)}
+                  {formatCountdownMs(remainingMs)}
                 </span>
                 <button
                   type="button"
@@ -62,7 +63,7 @@ export default function QuizGamePage(props: GamePageProps) {
                   aria-label={muted ? "开启音效" : "静音"}
                   onClick={toggleMute}
                 >
-                  {muted ? "🔇" : "🔊"}
+                  <UiIcon name={muted ? "ui-sound-off" : "ui-sound-on"} size={18} />
                 </button>
               </div>
             </header>
@@ -106,7 +107,8 @@ export default function QuizGamePage(props: GamePageProps) {
                     data-testid="kit-trigger"
                     onClick={() => setKitTab("info")}
                   >
-                    📋 锦囊
+                    <UiIcon name="ui-rules-scroll" size={15} className="h5p-ui-icon-inline" />
+                    <span>锦囊</span>
                   </button>
                   <button
                     type="button"
@@ -115,7 +117,7 @@ export default function QuizGamePage(props: GamePageProps) {
                     aria-label={muted ? "开启音效" : "静音"}
                     onClick={toggleMute}
                   >
-                    {muted ? "🔇" : "🔊"}
+                    <UiIcon name={muted ? "ui-sound-off" : "ui-sound-on"} size={18} />
                   </button>
                 </div>
               </div>
@@ -162,7 +164,14 @@ export default function QuizGamePage(props: GamePageProps) {
                   disabled={remaining <= 0}
                   onClick={() => void startScoreGame()}
                 >
-                  {remaining > 0 ? "⚡ 开始知识闯关" : "今日挑战次数已用完"}
+                  {remaining > 0 ? (
+                    <>
+                      <UiIcon name="ui-lightning" size={18} className="h5p-ui-icon-inline" />
+                      <span>开始知识闯关</span>
+                    </>
+                  ) : (
+                    "今日挑战次数已用完"
+                  )}
                 </button>
                 <div className="gp-quiz-footer-links">
                   <button
@@ -171,7 +180,8 @@ export default function QuizGamePage(props: GamePageProps) {
                     data-testid="my-prizes-btn"
                     onClick={() => setKitTab("prizes")}
                   >
-                    🎁 我的奖品
+                    <UiIcon name="ui-gift-box" size={15} className="h5p-ui-icon-inline" />
+                    <span>我的奖品</span>
                   </button>
                   <button
                     type="button"
@@ -179,14 +189,16 @@ export default function QuizGamePage(props: GamePageProps) {
                     data-testid="leaderboard-btn"
                     onClick={() => setKitTab("leaderboard")}
                   >
-                    🏆 排行榜
+                    <UiIcon name="ui-trophy-cup" size={15} className="h5p-ui-icon-inline" />
+                    <span>排行榜</span>
                   </button>
                   <button
                     type="button"
                     className="gp-quiz-ghost-link"
                     onClick={() => setKitTab("info")}
                   >
-                    📖 活动说明
+                    <UiIcon name="ui-rules-scroll" size={15} className="h5p-ui-icon-inline" />
+                    <span>活动说明</span>
                   </button>
                 </div>
               </div>

@@ -3,6 +3,7 @@ import {
   formatMainTitle,
   resolveStageBgUrl,
 } from "../GamePageFrame.js";
+import { UiIcon } from "../UiIcon.js";
 import type { GamePageProps } from "../types.js";
 import "./scratch.css";
 
@@ -61,7 +62,7 @@ export default function ScratchCardPage(props: GamePageProps) {
 
             <div className="gpf-marquee" aria-label="刮奖喜报">
               <span className="gpf-marquee-icon" aria-hidden="true">
-                ✨
+                <UiIcon name="ui-sparkle-star" size={16} />
               </span>
               <div className="gpf-marquee-viewport">
                 <div className="gpf-marquee-track">
@@ -83,7 +84,7 @@ export default function ScratchCardPage(props: GamePageProps) {
               aria-label={muted ? "开启音效" : "静音"}
               onClick={toggleMute}
             >
-              {muted ? "🔇" : "🔊"}
+              <UiIcon name={muted ? "ui-sound-off" : "ui-sound-on"} size={18} />
             </button>
 
             <button
@@ -139,13 +140,16 @@ export default function ScratchCardPage(props: GamePageProps) {
               disabled={!canDraw}
               onClick={() => void startLotteryDraw()}
             >
-              {isDrawing
-                ? "请涂抹银箔刮开好运..."
-                : remaining > 0
-                  ? hasPlayedBefore
-                    ? "🎫 再刮一张"
-                    : "🎫 立即抽一张"
-                  : "今日刮刮卡已领完"}
+              {isDrawing ? (
+                "请涂抹银箔刮开好运..."
+              ) : remaining > 0 ? (
+                <>
+                  <UiIcon name="ui-ticket" size={20} className="h5p-ui-icon-inline" />
+                  <span>{hasPlayedBefore ? "再刮一张" : "立即抽一张"}</span>
+                </>
+              ) : (
+                "今日刮刮卡已领完"
+              )}
             </button>
 
             <div className="gp-scratch-dock">
@@ -155,14 +159,16 @@ export default function ScratchCardPage(props: GamePageProps) {
                 data-testid="my-prizes-btn"
                 onClick={() => setKitTab("prizes")}
               >
-                🎁 中奖记录
+                <UiIcon name="ui-gift-box" size={16} className="h5p-ui-icon-inline" />
+                <span>中奖记录</span>
               </button>
               <button
                 type="button"
                 className="gp-scratch-dock-btn"
                 onClick={() => setKitTab("info")}
               >
-                📋 活动说明
+                <UiIcon name="ui-rules-scroll" size={16} className="h5p-ui-icon-inline" />
+                <span>活动说明</span>
               </button>
               <button
                 type="button"
@@ -170,7 +176,8 @@ export default function ScratchCardPage(props: GamePageProps) {
                 data-testid="leaderboard-btn"
                 onClick={() => setKitTab("leaderboard")}
               >
-                🏆 榜单
+                <UiIcon name="ui-trophy-cup" size={16} className="h5p-ui-icon-inline" />
+                <span>榜单</span>
               </button>
             </div>
           </div>
