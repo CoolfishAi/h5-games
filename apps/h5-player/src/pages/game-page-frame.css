@@ -26,6 +26,7 @@
   opacity: 0.38;
   will-change: auto;
   transform: scale(1.08);
+  contain: strict;
   pointer-events: none;
   z-index: 0;
 }
@@ -68,6 +69,11 @@
 }
 
 @media (max-width: 480px) {
+  .gpf-ambient-backdrop,
+  .gpf-ambient-scrim {
+    display: none;
+  }
+
   .gpf-stage {
     max-width: none;
     box-shadow: none;
