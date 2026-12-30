@@ -128,6 +128,60 @@ export function resolveStageMountTarget(
   return attachedNode ?? legacyRefNode;
 }
 
+export interface MountStageRuntimeParams {
+  readonly container: HTMLDivElement | null;
+  readonly activeModule: GameModule | null | undefined;
+  readonly activeActivity: ActivitySnapshot | null;
+  readonly hostEnv: HostBridge["env"];
+  readonly getMuted: () => boolean;
+  readonly getLatestSkin: () => Readonly<Record<string, string>> | undefined;
+  readonly emit: (event: GameEvent) => void;
+  readonly onRuntimeMounted: (runtime: GameRuntime) => void;
+  readonly onRuntimeCleared: () => void;
+}
+
+export function mountStageRuntime(params: MountStageRuntimeParams): () => void {
+  const { container, activeModule, activeActivity } = params;
+  if (!container || !activeModule || !activeActivity) {
+    return () => {};
+  }
+
+  let cancelled = false;
+  let mountedRuntime: GameRuntime | null = null;
+
+  const mountResult = activeModule.mount({
+    container,
+    snapshot: activeActivity,
+    hostEnv: params.hostEnv,
+    muted: params.getMuted(),
+    emit: (event) => {
+      if (!cancelled) {
+        params.emit(event);
+      }
+    },
+  });
+
+  void Promise.resolve(mountResult).then((runtime) => {
+    if (cancelled) {
+      runtime.destroy();
+      return;
+    }
+    mountedRuntime = runtime;
+    params.onRuntimeMounted(runtime);
+    const latestSkin = params.getLatestSkin();
+    if (latestSkin) {
+      runtime.applySkin(latestSkin);
+    }
+    runtime.setMuted(params.getMuted());
+  });
+
+  return () => {
+    cancelled = true;
+    params.onRuntimeCleared();
+    mountedRuntime?.destroy();
+  };
+}
+
 export function useActivityController(
   options: UseActivityControllerOptions,
 ): ActivityControllerHandle {
@@ -693,44 +747,21 @@ export function useActivityController(
       stageElement,
       stageContainerRef.current,
     );
-    if (!container || !activeModule || !activeActivity) {
-      return;
-    }
-
-    let cancelled = false;
-    let mountedRuntime: GameRuntime | null = null;
-
-    const mountResult = activeModule.mount({
+    return mountStageRuntime({
       container,
-      snapshot: activeActivity,
+      activeModule,
+      activeActivity,
       hostEnv: hostBridge.env,
-      muted: getShellMuted(stateRef.current),
-      emit: (event) => {
-        if (!cancelled) {
-          gameEventHandlerRef.current(event);
-        }
+      getMuted: () => getShellMuted(stateRef.current),
+      getLatestSkin: () => getShellData(stateRef.current)?.activity.skin,
+      emit: (event) => gameEventHandlerRef.current(event),
+      onRuntimeMounted: (runtime) => {
+        runtimeRef.current = runtime;
+      },
+      onRuntimeCleared: () => {
+        runtimeRef.current = null;
       },
     });
-
-    void Promise.resolve(mountResult).then((runtime) => {
-      if (cancelled) {
-        runtime.destroy();
-        return;
-      }
-      mountedRuntime = runtime;
-      runtimeRef.current = runtime;
-      const latestData = getShellData(stateRef.current);
-      if (latestData) {
-        runtime.applySkin(latestData.activity.skin);
-      }
-      runtime.setMuted(getShellMuted(stateRef.current));
-    });
-
-    return () => {
-      cancelled = true;
-      runtimeRef.current = null;
-      mountedRuntime?.destroy();
-    };
   }, [
     activeActivity?.activityId,
     activeEngineId,

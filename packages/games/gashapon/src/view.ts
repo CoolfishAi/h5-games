@@ -184,6 +184,17 @@ const GASHAPON_CSS = `
   object-fit: cover;
   border: 2px solid #fde047;
 }
+.gp-gsh-revealed-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  background: rgba(254, 240, 138, 0.2);
+  border: 1.5px solid rgba(253, 224, 71, 0.65);
+}
 .gp-gsh-revealed-name {
   font-size: 10px;
   font-weight: 900;
@@ -264,6 +275,7 @@ export function createGashaponView(options: {
   const dome = doc.createElement("div");
   dome.className = "gp-gsh-dome";
 
+  const ballErrorHandlers: Array<{ readonly img: HTMLImageElement; readonly handler: () => void }> = [];
   const balls: HTMLImageElement[] = CAPSULE_SLOTS.map((slot) => {
     const ball = doc.createElement("img");
     ball.className = "gp-gsh-ball";
@@ -273,6 +285,11 @@ export function createGashaponView(options: {
     ball.style.top = `${slot.top}px`;
     ball.style.animationDelay = `${slot.delay}s`;
     ball.style.filter = `hue-rotate(${slot.hue}deg) drop-shadow(0 4px 6px rgba(15, 23, 42, 0.2))`;
+    const onBallError = (): void => {
+      ball.style.display = "none";
+    };
+    ball.addEventListener("error", onBallError);
+    ballErrorHandlers.push({ img: ball, handler: onBallError });
     dome.appendChild(ball);
     return ball;
   });
@@ -306,14 +323,26 @@ export function createGashaponView(options: {
   const dropBall = doc.createElement("img");
   dropBall.className = "gp-gsh-drop-ball";
   dropBall.alt = "掉落扭蛋";
+  const onDropBallError = (): void => {
+    dropBall.style.display = "none";
+  };
+  dropBall.addEventListener("error", onDropBallError);
   const revealedCard = doc.createElement("div");
   revealedCard.className = "gp-gsh-revealed-card";
   const revealedThumb = doc.createElement("img");
   revealedThumb.className = "gp-gsh-revealed-thumb";
   revealedThumb.alt = "";
+  const revealedBadge = doc.createElement("span");
+  revealedBadge.className = "gp-gsh-revealed-badge";
+  revealedBadge.textContent = "🎁";
+  const onRevealedThumbError = (): void => {
+    revealedThumb.style.display = "none";
+    revealedBadge.style.display = "inline-flex";
+  };
+  revealedThumb.addEventListener("error", onRevealedThumbError);
   const revealedName = doc.createElement("span");
   revealedName.className = "gp-gsh-revealed-name";
-  revealedCard.append(revealedThumb, revealedName);
+  revealedCard.append(revealedThumb, revealedBadge, revealedName);
   chute.append(chuteIdle, dropBall, revealedCard);
 
   body.append(crankWrap, chute);
@@ -349,6 +378,7 @@ export function createGashaponView(options: {
       skin.capsuleImage.trim() || "/assets/nano-banana/gashapon-capsule.png";
     for (const ball of balls) {
       if (ball.getAttribute("src") !== capsuleUrl) {
+        ball.style.display = "block";
         ball.src = capsuleUrl;
       }
     }
@@ -376,12 +406,15 @@ export function createGashaponView(options: {
         if (state.outcome.record.prizeImageUrl) {
           revealedThumb.src = state.outcome.record.prizeImageUrl;
           revealedThumb.style.display = "block";
+          revealedBadge.style.display = "none";
         } else {
           revealedThumb.style.display = "none";
+          revealedBadge.style.display = "inline-flex";
         }
       } else {
         revealedName.textContent = state.outcome.prizeName;
         revealedThumb.style.display = "none";
+        revealedBadge.style.display = "none";
       }
     } else {
       chuteIdle.style.display = "block";
@@ -403,6 +436,11 @@ export function createGashaponView(options: {
     },
     destroy(): void {
       crankBtn.removeEventListener("click", onCrankClick);
+      dropBall.removeEventListener("error", onDropBallError);
+      revealedThumb.removeEventListener("error", onRevealedThumbError);
+      for (const entry of ballErrorHandlers) {
+        entry.img.removeEventListener("error", entry.handler);
+      }
       if (stage.parentElement === options.container) {
         options.container.removeChild(stage);
       }

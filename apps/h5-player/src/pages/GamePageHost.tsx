@@ -24,7 +24,7 @@ export interface GamePageHostProps {
   readonly onSkinChange?: (skin: Readonly<Record<string, string>>) => void;
 }
 
-function FallbackGamePage(props: GamePageProps) {
+export function FallbackGamePage(props: GamePageProps) {
   const { activityId, controller, embedded, onBack } = props;
   const {
     state,
@@ -131,8 +131,8 @@ function FallbackGamePage(props: GamePageProps) {
             ) : null}
           </div>
 
-          {gameMode === "lottery" ? (
-            <div className="gpf-fallback-footer">
+          <div className="gpf-fallback-footer">
+            {gameMode === "lottery" ? (
               <button
                 type="button"
                 className="h5s-btn h5s-btn-gold h5s-btn-lg h5s-btn-block"
@@ -147,26 +147,26 @@ function FallbackGamePage(props: GamePageProps) {
                       "立即幸运抽奖"
                     : "今日机会已用完"}
               </button>
-              <div className="gpf-fallback-links">
-                <button
-                  type="button"
-                  className="h5s-link-pill"
-                  data-testid="my-prizes-btn"
-                  onClick={() => setKitTab("prizes")}
-                >
-                  🎁 我的奖品
-                </button>
-                <button
-                  type="button"
-                  className="h5s-link-pill"
-                  data-testid="leaderboard-btn"
-                  onClick={() => setKitTab("leaderboard")}
-                >
-                  🏆 排行榜
-                </button>
-              </div>
+            ) : null}
+            <div className="gpf-fallback-links">
+              <button
+                type="button"
+                className="h5s-link-pill"
+                data-testid="my-prizes-btn"
+                onClick={() => setKitTab("prizes")}
+              >
+                🎁 我的奖品
+              </button>
+              <button
+                type="button"
+                className="h5s-link-pill"
+                data-testid="leaderboard-btn"
+                onClick={() => setKitTab("leaderboard")}
+              >
+                🏆 排行榜
+              </button>
             </div>
-          ) : null}
+          </div>
         </div>
       ) : null}
     </GamePageFrame>

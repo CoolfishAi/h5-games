@@ -16,6 +16,111 @@ import {
   gashaponManifest,
   resolveGashaponSkin,
 } from "../src/index.js";
+import { createGashaponView } from "../src/view.js";
+
+interface FakeEl {
+  tagName: string;
+  className: string;
+  dataset: Record<string, string>;
+  style: Record<string, string> & { setProperty: (k: string, v: string) => void };
+  children: FakeEl[];
+  parentElement: FakeEl | null;
+  textContent: string;
+  type: string;
+  disabled: boolean;
+  alt: string;
+  draggable: boolean;
+  _src: string;
+  src: string;
+  listeners: Map<string, Set<() => void>>;
+  ownerDocument: { createElement: (tag: string) => FakeEl };
+  append: (...nodes: FakeEl[]) => void;
+  appendChild: (node: FakeEl) => FakeEl;
+  removeChild: (node: FakeEl) => FakeEl;
+  setAttribute: (k: string, v: string) => void;
+  getAttribute: (k: string) => string | null;
+  addEventListener: (ev: string, fn: () => void) => void;
+  removeEventListener: (ev: string, fn: () => void) => void;
+  dispatch: (ev: string) => void;
+}
+
+function createFakeDom(): { container: FakeEl; findAll: (pred: (el: FakeEl) => boolean) => FakeEl[] } {
+  const doc = {
+    createElement(tag: string): FakeEl {
+      const styleMap: Record<string, string> = {};
+      const style = Object.assign(styleMap, {
+        setProperty(k: string, v: string) {
+          styleMap[k] = v;
+        },
+      });
+      const el: FakeEl = {
+        tagName: tag.toUpperCase(),
+        className: "",
+        dataset: {},
+        style,
+        children: [],
+        parentElement: null,
+        textContent: "",
+        type: "",
+        disabled: false,
+        alt: "",
+        draggable: false,
+        _src: "",
+        get src() {
+          return this._src;
+        },
+        set src(val: string) {
+          this._src = val;
+        },
+        listeners: new Map(),
+        ownerDocument: doc,
+        append(...nodes: FakeEl[]) {
+          for (const n of nodes) this.appendChild(n);
+        },
+        appendChild(node: FakeEl) {
+          node.parentElement = this;
+          this.children.push(node);
+          return node;
+        },
+        removeChild(node: FakeEl) {
+          this.children = this.children.filter((c) => c !== node);
+          node.parentElement = null;
+          return node;
+        },
+        setAttribute() {},
+        getAttribute(k: string) {
+          return k === "src" ? (this._src || null) : null;
+        },
+        addEventListener(ev: string, fn: () => void) {
+          let set = this.listeners.get(ev);
+          if (!set) {
+            set = new Set();
+            this.listeners.set(ev, set);
+          }
+          set.add(fn);
+        },
+        removeEventListener(ev: string, fn: () => void) {
+          this.listeners.get(ev)?.delete(fn);
+        },
+        dispatch(ev: string) {
+          for (const fn of this.listeners.get(ev) ?? []) fn();
+        },
+      };
+      return el;
+    },
+  };
+  const container = doc.createElement("div");
+  const findAll = (pred: (el: FakeEl) => boolean): FakeEl[] => {
+    const out: FakeEl[] = [];
+    const walk = (node: FakeEl) => {
+      if (pred(node)) out.push(node);
+      for (const child of node.children) walk(child);
+    };
+    walk(container);
+    return out;
+  };
+  return { container, findAll };
+}
 
 function makeWinOutcome(prizeId = "prize-1", prizeName = "限定盲盒手办套装"): DrawOutcome {
   return {
@@ -123,5 +228,36 @@ describe("GashaponController lifecycle and double-crank guard", () => {
 
     controller.reset();
     expect(controller.getState()).toEqual({ kind: "idle", spinCount: 2 });
+  });
+});
+
+describe("createGashaponView broken image resilience", () => {
+  it("hides failed prize and capsule images and shows a fallback badge cleanly", () => {
+    const { container, findAll } = createFakeDom();
+    const view = createGashaponView({
+      container: container as unknown as HTMLElement,
+      initialSkin: resolveGashaponSkin({ capsuleImage: "/broken-capsule.png" }),
+      initialState: {
+        kind: "revealed",
+        spinCount: 1,
+        prizeId: parsePrizeId("prize-1"),
+        outcome: makeWinOutcome(),
+      },
+      onTurnCrank: () => {},
+    });
+
+    const thumb = findAll((el) => el.className === "gp-gsh-revealed-thumb")[0]!;
+    const badge = findAll((el) => el.className === "gp-gsh-revealed-badge")[0];
+    const ball = findAll((el) => el.className === "gp-gsh-ball")[0]!;
+
+    expect(badge).toBeDefined();
+    thumb.dispatch("error");
+    expect(thumb.style["display"]).toBe("none");
+    expect(badge!.style["display"]).toBe("inline-flex");
+
+    ball.dispatch("error");
+    expect(ball.style["display"]).toBe("none");
+
+    view.destroy();
   });
 });

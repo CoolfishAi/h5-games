@@ -14,7 +14,9 @@ import {
   ActivityKitModal,
   PrizeResultModal,
   createGameApiClient,
+  mountStageRuntime,
   resolveStageMountTarget,
+  shouldRenderPrizeThumbImage,
 } from "../src/index.js";
 
 const ISO_START = "2026-01-01T00:00:00+08:00";
@@ -179,5 +181,139 @@ describe("resolveStageMountTarget for lazy game page attachment", () => {
     expect(resolveStageMountTarget(null, null)).toBeNull();
     expect(resolveStageMountTarget(null, legacyRefDiv)).toBe(legacyRefDiv);
     expect(resolveStageMountTarget(lateDiv, legacyRefDiv)).toBe(lateDiv);
+  });
+
+  it("resets PrizeThumb failure state when src transitions to a new valid URL", () => {
+    expect(shouldRenderPrizeThumbImage("/broken.jpg", "/broken.jpg")).toBe(false);
+    expect(
+      shouldRenderPrizeThumbImage(
+        "/assets/nano-banana/prize-coffee.jpg",
+        "/broken.jpg",
+      ),
+    ).toBe(true);
+    expect(shouldRenderPrizeThumbImage("   ", null)).toBe(false);
+  });
+
+  it("mounts activeModule once only after container attaches late, applies skin/mute, and destroys cleanly including async cancellation", async () => {
+    const activity = ActivitySnapshotSchema.parse({
+      activityId: "act-late-mount",
+      engineId: "golden-egg",
+      title: "延迟挂载测试",
+      status: "active",
+      startsAt: ISO_START,
+      endsAt: ISO_END,
+      skin: { themePrimary: "#dc2626" },
+      rules: { maxPlaysPerDay: 5, rulesText: ["规则"] },
+      share: {
+        title: "延迟挂载",
+        description: "desc",
+        imageUrl: "/assets/saas/cover-golden-egg.jpg",
+      },
+      prizes: [
+        {
+          prizeId: "p1",
+          kind: "none",
+          name: "谢谢参与",
+          imageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
+          weight: 100,
+        },
+      ],
+      engineParams: {},
+    });
+
+    let mountCount = 0;
+    let destroyCount = 0;
+    const appliedSkins: Readonly<Record<string, string>>[] = [];
+    const mutedStates: boolean[] = [];
+
+    const makeRuntime = () => ({
+      start: () => {},
+      pause: () => {},
+      resume: () => {},
+      applySkin: (s: Readonly<Record<string, string>>) => {
+        appliedSkins.push(s);
+      },
+      setMuted: (m: boolean) => {
+        mutedStates.push(m);
+      },
+      dispatch: () => {},
+      reset: () => {},
+      destroy: () => {
+        destroyCount += 1;
+      },
+    });
+
+    const syncModule = {
+      manifest: {} as never,
+      mount: () => {
+        mountCount += 1;
+        return makeRuntime();
+      },
+    };
+
+    const noopCleanup = mountStageRuntime({
+      container: null,
+      activeModule: syncModule,
+      activeActivity: activity,
+      hostEnv: "browser",
+      getMuted: () => true,
+      getLatestSkin: () => ({ themePrimary: "#111111" }),
+      emit: () => {},
+      onRuntimeMounted: () => {},
+      onRuntimeCleared: () => {},
+    });
+    expect(mountCount).toBe(0);
+    noopCleanup();
+
+    const mountedRefs: unknown[] = [];
+    const lateDiv = { tagName: "DIV" } as unknown as HTMLDivElement;
+    const cleanup = mountStageRuntime({
+      container: lateDiv,
+      activeModule: syncModule,
+      activeActivity: activity,
+      hostEnv: "browser",
+      getMuted: () => true,
+      getLatestSkin: () => ({ themePrimary: "#991b1b" }),
+      emit: () => {},
+      onRuntimeMounted: (rt) => mountedRefs.push(rt),
+      onRuntimeCleared: () => mountedRefs.push(null),
+    });
+    await Promise.resolve();
+    expect(mountCount).toBe(1);
+    expect(appliedSkins).toEqual([{ themePrimary: "#991b1b" }]);
+    expect(mutedStates).toEqual([true]);
+    expect(mountedRefs).toHaveLength(1);
+
+    cleanup();
+    expect(destroyCount).toBe(1);
+    expect(mountedRefs[mountedRefs.length - 1]).toBeNull();
+
+    let resolveAsyncMount!: (rt: ReturnType<typeof makeRuntime>) => void;
+    const asyncModule = {
+      manifest: {} as never,
+      mount: () =>
+        new Promise<ReturnType<typeof makeRuntime>>((resolve) => {
+          resolveAsyncMount = resolve;
+        }),
+    };
+    let storedCancelled = false;
+    const cancelPending = mountStageRuntime({
+      container: lateDiv,
+      activeModule: asyncModule,
+      activeActivity: activity,
+      hostEnv: "browser",
+      getMuted: () => false,
+      getLatestSkin: () => undefined,
+      emit: () => {},
+      onRuntimeMounted: () => {
+        storedCancelled = true;
+      },
+      onRuntimeCleared: () => {},
+    });
+    cancelPending();
+    resolveAsyncMount(makeRuntime());
+    await Promise.resolve();
+    expect(storedCancelled).toBe(false);
+    expect(destroyCount).toBe(2);
   });
 });

@@ -70,6 +70,7 @@ export default function QuizGamePage(props: GamePageProps) {
 
           <div
             className={`gp-quiz-runtime-wrap${isReady ? " gp-quiz-runtime-hidden" : " gp-quiz-runtime-active"}`}
+            aria-hidden={isReady}
           >
             <div
               ref={attachStageContainer}

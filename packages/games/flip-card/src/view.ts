@@ -159,6 +159,7 @@ interface CardRef {
   readonly title: HTMLSpanElement;
   readonly tag: HTMLSpanElement;
   readonly onClick: () => void;
+  readonly onThumbError: () => void;
 }
 
 export function createFlipCardView(options: {
@@ -227,7 +228,12 @@ export function createFlipCardView(options: {
     const onClick = (): void => {
       options.onSelectCard(i);
     };
+    const onThumbError = (): void => {
+      thumb.style.display = "none";
+      emblem.style.display = "inline-flex";
+    };
     btn.addEventListener("click", onClick);
+    thumb.addEventListener("error", onThumbError);
     grid.appendChild(btn);
 
     cards.push({
@@ -241,6 +247,7 @@ export function createFlipCardView(options: {
       title,
       tag,
       onClick,
+      onThumbError,
     });
   }
 
@@ -328,6 +335,7 @@ export function createFlipCardView(options: {
     destroy(): void {
       for (const card of cards) {
         card.button.removeEventListener("click", card.onClick);
+        card.thumb.removeEventListener("error", card.onThumbError);
       }
       if (stage.parentElement === options.container) {
         options.container.removeChild(stage);

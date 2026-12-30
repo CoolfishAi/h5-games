@@ -223,13 +223,136 @@ const SCRATCH_PRESETS: readonly SkinPreset[] = [
   },
 ];
 
+const GOLDEN_EGG_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "红毯金蛋",
+    swatch: "#DC2626",
+    skin: {
+      themePrimary: "#DC2626",
+      accentColor: "#FACC15",
+      centerButtonText: "挥锤砸金蛋",
+      themeBgTop: "#7F1D1D",
+      themeBgBottom: "#240808",
+    },
+  },
+  {
+    label: "黑金尊享",
+    swatch: "#D97706",
+    skin: {
+      themePrimary: "#D97706",
+      accentColor: "#FDE047",
+      centerButtonText: "尊享砸金蛋",
+      themeBgTop: "#292524",
+      themeBgBottom: "#0C0A09",
+    },
+  },
+  {
+    label: "紫金盛典",
+    swatch: "#7C3AED",
+    skin: {
+      themePrimary: "#7C3AED",
+      accentColor: "#FBBF24",
+      centerButtonText: "开锤抽好礼",
+      themeBgTop: "#3B0764",
+      themeBgBottom: "#17072B",
+    },
+  },
+];
+
+const FLIP_CARD_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "翡翠国潮",
+    swatch: "#0F766E",
+    skin: {
+      themePrimary: "#0F766E",
+      accentColor: "#FBBF24",
+      cardFrontBg: "#FFFDF5",
+      centerButtonText: "随机翻一张",
+      themeBgTop: "#134E4A",
+      themeBgBottom: "#062020",
+    },
+  },
+  {
+    label: "朱红锦鲤",
+    swatch: "#B91C1C",
+    skin: {
+      themePrimary: "#B91C1C",
+      accentColor: "#FDE047",
+      cardFrontBg: "#FFFBEB",
+      centerButtonText: "翻开好运牌",
+      themeBgTop: "#7F1D1D",
+      themeBgBottom: "#260808",
+    },
+  },
+  {
+    label: "星夜秘牌",
+    swatch: "#4338CA",
+    skin: {
+      themePrimary: "#4338CA",
+      accentColor: "#FACC15",
+      cardFrontBg: "#F8FAFC",
+      centerButtonText: "揭晓星运牌",
+      themeBgTop: "#1E1B4B",
+      themeBgBottom: "#090D1F",
+    },
+  },
+];
+
+const GASHAPON_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "草莓糖果",
+    swatch: "#F43F5E",
+    skin: {
+      themePrimary: "#F43F5E",
+      accentColor: "#FBBF24",
+      centerButtonText: "扭动开关抽好礼",
+      themeBgTop: "#FFE4E6",
+      themeBgBottom: "#FCE7F3",
+    },
+  },
+  {
+    label: "薄荷汽水",
+    swatch: "#0EA5E9",
+    skin: {
+      themePrimary: "#0EA5E9",
+      accentColor: "#FDE047",
+      centerButtonText: "扭出清爽惊喜",
+      themeBgTop: "#E0F2FE",
+      themeBgBottom: "#CCFBF1",
+    },
+  },
+  {
+    label: "香芋梦幻",
+    swatch: "#8B5CF6",
+    skin: {
+      themePrimary: "#8B5CF6",
+      accentColor: "#F472B6",
+      centerButtonText: "开启盲盒扭蛋",
+      themeBgTop: "#EDE9FE",
+      themeBgBottom: "#FCE7F3",
+    },
+  },
+];
+
 const PRESETS_BY_ENGINE: Readonly<Record<string, readonly SkinPreset[]>> = {
   "wheel-lottery": WHEEL_PRESETS,
   "falling-catch": FALLING_CATCH_PRESETS,
   "quiz-standard": QUIZ_PRESETS,
   "grid-lottery": GRID_PRESETS,
   "scratch-card": SCRATCH_PRESETS,
+  "golden-egg": GOLDEN_EGG_PRESETS,
+  "flip-card": FLIP_CARD_PRESETS,
+  gashapon: GASHAPON_PRESETS,
 };
+
+export function resolveSkinPresetsForEngine(
+  engineId: string | undefined,
+): readonly SkinPreset[] {
+  if (!engineId) {
+    return [];
+  }
+  return PRESETS_BY_ENGINE[engineId] ?? [];
+}
 
 function isHexColor(value: string): boolean {
   return /^#[0-9a-fA-F]{6}$/.test(value);
@@ -308,10 +431,7 @@ export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {
     setSentCount((count) => count + 1);
   };
 
-  const presets =
-    (props.manifest?.engineId
-      ? PRESETS_BY_ENGINE[props.manifest.engineId]
-      : undefined) ?? FALLING_CATCH_PRESETS;
+  const presets = resolveSkinPresetsForEngine(props.manifest?.engineId);
 
   return (
     <aside
@@ -337,26 +457,28 @@ export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {
           </button>
         </div>
 
-        <div className="app-drawer-section">
-          <div className="app-drawer-label">一键主题换皮预设</div>
-          <div className="app-preset-grid">
-            {presets.map((preset, idx) => (
-              <button
-                type="button"
-                key={preset.label}
-                data-testid={`skin-preset-${idx}`}
-                className="app-preset-btn"
-                onClick={() => handleApplyPreset(preset)}
-              >
-                <span
-                  className="app-preset-dot"
-                  style={{ backgroundColor: preset.swatch }}
-                />
-                {preset.label}
-              </button>
-            ))}
+        {presets.length > 0 ? (
+          <div className="app-drawer-section">
+            <div className="app-drawer-label">一键主题换皮预设</div>
+            <div className="app-preset-grid">
+              {presets.map((preset, idx) => (
+                <button
+                  type="button"
+                  key={preset.label}
+                  data-testid={`skin-preset-${idx}`}
+                  className="app-preset-btn"
+                  onClick={() => handleApplyPreset(preset)}
+                >
+                  <span
+                    className="app-preset-dot"
+                    style={{ backgroundColor: preset.swatch }}
+                  />
+                  {preset.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        ) : null}
 
         <div className="app-drawer-section">
           <div className="app-drawer-label">

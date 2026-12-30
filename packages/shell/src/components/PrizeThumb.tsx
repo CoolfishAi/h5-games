@@ -7,11 +7,19 @@ export interface PrizeThumbProps {
   readonly testId?: string;
 }
 
+export function shouldRenderPrizeThumbImage(
+  src: string,
+  failedSrc: string | null,
+): boolean {
+  const trimmed = src.trim();
+  return trimmed.length > 0 && failedSrc !== trimmed;
+}
+
 export function PrizeThumb(props: PrizeThumbProps) {
-  const [failed, setFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const trimmed = props.src.trim();
 
-  if (failed || trimmed.length === 0) {
+  if (!shouldRenderPrizeThumbImage(trimmed, failedSrc)) {
     return (
       <span
         className={`h5s-prize-thumb h5s-prize-thumb-${props.size} h5s-prize-thumb-fallback`}
@@ -33,7 +41,7 @@ export function PrizeThumb(props: PrizeThumbProps) {
         src={trimmed}
         alt={props.alt}
         loading="lazy"
-        onError={() => setFailed(true)}
+        onError={() => setFailedSrc(trimmed)}
       />
     </span>
   );

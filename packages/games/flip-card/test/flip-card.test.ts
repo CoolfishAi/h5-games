@@ -16,6 +16,105 @@ import {
   flipCardManifest,
   resolveFlipCardSkin,
 } from "../src/index.js";
+import { createFlipCardView } from "../src/view.js";
+
+interface FakeEl {
+  tagName: string;
+  className: string;
+  dataset: Record<string, string>;
+  style: Record<string, string> & { setProperty: (k: string, v: string) => void };
+  children: FakeEl[];
+  parentElement: FakeEl | null;
+  textContent: string;
+  type: string;
+  disabled: boolean;
+  alt: string;
+  _src: string;
+  src: string;
+  listeners: Map<string, Set<() => void>>;
+  ownerDocument: { createElement: (tag: string) => FakeEl };
+  append: (...nodes: FakeEl[]) => void;
+  appendChild: (node: FakeEl) => FakeEl;
+  removeChild: (node: FakeEl) => FakeEl;
+  setAttribute: (k: string, v: string) => void;
+  addEventListener: (ev: string, fn: () => void) => void;
+  removeEventListener: (ev: string, fn: () => void) => void;
+  dispatch: (ev: string) => void;
+}
+
+function createFakeDom(): { container: FakeEl; findAll: (pred: (el: FakeEl) => boolean) => FakeEl[] } {
+  const doc = {
+    createElement(tag: string): FakeEl {
+      const styleMap: Record<string, string> = {};
+      const style = Object.assign(styleMap, {
+        setProperty(k: string, v: string) {
+          styleMap[k] = v;
+        },
+      });
+      const el: FakeEl = {
+        tagName: tag.toUpperCase(),
+        className: "",
+        dataset: {},
+        style,
+        children: [],
+        parentElement: null,
+        textContent: "",
+        type: "",
+        disabled: false,
+        alt: "",
+        _src: "",
+        get src() {
+          return this._src;
+        },
+        set src(val: string) {
+          this._src = val;
+        },
+        listeners: new Map(),
+        ownerDocument: doc,
+        append(...nodes: FakeEl[]) {
+          for (const n of nodes) this.appendChild(n);
+        },
+        appendChild(node: FakeEl) {
+          node.parentElement = this;
+          this.children.push(node);
+          return node;
+        },
+        removeChild(node: FakeEl) {
+          this.children = this.children.filter((c) => c !== node);
+          node.parentElement = null;
+          return node;
+        },
+        setAttribute() {},
+        addEventListener(ev: string, fn: () => void) {
+          let set = this.listeners.get(ev);
+          if (!set) {
+            set = new Set();
+            this.listeners.set(ev, set);
+          }
+          set.add(fn);
+        },
+        removeEventListener(ev: string, fn: () => void) {
+          this.listeners.get(ev)?.delete(fn);
+        },
+        dispatch(ev: string) {
+          for (const fn of this.listeners.get(ev) ?? []) fn();
+        },
+      };
+      return el;
+    },
+  };
+  const container = doc.createElement("div");
+  const findAll = (pred: (el: FakeEl) => boolean): FakeEl[] => {
+    const out: FakeEl[] = [];
+    const walk = (node: FakeEl) => {
+      if (pred(node)) out.push(node);
+      for (const child of node.children) walk(child);
+    };
+    walk(container);
+    return out;
+  };
+  return { container, findAll };
+}
 
 function makeWinOutcome(prizeId = "prize-1", prizeName = "轻奢香薰礼盒"): DrawOutcome {
   return {
@@ -137,5 +236,35 @@ describe("FlipCardController lifecycle and double-click guard", () => {
 
     controller.reset();
     expect(controller.getState()).toEqual({ kind: "idle", cardCount: 6 });
+  });
+});
+
+describe("createFlipCardView broken image resilience", () => {
+  it("hides failed revealed prize thumbnail and falls back to the card emblem", () => {
+    const { container, findAll } = createFakeDom();
+    const view = createFlipCardView({
+      container: container as unknown as HTMLElement,
+      cardCount: 6,
+      initialSkin: resolveFlipCardSkin({}),
+      initialState: {
+        kind: "revealed",
+        cardCount: 6,
+        selectedCardIndex: 1,
+        prizeId: parsePrizeId("prize-1"),
+        outcome: makeWinOutcome(),
+      },
+      onSelectCard: () => {},
+    });
+
+    const thumbs = findAll((el) => el.className === "fc-front-thumb");
+    const emblems = findAll((el) => el.className === "fc-front-emblem");
+    expect(thumbs[1]!.style["display"]).toBe("block");
+    expect(emblems[1]!.style["display"]).toBe("none");
+
+    thumbs[1]!.dispatch("error");
+    expect(thumbs[1]!.style["display"]).toBe("none");
+    expect(emblems[1]!.style["display"]).toBe("inline-flex");
+
+    view.destroy();
   });
 });

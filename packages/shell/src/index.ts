@@ -39,11 +39,18 @@ export {
   formatLeadIssueMessage,
 } from "./format.js";
 export {
+  mountStageRuntime,
   resolveStageMountTarget,
   useActivityController,
   type ActivityControllerHandle,
+  type MountStageRuntimeParams,
   type UseActivityControllerOptions,
 } from "./use-activity-controller.js";
+export {
+  PrizeThumb,
+  shouldRenderPrizeThumbImage,
+  type PrizeThumbProps,
+} from "./components/PrizeThumb.js";
 export {
   ActivityShell,
   type ActivityShellProps,

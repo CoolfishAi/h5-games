@@ -207,6 +207,9 @@ interface EggButtonRef {
   readonly prizeThumb: HTMLImageElement;
   readonly prizeName: HTMLSpanElement;
   readonly onClick: () => void;
+  readonly onImgError: () => void;
+  readonly onHammerError: () => void;
+  readonly onPrizeThumbError: () => void;
 }
 
 export function createGoldenEggView(options: {
@@ -284,7 +287,20 @@ export function createGoldenEggView(options: {
     const onClick = (): void => {
       options.onSelectEgg(i);
     };
+    const onImgError = (): void => {
+      img.style.display = "none";
+      fallback.style.display = "block";
+    };
+    const onHammerError = (): void => {
+      hammer.style.display = "none";
+    };
+    const onPrizeThumbError = (): void => {
+      prizeThumb.style.display = "none";
+    };
     btn.addEventListener("click", onClick);
+    img.addEventListener("error", onImgError);
+    hammer.addEventListener("error", onHammerError);
+    prizeThumb.addEventListener("error", onPrizeThumbError);
     grid.appendChild(btn);
 
     eggs.push({
@@ -298,6 +314,9 @@ export function createGoldenEggView(options: {
       prizeThumb,
       prizeName,
       onClick,
+      onImgError,
+      onHammerError,
+      onPrizeThumbError,
     });
   }
 
@@ -398,6 +417,9 @@ export function createGoldenEggView(options: {
     destroy(): void {
       for (const egg of eggs) {
         egg.button.removeEventListener("click", egg.onClick);
+        egg.img.removeEventListener("error", egg.onImgError);
+        egg.hammer.removeEventListener("error", egg.onHammerError);
+        egg.prizeThumb.removeEventListener("error", egg.onPrizeThumbError);
       }
       if (stage.parentElement === options.container) {
         options.container.removeChild(stage);
