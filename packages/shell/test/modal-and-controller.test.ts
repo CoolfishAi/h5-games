@@ -16,6 +16,8 @@ import {
   createGameApiClient,
   mountStageRuntime,
   resolveStageMountTarget,
+  shouldAllowLotteryDrawRequest,
+  shouldPauseRuntimeForShell,
   shouldRenderPrizeThumbImage,
 } from "../src/index.js";
 
@@ -315,5 +317,88 @@ describe("resolveStageMountTarget for lazy game page attachment", () => {
     await Promise.resolve();
     expect(storedCancelled).toBe(false);
     expect(destroyCount).toBe(2);
+  });
+
+  it("pauses runtime whenever a shell modal is open and blocks lottery draw requests outside clean ready state", () => {
+    expect(shouldPauseRuntimeForShell("ready", null)).toBe(false);
+    expect(shouldPauseRuntimeForShell("playing", null)).toBe(false);
+    expect(shouldPauseRuntimeForShell("drawing", null)).toBe(false);
+
+    expect(shouldPauseRuntimeForShell("ready", "prizes")).toBe(true);
+    expect(shouldPauseRuntimeForShell("ready", "info")).toBe(true);
+    expect(shouldPauseRuntimeForShell("prize_result", null)).toBe(true);
+    expect(shouldPauseRuntimeForShell("settled", null)).toBe(true);
+    expect(shouldPauseRuntimeForShell("error", null)).toBe(true);
+
+    expect(shouldAllowLotteryDrawRequest("ready", false, null)).toBe(true);
+    expect(shouldAllowLotteryDrawRequest("ready", true, null)).toBe(false);
+    expect(shouldAllowLotteryDrawRequest("ready", false, "prizes")).toBe(false);
+    expect(shouldAllowLotteryDrawRequest("prize_result", false, null)).toBe(false);
+    expect(shouldAllowLotteryDrawRequest("drawing", false, null)).toBe(false);
+  });
+
+  it("pauses runtime immediately after async mount if a modal opened mid-mount", async () => {
+    const activity = ActivitySnapshotSchema.parse({
+      activityId: "act-mid-mount-pause",
+      engineId: "shake-gift",
+      title: "异步挂载暂停竞态测试",
+      status: "active",
+      startsAt: ISO_START,
+      endsAt: ISO_END,
+      skin: { themePrimary: "#e11d48" },
+      rules: { maxPlaysPerDay: 5, rulesText: ["规则"] },
+      share: {
+        title: "测试",
+        description: "desc",
+        imageUrl: "/assets/saas/cover-shake-gift.jpg",
+      },
+      prizes: [
+        {
+          prizeId: "p1",
+          kind: "none",
+          name: "谢谢参与",
+          imageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
+          weight: 100,
+        },
+      ],
+      engineParams: {},
+    });
+
+    let pauseCalls = 0;
+    let resolveMount!: (rt: ReturnType<typeof makeRt>) => void;
+    const makeRt = () => ({
+      start: () => {},
+      pause: () => {
+        pauseCalls += 1;
+      },
+      resume: () => {},
+      applySkin: () => {},
+      setMuted: () => {},
+      dispatch: () => {},
+      reset: () => {},
+      destroy: () => {},
+    });
+
+    const lateDiv = { tagName: "DIV" } as unknown as HTMLDivElement;
+    const cleanup = mountStageRuntime({
+      container: lateDiv,
+      activeModule: {
+        manifest: {} as never,
+        mount: () => new Promise((resolve) => { resolveMount = resolve; }),
+      },
+      activeActivity: activity,
+      hostEnv: "browser",
+      getMuted: () => false,
+      getLatestSkin: () => undefined,
+      getPaused: () => true,
+      emit: () => {},
+      onRuntimeMounted: () => {},
+      onRuntimeCleared: () => {},
+    });
+
+    resolveMount(makeRt());
+    await Promise.resolve();
+    expect(pauseCalls).toBe(1);
+    cleanup();
   });
 });

@@ -16,6 +16,22 @@ const ERROR_HOOK_SCRIPT = `(() => {
   if (window.__h5VerifyHooked) return;
   window.__h5VerifyHooked = true;
   window.__h5VerifyErrors = [];
+  window.__h5VerifyLongTasks = [];
+  try {
+    if (typeof PerformanceObserver === "function") {
+      const po = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          window.__h5VerifyLongTasks.push({
+            startTime: Math.round(entry.startTime),
+            duration: Math.round(entry.duration * 10) / 10,
+          });
+        }
+      });
+      po.observe({ type: "longtask", buffered: true });
+    }
+  } catch {
+    // longtask observer is optional
+  }
   window.addEventListener("error", (event) => {
     window.__h5VerifyErrors.push({
       kind: "error",
@@ -694,6 +710,7 @@ async function handleBrowser(argv) {
       attr: { type: "string" },
       out: { type: "string" },
       "timeout-ms": { type: "string" },
+      "duration-ms": { type: "string" },
     },
   });
 
@@ -891,6 +908,80 @@ async function handleBrowser(argv) {
       return;
     }
 
+    if (action === "perf") {
+      const durationMs = Math.max(
+        200,
+        Math.min(10000, Number.parseInt(parsed.values["duration-ms"] || "1500", 10) || 1500),
+      );
+      const metrics = await cdp.evaluate(`(async () => {
+        const durationMs = ${durationMs};
+        const longTasksBefore = (window.__h5VerifyLongTasks || []).length;
+        const deltas = [];
+        let last = performance.now();
+        const start = last;
+        await new Promise((resolve) => {
+          function tick(now) {
+            const dt = now - last;
+            if (deltas.length > 0 || dt > 0) {
+              deltas.push(dt);
+            }
+            last = now;
+            if (now - start >= durationMs) {
+              resolve();
+              return;
+            }
+            requestAnimationFrame(tick);
+          }
+          requestAnimationFrame(tick);
+        });
+        const sorted = [...deltas].sort((a, b) => a - b);
+        const frameCount = deltas.length;
+        const totalMs = deltas.reduce((acc, v) => acc + v, 0);
+        const avgFrameMs = frameCount > 0 ? totalMs / frameCount : 0;
+        const p95FrameMs =
+          frameCount > 0 ? sorted[Math.min(frameCount - 1, Math.floor(frameCount * 0.95))] : 0;
+        const maxFrameMs = frameCount > 0 ? sorted[frameCount - 1] : 0;
+        const jankFramesOver33ms = deltas.filter((v) => v > 33.4).length;
+        const fps = totalMs > 0 ? (frameCount * 1000) / totalMs : 0;
+
+        const allLongTasks = window.__h5VerifyLongTasks || [];
+        const windowLongTasks = allLongTasks.slice(longTasksBefore);
+        const maxLongTaskMs = windowLongTasks.reduce((m, t) => Math.max(m, t.duration || 0), 0);
+
+        const imgEntries = performance
+          .getEntriesByType("resource")
+          .filter((e) => e.initiatorType === "img" || /\\.(jpg|jpeg|png|webp)(\\?|$)/i.test(e.name));
+        const imageTransferBytes = imgEntries.reduce(
+          (acc, e) => acc + (e.transferSize || e.encodedBodySize || 0),
+          0,
+        );
+
+        return {
+          capturedAt: new Date().toISOString(),
+          url: window.location.href,
+          durationMs: Math.round(totalMs),
+          frameCount,
+          fps: Math.round(fps * 10) / 10,
+          avgFrameMs: Math.round(avgFrameMs * 10) / 10,
+          p95FrameMs: Math.round(p95FrameMs * 10) / 10,
+          maxFrameMs: Math.round(maxFrameMs * 10) / 10,
+          jankFramesOver33ms,
+          longTaskCount: windowLongTasks.length,
+          totalLongTaskCount: allLongTasks.length,
+          maxLongTaskMs: Math.round(maxLongTaskMs * 10) / 10,
+          imageResourceCount: imgEntries.length,
+          imageTransferKB: Math.round((imageTransferBytes / 1024) * 10) / 10,
+        };
+      })()`);
+      if (parsed.values.out) {
+        const outPath = resolveArtifactPath(state, parsed.values.out);
+        await mkdir(path.dirname(outPath), { recursive: true });
+        await writeFile(outPath, `${JSON.stringify(metrics, null, 2)}\n`, "utf8");
+      }
+      process.stdout.write(`${JSON.stringify({ ok: true, action, ...metrics }, null, 2)}\n`);
+      return;
+    }
+
     throw new Error(`Unknown browser action "${action}"`);
   } finally {
     cdp.close();
@@ -958,7 +1049,7 @@ async function main() {
         "Commands:",
         "  launch  --run-id <id> [--driver postgres-redis|memory] [--auth-mode signed|compat] [--api-port <p>] [--web-port <p>] [--cdp-port <p>] [--admin-key <k>]",
         "  doctor  --run-id <id>",
-        "  browser <goto|wait|click|fill|read|snapshot|screenshot|errors|clear-storage> --run-id <id> [options]",
+        "  browser <goto|wait|click|fill|read|snapshot|screenshot|errors|perf|clear-storage> --run-id <id> [options]",
         "  cleanup --run-id <id>",
       ].join("\n") + "\n",
     );

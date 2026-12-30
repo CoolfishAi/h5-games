@@ -64,6 +64,7 @@ Drive the live browser with the helper subcommands and stable `data-testid` / `d
 - Fill input: `node .agents/skills/verify-h5-games/scripts/control-h5-games.mjs browser fill --run-id <id> --selector "[data-testid='redeem-code-input']" --value "CF-XXXX"`
 - Read rendered text or attribute: `node .agents/skills/verify-h5-games/scripts/control-h5-games.mjs browser read --run-id <id> --selector "[data-testid='quota-remaining']"`
 - Check console and page errors: `node .agents/skills/verify-h5-games/scripts/control-h5-games.mjs browser errors --run-id <id>`
+- Sample frame rate, long tasks, and image payload: `node .agents/skills/verify-h5-games/scripts/control-h5-games.mjs browser perf --run-id <id> --duration-ms 1500 --out perf/sample.json`
 
 See [features/README.md](./features/README.md) for the full list of user journeys and stable selectors.
 

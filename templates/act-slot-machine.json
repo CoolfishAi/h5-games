@@ -1,0 +1,82 @@
+{
+  "activityId": "act-slot-machine",
+  "engineId": "slot-machine",
+  "title": "幸运老虎机 · 霓虹三连抽大奖",
+  "subtitle": "拉动幸运拉杆，三轮同图标立赢年度豪礼与现金券",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#7C3AED",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#2E1065",
+    "themeBgBottom": "#0F0728",
+    "centerButtonText": "拉杆赢大奖",
+    "cabinetAccent": "#E11D48",
+    "bgImage": "/assets/nano-banana/slot-machine-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费老虎机拉杆抽奖机会。",
+      "2. 点击右侧红色拉杆或下方主按钮即可启动三轮霓虹转轴。",
+      "3. 抽奖结果由服务端权威落点判定，三连同奖品立获对应好礼。"
+    ]
+  },
+  "share": {
+    "title": "幸运老虎机 · 拉杆三连赢大礼",
+    "description": "每日 5 次霓虹拉杆，降噪耳机与定制礼盒等你带走！",
+    "imageUrl": "/assets/saas/cover-slot-machine.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "slot-prize-earbuds",
+      "kind": "lead_capture",
+      "name": "头奖 降噪蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 8,
+      "totalStock": 5,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "slot-prize-vip",
+      "kind": "redeem_code",
+      "name": "年度黑金 VIP 会员卡",
+      "imageUrl": "/assets/nano-banana/prize-vip.jpg",
+      "weight": 18,
+      "totalStock": 25,
+      "instructions": "复制兑换码在会员中心激活年度黑金权益",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "slot-prize-voucher",
+      "kind": "redeem_code",
+      "name": "50 元无门槛代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 28,
+      "totalStock": 60,
+      "instructions": "结算页输入兑换码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "slot-prize-coffee",
+      "kind": "redeem_code",
+      "name": "现磨美式咖啡通兑券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 26,
+      "totalStock": 80,
+      "instructions": "凭券码至合作门店核销现磨咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "slot-prize-miss",
+      "kind": "none",
+      "name": "幸运加倍 · 再接再厉",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 20
+    }
+  ],
+  "engineParams": {
+    "spinDurationMs": 2200
+  }
+}

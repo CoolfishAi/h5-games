@@ -1,0 +1,74 @@
+{
+  "activityId": "act-merge-2048",
+  "engineId": "merge-2048",
+  "title": "2048 合成挑战 · 益智赢好礼",
+  "subtitle": "上下左右滑动合成相同数字，冲刺 256 拿 +100 里程碑加分，满 80 分抽好礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0284C7",
+    "accentColor": "#F59E0B",
+    "themeBgTop": "#BAE6FD",
+    "themeBgBottom": "#FDE68A",
+    "bgImage": "/assets/nano-banana/merge-2048-stage-bg.jpg",
+    "boardBg": "#FEF3C7",
+    "tileAccent": "#F97316"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 80,
+    "gameDurationSec": 45,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次益智挑战机会（每日 00:00 北京时间重置）。",
+      "2. 45 秒内滑动或点击方向键合成相同数字，首次合出 256 额外赠送 100 里程碑分。",
+      "3. 单局得分满 80 分即可解锁抽奖，保温杯礼盒与无门槛神券等你来拿！"
+    ]
+  },
+  "share": {
+    "title": "2048 合成挑战 · 45秒冲刺 256 抽大奖",
+    "description": "经典 4×4 数字益智合成赛，冲刺 256 立得 +100 奖励分，满80分即抽奖！",
+    "imageUrl": "/assets/saas/cover-merge-2048.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "m2-prize-thermos",
+      "kind": "lead_capture",
+      "name": "智趣鎏金保温杯礼盒",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 12,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "m2-prize-voucher",
+      "kind": "redeem_code",
+      "name": "30 元全场无门槛券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "下单输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "m2-prize-milktea",
+      "kind": "redeem_code",
+      "name": "原叶轻乳茶免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 32,
+      "totalStock": 90,
+      "instructions": "门店出示券码兑换轻乳茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "m2-prize-miss",
+      "kind": "none",
+      "name": "脑力再接再厉",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 30
+    }
+  ],
+  "engineParams": {
+    "targetTile": 256
+  }
+}

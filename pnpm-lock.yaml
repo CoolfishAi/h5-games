@@ -57,12 +57,21 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../packages/contract
+      '@h5-games/game-claw-crane':
+        specifier: workspace:*
+        version: link:../../packages/games/claw-crane
+      '@h5-games/game-dice-bobing':
+        specifier: workspace:*
+        version: link:../../packages/games/dice-bobing
       '@h5-games/game-falling-catch':
         specifier: workspace:*
         version: link:../../packages/games/falling-catch
       '@h5-games/game-flip-card':
         specifier: workspace:*
         version: link:../../packages/games/flip-card
+      '@h5-games/game-fortune-stick':
+        specifier: workspace:*
+        version: link:../../packages/games/fortune-stick
       '@h5-games/game-gashapon':
         specifier: workspace:*
         version: link:../../packages/games/gashapon
@@ -72,12 +81,33 @@ importers:
       '@h5-games/game-grid-lottery':
         specifier: workspace:*
         version: link:../../packages/games/grid-lottery
+      '@h5-games/game-match-three':
+        specifier: workspace:*
+        version: link:../../packages/games/match-three
+      '@h5-games/game-merge-2048':
+        specifier: workspace:*
+        version: link:../../packages/games/merge-2048
+      '@h5-games/game-money-count':
+        specifier: workspace:*
+        version: link:../../packages/games/money-count
+      '@h5-games/game-piano-tiles':
+        specifier: workspace:*
+        version: link:../../packages/games/piano-tiles
       '@h5-games/game-quiz-standard':
         specifier: workspace:*
         version: link:../../packages/games/quiz-standard
       '@h5-games/game-scratch-card':
         specifier: workspace:*
         version: link:../../packages/games/scratch-card
+      '@h5-games/game-shake-gift':
+        specifier: workspace:*
+        version: link:../../packages/games/shake-gift
+      '@h5-games/game-slot-machine':
+        specifier: workspace:*
+        version: link:../../packages/games/slot-machine
+      '@h5-games/game-whack-mole':
+        specifier: workspace:*
+        version: link:../../packages/games/whack-mole
       '@h5-games/game-wheel-lottery':
         specifier: workspace:*
         version: link:../../packages/games/wheel-lottery
@@ -138,6 +168,35 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  packages/games/claw-crane:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/dice-bobing:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   packages/games/falling-catch:
     dependencies:
       '@h5-games/canvas-kit':
@@ -155,6 +214,19 @@ importers:
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
   packages/games/flip-card:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/fortune-stick:
     dependencies:
       '@h5-games/contract':
         specifier: workspace:*
@@ -206,6 +278,58 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  packages/games/match-three:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/merge-2048:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/money-count:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/piano-tiles:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   packages/games/quiz-standard:
     dependencies:
       '@h5-games/contract':
@@ -224,6 +348,45 @@ importers:
       '@h5-games/canvas-kit':
         specifier: workspace:*
         version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/shake-gift:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/slot-machine:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/whack-mole:
+    dependencies:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract

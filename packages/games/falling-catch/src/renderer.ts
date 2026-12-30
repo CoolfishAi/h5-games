@@ -125,9 +125,10 @@ function drawGoodItemVector(
   const halfW = item.width / 2;
   const halfH = item.height / 2;
 
-  ctx.shadowColor = "rgba(0, 0, 0, 0.32)";
-  ctx.shadowBlur = 14;
-  ctx.shadowOffsetY = 6;
+  // Lightweight offset drop shadow instead of CPU shadowBlur
+  drawRoundedRectPath(ctx, -halfW, -halfH + 5, item.width, item.height, 14);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+  ctx.fill();
 
   // Main festive envelope / gift body
   drawRoundedRectPath(ctx, -halfW, -halfH, item.width, item.height, 14);
@@ -139,8 +140,6 @@ function drawGoodItemVector(
   ctx.lineWidth = 3;
   ctx.strokeStyle = "#FFD166";
   ctx.stroke();
-
-  ctx.shadowColor = "transparent";
 
   // Golden top flap arc
   ctx.beginPath();

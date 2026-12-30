@@ -1,0 +1,80 @@
+{
+  "activityId": "act-whack-mole",
+  "engineId": "whack-mole",
+  "title": "欢乐打地鼠 · 20 秒极速连击赛",
+  "subtitle": "敲中萌鼠 +10、皇冠金鼠 +25，避开尖刺头盔，满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#16A34A",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#38BDF8",
+    "themeBgBottom": "#15803D",
+    "bgImage": "/assets/nano-banana/whack-mole-stage-bg.jpg",
+    "moleImage": "/assets/nano-banana/sprite-mole-normal.png",
+    "goldenMoleImage": "/assets/nano-banana/sprite-mole-golden.png",
+    "hazardMoleImage": "/assets/nano-banana/sprite-mole-hazard.png",
+    "malletImage": ""
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 20,
+    "rulesText": [
+      "1. 每局限时 20 秒，敲中普通地鼠得 10 分，皇冠金鼠得 25 分。",
+      "2. 误敲尖刺头盔地鼠扣 15 分并中断连击（最低扣至 0 分）。",
+      "3. 单局得分满 60 分即可解锁赛后幸运抽奖，冲击高分榜赢好礼。"
+    ]
+  },
+  "share": {
+    "title": "欢乐打地鼠 · 20 秒手速连击赢大奖",
+    "description": "满 60 分解锁幸运抽奖，定制礼盒与潮玩手办等你来赢！",
+    "imageUrl": "/assets/saas/cover-whack-mole.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "wm-prize-figure",
+      "kind": "lead_capture",
+      "name": "高分头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 12,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "wm-prize-milktea",
+      "kind": "redeem_code",
+      "name": "元气鲜果茶免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 30,
+      "totalStock": 60,
+      "instructions": "门店出示券码兑换鲜果茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "wm-prize-voucher",
+      "kind": "redeem_code",
+      "name": "20 元草地嘉年华立减券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 36,
+      "totalStock": 80,
+      "instructions": "下单输入兑换码立减 20 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "wm-prize-miss",
+      "kind": "none",
+      "name": "手速惊人 · 下局再冲",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 22
+    }
+  ],
+  "engineParams": {
+    "gridSize": 9,
+    "molePoints": 10,
+    "goldenPoints": 25,
+    "hazardPenalty": 15,
+    "spawnIntervalMs": 650
+  }
+}

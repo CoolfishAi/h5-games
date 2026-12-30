@@ -1,0 +1,79 @@
+{
+  "activityId": "act-claw-crane",
+  "engineId": "claw-crane",
+  "title": "欢乐娃娃机 · 萌偶随心抓",
+  "subtitle": "看准天车位置点击下爪，抓中锦鲤 +30、萌熊 +15，满 30 分抽好礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#2563EB",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#60A5FA",
+    "themeBgBottom": "#1E3A8A",
+    "bgImage": "/assets/nano-banana/claw-crane-stage-bg.jpg",
+    "plushBearImage": "/assets/nano-banana/sprite-plush-bear.png",
+    "plushKoiImage": "/assets/nano-banana/sprite-plush-koi.png",
+    "plushStarImage": "/assets/nano-banana/sprite-plush-star.png",
+    "clawImage": ""
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 30,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费抓娃娃机会（每日 00:00 北京时间重置）。",
+      "2. 天车自动左右往复移动，轻点屏幕或按空格键一键下爪抓取萌偶。",
+      "3. 锦鲤玩偶 +30 分、泰迪熊 +15 分、星星抱枕 +10 分，满 30 分立即解锁抽奖！"
+    ]
+  },
+  "share": {
+    "title": "欢乐娃娃机 · 30秒萌偶抓不停",
+    "description": "60fps 真实抓娃娃体验，锦鲤玩偶 +30 分，满30分立抽限定潮玩！",
+    "imageUrl": "/assets/saas/cover-claw-crane.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "cc-prize-figure",
+      "kind": "lead_capture",
+      "name": "限定潮玩公仔盲盒",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 12,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "cc-prize-cinema",
+      "kind": "redeem_code",
+      "name": "双人观影通兑券",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "合作影城兑换 2 张观影券",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cc-prize-milktea",
+      "kind": "redeem_code",
+      "name": "人气鲜奶茶免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 32,
+      "totalStock": 90,
+      "instructions": "门店出示券码兑换鲜奶茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cc-prize-miss",
+      "kind": "none",
+      "name": "再来一局抓萌偶",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 30
+    }
+  ],
+  "engineParams": {
+    "bearPoints": 15,
+    "koiPoints": 30,
+    "starPoints": 10,
+    "trolleySpeed": 280
+  }
+}

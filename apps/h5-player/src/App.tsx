@@ -88,11 +88,11 @@ export function App() {
       createGameApiClient({
         baseUrl: "",
         getHeaders: async () => {
-          const auth = await hostBridge.authenticate(selectedActivityId);
+          const auth = await hostBridge.authenticate(DEFAULT_ACTIVITY_ID);
           return buildParticipantHeaders(hostBridge, auth);
         },
       }),
-    [hostBridge, selectedActivityId],
+    [hostBridge],
   );
 
   const fetchActivities = useCallback(async (): Promise<void> => {

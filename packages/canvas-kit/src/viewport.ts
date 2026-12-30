@@ -54,7 +54,7 @@ export interface CanvasTransformTarget {
 
 const DEFAULT_LOGICAL_WIDTH = 750;
 const DEFAULT_LOGICAL_HEIGHT = 1334;
-const DEFAULT_MAX_DPR = 3;
+const DEFAULT_MAX_DPR = 2;
 
 function readDefaultDpr(): number {
   if (typeof window !== "undefined" && Number.isFinite(window.devicePixelRatio)) {

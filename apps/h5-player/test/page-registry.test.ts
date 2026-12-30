@@ -136,57 +136,34 @@ describe("resolvePageEntry", () => {
     expect(matched).toBeNull();
   });
 
-  it("auto-discovers all 10 real Wave 1 + Wave 2 game pages via Vite glob", () => {
-    expect(REGISTERED_GAME_PAGES).toHaveLength(10);
-    expect(
-      resolvePageEntry(REGISTERED_GAME_PAGES, {
-        activityId: "act-spring-wheel",
-      })?.meta.pageId,
-    ).toBe("wheel");
-    expect(
-      resolvePageEntry(REGISTERED_GAME_PAGES, {
-        activityId: "act-nine-grid",
-      })?.meta.pageId,
-    ).toBe("nine-grid");
-    expect(
-      resolvePageEntry(REGISTERED_GAME_PAGES, {
-        activityId: "act-mystery-blindbox",
-      })?.meta.pageId,
-    ).toBe("blindbox");
-    expect(
-      resolvePageEntry(REGISTERED_GAME_PAGES, {
-        activityId: "act-lucky-scratch",
-      })?.meta.pageId,
-    ).toBe("scratch");
-    expect(
-      resolvePageEntry(REGISTERED_GAME_PAGES, {
-        activityId: "act-redpacket-rain",
-      })?.meta.pageId,
-    ).toBe("redpacket-rain");
-    expect(
-      resolvePageEntry(REGISTERED_GAME_PAGES, {
-        activityId: "act-midautumn-mooncake",
-      })?.meta.pageId,
-    ).toBe("mooncake-rain");
-    expect(
-      resolvePageEntry(REGISTERED_GAME_PAGES, {
-        activityId: "act-knowledge-quiz",
-      })?.meta.pageId,
-    ).toBe("quiz");
-    expect(
-      resolvePageEntry(REGISTERED_GAME_PAGES, {
-        activityId: "act-golden-egg",
-      })?.meta.pageId,
-    ).toBe("golden-egg");
-    expect(
-      resolvePageEntry(REGISTERED_GAME_PAGES, {
-        activityId: "act-flip-card",
-      })?.meta.pageId,
-    ).toBe("flip-card");
-    expect(
-      resolvePageEntry(REGISTERED_GAME_PAGES, {
-        activityId: "act-gashapon",
-      })?.meta.pageId,
-    ).toBe("gashapon");
+  it("auto-discovers all 20 real Wave 1–4 game pages via Vite glob", () => {
+    expect(REGISTERED_GAME_PAGES).toHaveLength(20);
+    const expected: readonly [string, string][] = [
+      ["act-spring-wheel", "wheel"],
+      ["act-nine-grid", "nine-grid"],
+      ["act-mystery-blindbox", "blindbox"],
+      ["act-lucky-scratch", "scratch"],
+      ["act-redpacket-rain", "redpacket-rain"],
+      ["act-midautumn-mooncake", "mooncake-rain"],
+      ["act-knowledge-quiz", "quiz"],
+      ["act-golden-egg", "golden-egg"],
+      ["act-flip-card", "flip-card"],
+      ["act-gashapon", "gashapon"],
+      ["act-slot-machine", "slot-machine"],
+      ["act-shake-gift", "shake-gift"],
+      ["act-fortune-stick", "fortune-stick"],
+      ["act-dice-bobing", "dice-bobing"],
+      ["act-whack-mole", "whack-mole"],
+      ["act-money-count", "money-count"],
+      ["act-claw-crane", "claw-crane"],
+      ["act-piano-tiles", "piano-tiles"],
+      ["act-merge-2048", "merge-2048"],
+      ["act-match-three", "match-three"],
+    ];
+    for (const [activityId, pageId] of expected) {
+      expect(
+        resolvePageEntry(REGISTERED_GAME_PAGES, { activityId })?.meta.pageId,
+      ).toBe(pageId);
+    }
   });
 });

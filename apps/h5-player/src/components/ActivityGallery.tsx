@@ -1,12 +1,21 @@
 import { useMemo, useState } from "react";
 import {
+  Banknote,
   Brain,
+  Candy,
+  Coins,
   Dices,
   Egg,
   Flame,
+  Gamepad2,
   Gift,
+  Grid2x2,
+  Hammer,
   LayoutGrid,
   Layers,
+  Music,
+  ScrollText,
+  Smartphone,
   Sparkles,
   Ticket,
 } from "lucide-react";
@@ -47,20 +56,34 @@ const CATEGORIES = [
 
 const HOT_KEYWORDS = [
   "大转盘",
+  "老虎机",
+  "摇一摇",
+  "上上签",
+  "博饼",
+  "打地鼠",
+  "数钱",
+  "娃娃机",
+  "白块儿",
+  "2048",
+  "消消乐",
   "砸金蛋",
   "翻牌",
   "扭蛋机",
-  "红包雨",
-  "中秋月饼",
-  "盲盒",
-  "刮刮乐",
-  "知识竞答",
-  "九宫格",
 ] as const;
 
 const ENGINE_FILTERS = [
   { id: "all", label: "全部引擎", icon: null },
   { id: "wheel-lottery", label: "幸运大转盘", icon: Dices },
+  { id: "slot-machine", label: "幸运老虎机", icon: Coins },
+  { id: "shake-gift", label: "摇一摇送礼", icon: Smartphone },
+  { id: "fortune-stick", label: "幸运上上签", icon: ScrollText },
+  { id: "dice-bobing", label: "博饼掷骰", icon: Dices },
+  { id: "whack-mole", label: "欢乐打地鼠", icon: Hammer },
+  { id: "money-count", label: "手速数钱", icon: Banknote },
+  { id: "claw-crane", label: "欢乐娃娃机", icon: Gamepad2 },
+  { id: "piano-tiles", label: "别踩白块儿", icon: Music },
+  { id: "merge-2048", label: "2048 合成", icon: Grid2x2 },
+  { id: "match-three", label: "疯狂消消乐", icon: Candy },
   { id: "golden-egg", label: "幸运砸金蛋", icon: Egg },
   { id: "flip-card", label: "好运翻牌", icon: Layers },
   { id: "gashapon", label: "幸运扭蛋机", icon: Sparkles },
@@ -284,6 +307,7 @@ export function ActivityGallery(props: ActivityGalleryProps) {
                       src={visual.coverUrl}
                       alt={activity.title}
                       loading="lazy"
+                      decoding="async"
                     />
                     <span className="saas-card-engine-pill">{label}</span>
                     <span className="saas-card-status-dot">
@@ -342,6 +366,7 @@ export function ActivityGallery(props: ActivityGalleryProps) {
                     src={card.coverUrl}
                     alt={card.title}
                     loading="lazy"
+                    decoding="async"
                   />
                   <span className="saas-card-engine-pill">{card.engineTag}</span>
                   <div className="saas-card-hover-cta">

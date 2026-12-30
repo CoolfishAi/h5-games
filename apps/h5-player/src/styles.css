@@ -226,7 +226,7 @@ body,
   padding: 8px 16px;
   border-radius: var(--radius-pill);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.14s ease;
   white-space: nowrap;
 }
 
@@ -255,7 +255,7 @@ body,
   font-weight: 700;
   padding: 8px 18px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.14s ease;
   white-space: nowrap;
 }
 
@@ -326,11 +326,10 @@ body,
   display: inline-block;
   padding: 4px 14px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.24);
   color: var(--color-text-inverse);
   font-size: 12px;
   font-weight: 700;
-  backdrop-filter: blur(4px);
 }
 
 .saas-hero-title {
@@ -452,7 +451,7 @@ body,
   border-radius: var(--radius-pill);
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.14s ease;
 }
 
 .saas-cat-tab:hover {
@@ -499,7 +498,7 @@ body,
   padding: 7px 14px;
   border-radius: var(--radius-pill);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.14s ease;
 }
 
 .saas-filter-chip:hover {
@@ -543,6 +542,8 @@ body,
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 380px;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
@@ -599,11 +600,10 @@ body,
   z-index: 2;
   padding: 4px 9px;
   border-radius: var(--radius-pill);
-  background: rgba(17, 24, 39, 0.65);
+  background: rgba(17, 24, 39, 0.78);
   color: var(--color-text-inverse);
   font-size: 10px;
   font-weight: 700;
-  backdrop-filter: blur(4px);
 }
 
 .saas-card-status-dot {
@@ -779,7 +779,7 @@ body,
   padding: 6px 14px;
   border-radius: var(--radius-pill);
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.14s ease;
 }
 
 .app-switch-chip:hover {
@@ -1025,7 +1025,7 @@ body,
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.14s ease;
 }
 
 .app-preset-btn:hover {

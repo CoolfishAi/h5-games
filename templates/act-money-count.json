@@ -1,0 +1,75 @@
+{
+  "activityId": "act-money-count",
+  "engineId": "money-count",
+  "title": "手速数钱 · 15秒狂飙赢大奖",
+  "subtitle": "向上狂滑或连点极速数钞，15 秒满 100 分立即抽现金券与礼盒",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#DC2626",
+    "accentColor": "#F59E0B",
+    "themeBgTop": "#FEF3C7",
+    "themeBgBottom": "#991B1B",
+    "bgImage": "/assets/nano-banana/money-count-stage-bg.jpg",
+    "banknoteImage": "/assets/nano-banana/prop-banknote-100.png",
+    "billLabel": "壹佰圆"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 100,
+    "gameDurationSec": 15,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次挑战机会（每日 00:00 北京时间重置）。",
+      "2. 在 15 秒倒计时内向上滑动或连续点击数钱，每数 1 张钞票得 10 分。",
+      "3. 单局得分满 100 分即可解锁抽奖，奖品实时发放并可前往“我的奖品”核销。"
+    ]
+  },
+  "share": {
+    "title": "手速数钱大挑战 · 15秒狂飙抽好礼",
+    "description": "15秒极速数钱，手速越快分数越高，满100分马上抽大奖！",
+    "imageUrl": "/assets/saas/cover-money-count.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "mc-prize-giftbox",
+      "kind": "lead_capture",
+      "name": "金钞达人 豪华定制礼盒",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "mc-prize-voucher",
+      "kind": "redeem_code",
+      "name": "50 元购物无门槛神券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "下单输入兑换码立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "mc-prize-coffee",
+      "kind": "redeem_code",
+      "name": "精品咖啡通兑券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 34,
+      "totalStock": 90,
+      "instructions": "门店出示券码兑换精品咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "mc-prize-miss",
+      "kind": "none",
+      "name": "手速再接再厉",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 30
+    }
+  ],
+  "engineParams": {
+    "pointsPerNote": 10,
+    "minSwipePx": 28
+  }
+}

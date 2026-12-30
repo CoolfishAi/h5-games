@@ -1,0 +1,82 @@
+{
+  "activityId": "act-fortune-stick",
+  "engineId": "fortune-stick",
+  "title": "幸运上上签 · 国风祈福抽好礼",
+  "subtitle": "诚心摇动国风竹签筒，求上上签赢香薰礼盒与茶饮券",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#DC2626",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#B91C1C",
+    "themeBgBottom": "#450A0A",
+    "centerButtonText": "摇一摇求上上签",
+    "bgImage": "/assets/nano-banana/fortune-stick-stage-bg.jpg",
+    "cylinderImage": "/assets/nano-banana/prop-fortune-cylinder.png",
+    "stickImage": ""
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日可诚心摇签 5 次，每次随机跃出吉签与好运礼遇。",
+      "2. 抽中「上上签」即刻发放实体礼盒登记资格或专属兑换码。",
+      "3. 奖品记录可在「我的奖品」随时查看与核销。"
+    ]
+  },
+  "share": {
+    "title": "幸运上上签 · 测测你的今日运势",
+    "description": "摇一摇求上上签，轻奢香薰礼盒与饮品免单券等你带走！",
+    "imageUrl": "/assets/saas/cover-fortune-stick.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "fs-prize-aroma",
+      "kind": "lead_capture",
+      "name": "上上签 轻奢翡翠香薰礼盒",
+      "imageUrl": "/assets/nano-banana/prize-aroma.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "fs-prize-thermos",
+      "kind": "lead_capture",
+      "name": "大吉签 鎏金保温杯礼盒",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 16,
+      "totalStock": 12,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "fs-prize-milktea",
+      "kind": "redeem_code",
+      "name": "桃花签 国风原叶奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 28,
+      "totalStock": 60,
+      "instructions": "到店出示兑换码免费领取原叶鲜奶茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fs-prize-voucher",
+      "kind": "redeem_code",
+      "name": "鸿运签 20 元无门槛券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 80,
+      "instructions": "结算页输入券码立减 20 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fs-prize-miss",
+      "kind": "none",
+      "name": "平安签 · 岁岁安康",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 20
+    }
+  ],
+  "engineParams": {
+    "shakeDurationMs": 1200
+  }
+}

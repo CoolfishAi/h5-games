@@ -20,6 +20,7 @@ import {
   WHEEL_BUTTON_RADIUS,
   WHEEL_CENTER_X,
   WHEEL_CENTER_Y,
+  createWheelRenderCache,
   renderWheelCanvas,
 } from "./renderer.js";
 
@@ -114,10 +115,21 @@ export const wheelLotteryModule: GameModule = {
       scaler.applyToCanvas(canvas, ctx, width, height, dpr);
     };
 
+    const renderCache = createWheelRenderCache();
+    let lastRenderedPhaseKey = "";
+
+    const computePhaseKey = (): string => {
+      const state = controller.getState();
+      const chaseSpeed = state.kind === "spinning" ? 11 : 2.5;
+      const bulbPhase = Math.floor(controller.getBulbClockSec() * chaseSpeed) % 2;
+      return `${state.kind}:${bulbPhase}:${buttonPressed ? 1 : 0}`;
+    };
+
     const renderFrame = (): void => {
       if (!ctx || destroyed) {
         return;
       }
+      lastRenderedPhaseKey = computePhaseKey();
       renderWheelCanvas({
         ctx,
         prizes: controller.getPrizes(),
@@ -125,6 +137,7 @@ export const wheelLotteryModule: GameModule = {
         skin,
         bulbClockSec: controller.getBulbClockSec(),
         buttonPressed,
+        cache: renderCache,
       });
     };
 
@@ -133,6 +146,10 @@ export const wheelLotteryModule: GameModule = {
         controller.step(dt);
       },
       render: () => {
+        const state = controller.getState();
+        if (state.kind !== "spinning" && computePhaseKey() === lastRenderedPhaseKey) {
+          return;
+        }
         renderFrame();
       },
     });
@@ -223,6 +240,8 @@ export const wheelLotteryModule: GameModule = {
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
         skin = resolveWheelSkin(nextSkin);
+        renderCache.diskKey = "";
+        lastRenderedPhaseKey = "";
         renderFrame();
       },
       dispatch(command: ShellCommand): void {
@@ -230,6 +249,7 @@ export const wheelLotteryModule: GameModule = {
           return;
         }
         controller.dispatch(command);
+        lastRenderedPhaseKey = "";
         if (loop.getState() === "paused") {
           loop.resume();
         }

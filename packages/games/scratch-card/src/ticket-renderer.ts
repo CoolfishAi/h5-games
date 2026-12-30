@@ -113,10 +113,11 @@ export function renderPrizeTicket(params: RenderPrizeTicketParams): void {
   const cardH = LOGICAL_HEIGHT - 40;
   const notchY = foilRect.y + foilRect.height / 2;
 
-  ctx.save();
-  ctx.shadowColor = "rgba(18, 4, 4, 0.45)";
-  ctx.shadowBlur = 24;
-  ctx.shadowOffsetY = 10;
+  // Lightweight offset shadow instead of CPU shadowBlur
+  traceNotchedTicket(ctx, cardX, cardY + 8, cardW, cardH, 28, notchY, 18);
+  ctx.fillStyle = "rgba(18, 4, 4, 0.24)";
+  ctx.fill();
+
   traceNotchedTicket(ctx, cardX, cardY, cardW, cardH, 28, notchY, 18);
   const bodyGrad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
   bodyGrad.addColorStop(0, mixHexColor(skin.themePrimary, skin.themeBgTop, 0.28));
@@ -124,7 +125,6 @@ export function renderPrizeTicket(params: RenderPrizeTicketParams): void {
   bodyGrad.addColorStop(1, mixHexColor(skin.themePrimary, skin.themeBgBottom, 0.45));
   ctx.fillStyle = bodyGrad;
   ctx.fill();
-  ctx.restore();
 
   traceNotchedTicket(ctx, cardX, cardY, cardW, cardH, 28, notchY, 18);
   ctx.lineWidth = 4;

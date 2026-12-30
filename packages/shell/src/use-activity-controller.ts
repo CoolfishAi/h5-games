@@ -128,6 +128,26 @@ export function resolveStageMountTarget(
   return attachedNode ?? legacyRefNode;
 }
 
+export function shouldPauseRuntimeForShell(
+  stateKind: ShellState["kind"],
+  kitTab: ActivityKitTab | null,
+): boolean {
+  return (
+    kitTab !== null ||
+    stateKind === "prize_result" ||
+    stateKind === "settled" ||
+    stateKind === "error"
+  );
+}
+
+export function shouldAllowLotteryDrawRequest(
+  stateKind: ShellState["kind"],
+  inFlight: boolean,
+  kitTab: ActivityKitTab | null,
+): boolean {
+  return stateKind === "ready" && !inFlight && kitTab === null;
+}
+
 export interface MountStageRuntimeParams {
   readonly container: HTMLDivElement | null;
   readonly activeModule: GameModule | null | undefined;
@@ -135,6 +155,7 @@ export interface MountStageRuntimeParams {
   readonly hostEnv: HostBridge["env"];
   readonly getMuted: () => boolean;
   readonly getLatestSkin: () => Readonly<Record<string, string>> | undefined;
+  readonly getPaused?: () => boolean;
   readonly emit: (event: GameEvent) => void;
   readonly onRuntimeMounted: (runtime: GameRuntime) => void;
   readonly onRuntimeCleared: () => void;
@@ -173,6 +194,9 @@ export function mountStageRuntime(params: MountStageRuntimeParams): () => void {
       runtime.applySkin(latestSkin);
     }
     runtime.setMuted(params.getMuted());
+    if (params.getPaused?.()) {
+      runtime.pause();
+    }
   });
 
   return () => {
@@ -199,6 +223,8 @@ export function useActivityController(
     (id) => createInitialShellState(id, false),
   );
   const [kitTab, setKitTab] = useState<ActivityKitTab | null>(null);
+  const kitTabRef = useRef<ActivityKitTab | null>(kitTab);
+  kitTabRef.current = kitTab;
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [oauthRedirectUrl, setOauthRedirectUrl] = useState<string | null>(null);
   const [stageElement, setStageElement] = useState<HTMLDivElement | null>(null);
@@ -427,7 +453,18 @@ export function useActivityController(
 
   const executeLotteryDraw = useCallback(async (): Promise<void> => {
     const current = stateRef.current;
-    if (current.kind !== "ready" || inFlightActionRef.current) {
+    if (inFlightActionRef.current || current.kind === "drawing") {
+      return;
+    }
+    if (
+      !shouldAllowLotteryDrawRequest(
+        current.kind,
+        inFlightActionRef.current,
+        kitTabRef.current,
+      ) ||
+      current.kind !== "ready"
+    ) {
+      runtimeRef.current?.reset();
       return;
     }
     if (current.data.quota.remainingPlaysToday <= 0) {
@@ -754,6 +791,8 @@ export function useActivityController(
       hostEnv: hostBridge.env,
       getMuted: () => getShellMuted(stateRef.current),
       getLatestSkin: () => getShellData(stateRef.current)?.activity.skin,
+      getPaused: () =>
+        shouldPauseRuntimeForShell(stateRef.current.kind, kitTabRef.current),
       emit: (event) => gameEventHandlerRef.current(event),
       onRuntimeMounted: (runtime) => {
         runtimeRef.current = runtime;
@@ -782,6 +821,15 @@ export function useActivityController(
   useEffect(() => {
     runtimeRef.current?.setMuted(muted);
   }, [muted]);
+
+  // Pause runtime while any shell modal is open so motion/timer triggers stay safe
+  useEffect(() => {
+    if (shouldPauseRuntimeForShell(state.kind, kitTab)) {
+      runtimeRef.current?.pause();
+    } else {
+      runtimeRef.current?.resume();
+    }
+  }, [state.kind, kitTab]);
 
   // Listen to EditorPreviewMessage over postMessage for live skin hot-reload
   useEffect(() => {
