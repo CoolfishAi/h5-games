@@ -65,6 +65,17 @@ const REDPACKET_GRAB_CSS = `
   transform: translateY(-6px) scale(1.04);
   box-shadow: 0 14px 26px rgba(42, 6, 6, 0.58), 0 0 0 2px var(--rg-accent);
 }
+.h5g-rg-env:not(.h5g-rg-img-fallback) {
+  background: transparent;
+  box-shadow: none;
+}
+.h5g-rg-env:not(.h5g-rg-img-fallback):hover {
+  transform: translateY(-6px) scale(1.05);
+  box-shadow: none;
+}
+.h5g-rg-env:not(.h5g-rg-img-fallback):hover .h5g-rg-env-img {
+  filter: drop-shadow(0 12px 20px rgba(250, 204, 21, 0.45));
+}
 .h5g-rg-env.h5g-rg-dim {
   opacity: 0.58;
 }
@@ -73,8 +84,10 @@ const REDPACKET_GRAB_CSS = `
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 16px;
+  filter: drop-shadow(0 10px 16px rgba(42, 6, 6, 0.52));
+  transition: opacity 0.25s ease, transform 0.25s ease, filter 0.2s ease;
   pointer-events: none;
 }
 .h5g-rg-env-fallback {
@@ -92,6 +105,7 @@ const REDPACKET_GRAB_CSS = `
   display: block;
 }
 .h5g-rg-flap {
+  display: none;
   position: absolute;
   top: 0;
   left: -8%;
@@ -105,15 +119,19 @@ const REDPACKET_GRAB_CSS = `
   z-index: 2;
   pointer-events: none;
 }
+.h5g-rg-env.h5g-rg-img-fallback .h5g-rg-flap {
+  display: block;
+}
 .h5g-rg-seal {
   position: relative;
   z-index: 3;
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
+  margin-top: -12px;
   border-radius: 999px;
   background: radial-gradient(circle at 34% 30%, #fef9c3 0%, var(--rg-seal) 52%, #b45309 100%);
   color: #7f1d1d;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 900;
   display: flex;
   align-items: center;
@@ -125,7 +143,7 @@ const REDPACKET_GRAB_CSS = `
 }
 .h5g-rg-num {
   position: absolute;
-  bottom: 8px;
+  bottom: 4px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 3;
@@ -214,6 +232,14 @@ const REDPACKET_GRAB_CSS = `
   transform: scale(1.06);
   box-shadow: 0 0 0 2.5px #fef08a, 0 12px 26px rgba(250, 204, 21, 0.42);
   z-index: 6;
+}
+.h5g-rg-env:not(.h5g-rg-img-fallback).h5g-rg-revealed {
+  box-shadow: none;
+  filter: drop-shadow(0 0 14px rgba(250, 204, 21, 0.65));
+}
+.h5g-rg-env:not(.h5g-rg-img-fallback).h5g-rg-revealed .h5g-rg-env-img {
+  opacity: 0.32;
+  transform: scale(0.95);
 }
 .h5g-rg-env.h5g-rg-revealed .h5g-rg-seal,
 .h5g-rg-env.h5g-rg-revealed .h5g-rg-num {

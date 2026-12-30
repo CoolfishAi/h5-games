@@ -133,7 +133,7 @@ export default function TreasureChestPage(props: GamePageProps) {
               onClick={() => void startLotteryDraw()}
             >
               <UiIcon
-                name={"ui-treasure-key" as Parameters<typeof UiIcon>[0]["name"]}
+                name="ui-treasure-key"
                 size={18}
                 className="h5p-ui-icon-inline"
               />

@@ -1,0 +1,87 @@
+import type { DrawOutcome, GameEvent, PrizeConfig, PrizeId, ShellCommand } from "@h5-games/contract";
+
+export type MagicHatPhaseState =
+  | { readonly kind: "idle"; readonly selectedIndex: number }
+  | { readonly kind: "requesting"; readonly selectedIndex: number }
+  | { readonly kind: "animating"; readonly selectedIndex: number; readonly prizeId: PrizeId | null; readonly outcome: DrawOutcome }
+  | { readonly kind: "revealed"; readonly selectedIndex: number; readonly prizeId: PrizeId | null; readonly outcome: DrawOutcome };
+
+export interface MagicHatControllerOptions {
+  readonly prizes: readonly PrizeConfig[];
+  readonly durationMs?: number;
+  readonly onEmit: (event: GameEvent) => void;
+  readonly onStateChange?: (state: MagicHatPhaseState) => void;
+}
+
+export class MagicHatController {
+  private readonly prizes: readonly PrizeConfig[];
+  private readonly durationMs: number;
+  private readonly onEmit: (event: GameEvent) => void;
+  private readonly onStateChange: ((state: MagicHatPhaseState) => void) | undefined;
+  private state: MagicHatPhaseState = { kind: "idle", selectedIndex: 2 };
+  private paused = false;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(options: MagicHatControllerOptions) {
+    this.prizes = [...options.prizes];
+    this.durationMs = Math.max(700, Math.min(3200, options.durationMs ?? 1300));
+    this.onEmit = options.onEmit;
+    this.onStateChange = options.onStateChange;
+  }
+
+  getState(): MagicHatPhaseState {
+    return this.state;
+  }
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+  }
+
+  requestDraw(selectedIndex?: number): boolean {
+    if (this.paused) return false;
+    if (this.state.kind === "requesting" || this.state.kind === "animating") return false;
+    const maxIdx = Math.max(0, this.prizes.length - 1);
+    const idx = selectedIndex !== undefined ? Math.max(0, Math.min(maxIdx, selectedIndex)) : this.state.selectedIndex;
+    this.setState({ kind: "requesting", selectedIndex: idx });
+    this.onEmit({ kind: "draw_request", source: "wheel_spin" });
+    return true;
+  }
+
+  dispatch(command: ShellCommand): boolean {
+    if (command.kind !== "reveal_draw") return false;
+    this.clearTimer();
+    const targetIdx =
+      command.outcome.kind === "win"
+        ? Math.max(0, this.prizes.findIndex((p) => command.outcome.kind === "win" && p.prizeId === command.outcome.record.prizeId))
+        : this.state.selectedIndex;
+    const safeIdx = Number.isInteger(targetIdx) && targetIdx >= 0 ? targetIdx : this.state.selectedIndex;
+    this.setState({ kind: "animating", selectedIndex: safeIdx, prizeId: command.prizeId, outcome: command.outcome });
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.setState({ kind: "revealed", selectedIndex: safeIdx, prizeId: command.prizeId, outcome: command.outcome });
+      this.onEmit({ kind: "reveal_complete", prizeId: command.prizeId });
+    }, this.durationMs);
+    return true;
+  }
+
+  reset(): void {
+    this.clearTimer();
+    this.setState({ kind: "idle", selectedIndex: 2 });
+  }
+
+  destroy(): void {
+    this.clearTimer();
+  }
+
+  private clearTimer(): void {
+    if (this.timer !== null) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+  }
+
+  private setState(next: MagicHatPhaseState): void {
+    this.state = next;
+    this.onStateChange?.(next);
+  }
+}

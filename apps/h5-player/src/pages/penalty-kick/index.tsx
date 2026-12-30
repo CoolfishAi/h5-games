@@ -125,7 +125,7 @@ export default function PenaltyKickPage(props: GamePageProps) {
                   onClick={() => void startScoreGame()}
                 >
                   <UiIcon
-                    name={"ui-soccer-ball" as Parameters<typeof UiIcon>[0]["name"]}
+                    name="ui-soccer-ball"
                     size={20}
                     className="h5p-ui-icon-inline"
                   />

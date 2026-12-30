@@ -127,7 +127,7 @@ export default function FishingJoyPage(props: GamePageProps) {
                   onClick={() => void startScoreGame()}
                 >
                   <UiIcon
-                    name={"ui-anchor-fish" as Parameters<typeof UiIcon>[0]["name"]}
+                    name="ui-anchor-fish"
                     size={20}
                     className="h5p-ui-icon-inline"
                   />

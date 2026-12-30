@@ -136,8 +136,8 @@ describe("resolvePageEntry", () => {
     expect(matched).toBeNull();
   });
 
-  it("auto-discovers all 50 real Wave 1–10 game pages via Vite glob", () => {
-    expect(REGISTERED_GAME_PAGES).toHaveLength(50);
+  it("auto-discovers all 80 real Wave 1–12 game pages via Vite glob", () => {
+    expect(REGISTERED_GAME_PAGES).toHaveLength(80);
     const expected: readonly [string, string][] = [
       ["act-spring-wheel", "wheel"],
       ["act-nine-grid", "nine-grid"],
@@ -189,6 +189,36 @@ describe("resolvePageEntry", () => {
       ["act-color-stroop", "color-stroop"],
       ["act-math-blitz", "math-blitz"],
       ["act-lucky-guess", "lucky-guess"],
+      ["act-firecracker-pop", "firecracker-pop"],
+      ["act-koi-pond", "koi-pond"],
+      ["act-candy-jar", "candy-jar"],
+      ["act-tarot-oracle", "tarot-oracle"],
+      ["act-magic-hat", "magic-hat"],
+      ["act-safe-vault", "safe-vault"],
+      ["act-pinata-bash", "pinata-bash"],
+      ["act-tea-pour", "tea-pour"],
+      ["act-flower-bloom", "flower-bloom"],
+      ["act-lucky-envelope-wall", "lucky-envelope-wall"],
+      ["act-bubble-shooter", "bubble-shooter"],
+      ["act-flappy-bird", "flappy-bird"],
+      ["act-bowling-strike", "bowling-strike"],
+      ["act-golf-putt", "golf-putt"],
+      ["act-hamster-run", "hamster-run"],
+      ["act-snake-feast", "snake-feast"],
+      ["act-duck-shoot", "duck-shoot"],
+      ["act-ice-hockey", "ice-hockey"],
+      ["act-sushi-conveyor", "sushi-conveyor"],
+      ["act-rocket-dodge", "rocket-dodge"],
+      ["act-simon-beats", "simon-beats"],
+      ["act-cup-shuffle", "cup-shuffle"],
+      ["act-stop-watch", "stop-watch"],
+      ["act-word-scramble", "word-scramble"],
+      ["act-emoji-equation", "emoji-equation"],
+      ["act-water-sort", "water-sort"],
+      ["act-mines-sweep", "mines-sweep"],
+      ["act-tetris-drop", "tetris-drop"],
+      ["act-trash-sort", "trash-sort"],
+      ["act-flag-quiz", "flag-quiz"],
     ];
     for (const [activityId, pageId] of expected) {
       expect(

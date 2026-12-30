@@ -133,7 +133,7 @@ export default function WishTreePage(props: GamePageProps) {
               onClick={() => void startLotteryDraw()}
             >
               <UiIcon
-                name={"ui-blossom-wish" as Parameters<typeof UiIcon>[0]["name"]}
+                name="ui-blossom-wish"
                 size={18}
                 className="h5p-ui-icon-inline"
               />

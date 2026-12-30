@@ -131,7 +131,7 @@ export default function LuckyCardPackPage(props: GamePageProps) {
               onClick={() => void startLotteryDraw()}
             >
               <UiIcon
-                name={"ui-card-foil" as Parameters<typeof UiIcon>[0]["name"]}
+                name="ui-card-foil"
                 size={18}
                 className="h5p-ui-icon-inline"
               />

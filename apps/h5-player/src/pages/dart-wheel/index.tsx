@@ -131,7 +131,7 @@ export default function DartWheelPage(props: GamePageProps) {
               onClick={() => void startLotteryDraw()}
             >
               <UiIcon
-                name={"ui-dart-bull" as Parameters<typeof UiIcon>[0]["name"]}
+                name="ui-dart-bull"
                 size={18}
                 className="h5p-ui-icon-inline"
               />

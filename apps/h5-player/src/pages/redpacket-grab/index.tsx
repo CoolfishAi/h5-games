@@ -138,7 +138,7 @@ export default function RedpacketGrabPage(props: GamePageProps) {
               onClick={() => void startLotteryDraw()}
             >
               <UiIcon
-                name={"ui-redpacket" as Parameters<typeof UiIcon>[0]["name"]}
+                name="ui-redpacket"
                 size={18}
                 className="h5p-ui-icon-inline"
               />
