@@ -1,0 +1,89 @@
+{
+  "activityId": "act-ring-toss",
+  "engineId": "ring-toss",
+  "title": "庙会套圈圈 · 游园灯会套好礼",
+  "subtitle": "瞄准庙会红金展台抛出幸运彩环，套中即领节日好礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#DC2626",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#7F1D1D",
+    "themeBgBottom": "#2A0A0A",
+    "centerButtonText": "抛环套好礼",
+    "ringImage": "/assets/nano-banana/prop-toss-ring.png",
+    "boothAccent": "#F59E0B",
+    "bgImage": "/assets/nano-banana/ring-toss-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位游客每日享有 5 次免费庙会套圈机会。",
+      "2. 点击展台上的心仪礼盒、彩环或下方主按钮即可抛圈。",
+      "3. 抽奖结果由服务端权威结算，套中奖品后可在我的奖品中查看核销。"
+    ]
+  },
+  "share": {
+    "title": "庙会套圈圈 · 游园灯会套好礼",
+    "description": "红金庙会游园会，每日 5 环套走中秋礼盒、香薰与奶茶券！",
+    "imageUrl": "/assets/saas/cover-ring-toss.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "rt-prize-giftbox",
+      "kind": "lead_capture",
+      "name": "一等奖 庙会定制礼盒",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "rt-prize-aroma",
+      "kind": "lead_capture",
+      "name": "二等奖 国风香薰礼赞",
+      "imageUrl": "/assets/nano-banana/prize-aroma.jpg",
+      "weight": 14,
+      "totalStock": 12,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "rt-prize-cinema",
+      "kind": "redeem_code",
+      "name": "三等奖 电影通兑票",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 24,
+      "totalStock": 45,
+      "instructions": "在合作影院购票页输入兑换码抵扣",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "rt-prize-milktea",
+      "kind": "redeem_code",
+      "name": "四等奖 招牌奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 28,
+      "totalStock": 80,
+      "instructions": "凭券码到店核销招牌饮品 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "rt-prize-miss-1",
+      "kind": "none",
+      "name": "擦边而过 · 再套一环",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    },
+    {
+      "prizeId": "rt-prize-miss-2",
+      "kind": "none",
+      "name": "游园福气 · 下次必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 12
+    }
+  ],
+  "engineParams": {
+    "tossDurationMs": 1300
+  }
+}
