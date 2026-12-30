@@ -350,14 +350,23 @@ describe("createCanvasStage", () => {
 
     const downPoints: Array<{ x: number; y: number }> = [];
     const keys: string[] = [];
+    let resizeCalls = 0;
     const stage = createCanvasStage({
       container: fakeContainer as unknown as HTMLElement,
       logicalWidth: 750,
       logicalHeight: 1334,
       ariaLabel: "测试画布",
+      onResize: () => {
+        resizeCalls += 1;
+        stage.applyTransform();
+      },
       onPointerDown: (pt) => downPoints.push(pt),
       onKeyDown: (ev) => keys.push(ev.key),
     });
+
+    expect(resizeCalls).toBe(0);
+    stage.syncSize();
+    expect(resizeCalls).toBe(1);
 
     expect(fakeCanvas.attrs.get("aria-label")).toBe("测试画布");
     expect(fakeCanvas.width).toBe(750);

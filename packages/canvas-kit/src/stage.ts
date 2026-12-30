@@ -88,7 +88,7 @@ export function createCanvasStage(
     readSafeDpr(win),
   );
 
-  const syncSize = (): ViewportTransform => {
+  const syncSize = (notifyResize = true): ViewportTransform => {
     const rect = container.getBoundingClientRect();
     const cssWidth = Math.max(
       1,
@@ -108,7 +108,9 @@ export function createCanvasStage(
       canvas.style.width = `${lastTransform.cssWidth}px`;
       canvas.style.height = `${lastTransform.cssHeight}px`;
     }
-    options.onResize?.(lastTransform);
+    if (notifyResize) {
+      options.onResize?.(lastTransform);
+    }
     return lastTransform;
   };
 
@@ -207,7 +209,7 @@ export function createCanvasStage(
     win.addEventListener("resize", handleWindowResize);
   }
 
-  syncSize();
+  syncSize(false);
 
   return {
     canvas,
@@ -216,7 +218,7 @@ export function createCanvasStage(
     getTransform(): ViewportTransform {
       return lastTransform;
     },
-    syncSize,
+    syncSize: () => syncSize(true),
     applyTransform,
     clientToLogical,
     destroy(): void {
