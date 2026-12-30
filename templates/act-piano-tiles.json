@@ -1,0 +1,75 @@
+{
+  "activityId": "act-piano-tiles",
+  "engineId": "piano-tiles",
+  "title": "别踩白块儿 · 霓虹节奏挑战",
+  "subtitle": "20 秒极速音律连击，踩准音块 +10、每 5 连击再加 5 分，满 80 分抽好礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#6366F1",
+    "accentColor": "#38BDF8",
+    "themeBgTop": "#C4B5FD",
+    "themeBgBottom": "#3B82F6",
+    "bgImage": "/assets/nano-banana/piano-tiles-stage-bg.jpg",
+    "tileColor": "#1E1B4B",
+    "wrongFlashColor": "#EF4444"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 80,
+    "gameDurationSec": 20,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费挑战机会（每日 00:00 北京时间重置）。",
+      "2. 点击最底行高亮音块推进旋律（桌面支持 D/F/J/K 键），误点白块扣 10 分并重置连击。",
+      "3. 20 秒内满 80 分即可解锁抽奖，赢取降噪耳机与通兑好礼！"
+    ]
+  },
+  "share": {
+    "title": "别踩白块儿 · 20秒指尖音律赛",
+    "description": "4 轨极速音块连击，满 80 分即可抽奖赢降噪耳机与 VIP 季卡！",
+    "imageUrl": "/assets/saas/cover-piano-tiles.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "pt-prize-earbuds",
+      "kind": "lead_capture",
+      "name": "节奏大师 降噪蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "pt-prize-vip",
+      "kind": "redeem_code",
+      "name": "年度音乐黑金 VIP 季卡",
+      "imageUrl": "/assets/nano-banana/prize-vip.jpg",
+      "weight": 25,
+      "totalStock": 60,
+      "instructions": "凭兑换码激活黑金 VIP 季卡",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pt-prize-coffee",
+      "kind": "redeem_code",
+      "name": "现磨拿铁通兑券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 35,
+      "totalStock": 90,
+      "instructions": "门店出示券码兑换现磨拿铁 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pt-prize-miss",
+      "kind": "none",
+      "name": "节奏再接再厉",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 30
+    }
+  ],
+  "engineParams": {
+    "pointsPerTile": 10,
+    "wrongTilePenalty": 10
+  }
+}
