@@ -2183,3 +2183,95 @@ body,
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================
+   Unified Light SaaS Component Library Polish (shadcn/ui-inspired)
+   ========================================== */
+:root {
+  --ui-ring: 0 0 0 3px rgba(40, 111, 245, 0.2);
+  --ui-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ui-hairline: 1px solid #e2e8f0;
+  --ui-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --ui-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+  --ui-shadow-md: 0 10px 26px rgba(15, 23, 42, 0.1);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-ring);
+}
+
+.app-btn,
+.app-nav-item,
+.app-auth-pill,
+.app-switch-chip,
+.saas-filter-chip,
+.saas-cat-tab,
+.app-card-open-btn,
+.app-skin-toggle {
+  transition:
+    transform 0.14s var(--ui-ease),
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.app-btn:active:not(:disabled),
+.app-auth-pill:active:not(:disabled),
+.app-card-open-btn:active:not(:disabled),
+.saas-filter-chip:active:not(:disabled),
+.app-switch-chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.app-activity-card,
+.saas-case-card,
+.saas-pricing-card,
+.saas-qr-helper-card,
+.app-verify-banner {
+  border: var(--ui-hairline);
+  box-shadow: var(--ui-shadow-xs);
+  transition:
+    transform 0.2s var(--ui-ease),
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.app-activity-card:hover,
+.saas-case-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: var(--ui-shadow-md);
+}
+
+.app-card-heat,
+.saas-trust-val,
+.app-verify-code {
+  font-variant-numeric: tabular-nums;
+}
+
+.app-drawer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: var(--ui-hairline);
+  transition: background-color 0.15s ease, transform 0.12s var(--ui-ease);
+}
+
+.app-drawer-close:active {
+  transform: scale(0.92);
+}
+
+.saas-floating-bar {
+  border: var(--ui-hairline);
+  box-shadow: var(--ui-shadow-md);
+}
+
+.saas-floating-btn {
+  gap: 4px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}

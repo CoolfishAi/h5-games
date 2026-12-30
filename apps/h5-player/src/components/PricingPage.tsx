@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Check } from "lucide-react";
 import type { WorkbenchView } from "../saas-assets.js";
 
 export interface PricingPageProps {
@@ -238,7 +239,10 @@ export function PricingPage(props: PricingPageProps) {
                 </button>
                 <ul className="saas-pricing-feats">
                   {tier.features.map((feat) => (
-                    <li key={feat}>✓ {feat}</li>
+                    <li key={feat} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <Check size={14} strokeWidth={2.5} color="#10b981" style={{ flexShrink: 0 }} aria-hidden="true" />
+                      <span>{feat}</span>
+                    </li>
                   ))}
                 </ul>
               </article>

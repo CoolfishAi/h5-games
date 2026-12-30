@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ArrowRight, Star } from "lucide-react";
 import { parseActivityId, type ActivityId } from "@h5-games/contract";
 import { assetUrl } from "../asset-url.js";
 
@@ -169,8 +170,9 @@ export function CustomerCasesPage(props: CustomerCasesPageProps) {
               />
             </div>
             <div className="saas-spotlight-body">
-              <span className="app-desk-kicker" style={{ alignSelf: "flex-start", marginBottom: 0 }}>
-                ★ 标杆案例 · 连锁现磨咖啡春季大促
+              <span className="app-desk-kicker" style={{ alignSelf: "flex-start", marginBottom: 0, display: "inline-flex", alignItems: "center", gap: 5 }}>
+                <Star size={13} strokeWidth={2.4} fill="currentColor" aria-hidden="true" />
+                标杆案例 · 连锁现磨咖啡春季大促
               </span>
               <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>
                 某知名连锁咖啡品牌：春季大转盘 7 天裂变 18.6 万新客
@@ -201,7 +203,7 @@ export function CustomerCasesPage(props: CustomerCasesPageProps) {
                     props.onSelectActivity(parseActivityId("act-spring-wheel"))
                   }
                 >
-                  一键复用「幸运大转盘」同款模板 →
+                  一键复用「幸运大转盘」同款模板 <ArrowRight size={15} strokeWidth={2.2} style={{ display: "inline", verticalAlign: "-3px", marginLeft: 2 }} />
                 </button>
               </div>
             </div>
@@ -258,7 +260,7 @@ export function CustomerCasesPage(props: CustomerCasesPageProps) {
                       }}
                       onClick={() => props.onSelectActivity(item.activityId)}
                     >
-                      复用同款模板 →
+                      复用同款模板 <ArrowRight size={13} strokeWidth={2.3} style={{ display: "inline", verticalAlign: "-2px", marginLeft: 2 }} />
                     </button>
                   </div>
                 </div>
