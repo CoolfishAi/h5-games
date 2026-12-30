@@ -44,6 +44,13 @@ import {
   signParticipantToken,
   type ParticipantAuthMode,
 } from "./http/participant-token.js";
+import {
+  DEFAULT_API_RATE_LIMITS,
+  InMemoryRateLimiter,
+  type ApiRateLimitConfig,
+  type RateLimitRule,
+  type RateLimiter,
+} from "./http/rate-limiter.js";
 import { InMemoryGameStore, type GameStore } from "./store/game-store.js";
 
 export interface CreateApiServerOptions {
@@ -53,6 +60,9 @@ export interface CreateApiServerOptions {
   readonly adminApiKey?: string;
   readonly participantTokenSecret?: string;
   readonly participantAuthMode?: ParticipantAuthMode;
+  readonly rateLimiter?: RateLimiter;
+  readonly rateLimits?: Partial<ApiRateLimitConfig>;
+  readonly trustProxy?: boolean;
   readonly now?: () => number;
 }
 
@@ -147,8 +157,52 @@ export async function createApiServer(
     secret: participantTokenSecret,
     now: options.now,
   };
+  const rateLimiter: RateLimiter =
+    options.rateLimiter ?? new InMemoryRateLimiter({ now: options.now });
+  const rateLimits: ApiRateLimitConfig = {
+    guestAuthByIp:
+      options.rateLimits?.guestAuthByIp ?? DEFAULT_API_RATE_LIMITS.guestAuthByIp,
+    gameplayByParticipant:
+      options.rateLimits?.gameplayByParticipant ??
+      DEFAULT_API_RATE_LIMITS.gameplayByParticipant,
+    gameplayByIp:
+      options.rateLimits?.gameplayByIp ?? DEFAULT_API_RATE_LIMITS.gameplayByIp,
+    adminRedeemByIp:
+      options.rateLimits?.adminRedeemByIp ??
+      DEFAULT_API_RATE_LIMITS.adminRedeemByIp,
+  };
+
+  async function enforceRateLimit(input: {
+    readonly reply: FastifyReply;
+    readonly scope: string;
+    readonly key: string;
+    readonly rule: RateLimitRule;
+  }): Promise<boolean> {
+    const decision = await rateLimiter.consume({
+      scope: input.scope,
+      key: input.key,
+      limit: input.rule.max,
+      windowMs: input.rule.windowMs,
+    });
+    input.reply.header("x-ratelimit-limit", String(decision.limit));
+    input.reply.header("x-ratelimit-remaining", String(decision.remaining));
+    if (!decision.allowed) {
+      input.reply.header("retry-after", String(decision.retryAfterSec));
+      input.reply.status(429).send(
+        ApiErrorSchema.parse({
+          code: "RATE_LIMITED",
+          message: "请求过于频繁，请稍后再试",
+          details: { retryAfterSec: decision.retryAfterSec },
+        }),
+      );
+      return false;
+    }
+    return true;
+  }
+
   const app = Fastify({
     logger: options.logger ?? false,
+    trustProxy: options.trustProxy ?? false,
   });
 
   if (ownsStore && store.close !== undefined) {
@@ -204,6 +258,16 @@ export async function createApiServer(
   });
 
   app.post("/api/auth/guest", async (request, reply) => {
+    const allowed = await enforceRateLimit({
+      reply,
+      scope: "guest_auth_ip",
+      key: request.ip,
+      rule: rateLimits.guestAuthByIp,
+    });
+    if (!allowed) {
+      return reply;
+    }
+
     const rawBody: unknown =
       request.body === undefined || request.body === null ? {} : request.body;
     const body = GuestAuthRequestSchema.safeParse(rawBody);
@@ -260,6 +324,16 @@ export async function createApiServer(
   });
 
   app.post("/api/activities/:activityId/sessions", async (request, reply) => {
+    const ipAllowed = await enforceRateLimit({
+      reply,
+      scope: "gameplay_ip",
+      key: request.ip,
+      rule: rateLimits.gameplayByIp,
+    });
+    if (!ipAllowed) {
+      return reply;
+    }
+
     const params = ActivityParamsSchema.safeParse(request.params);
     if (!params.success) {
       return sendBadRequest(reply, "Invalid activityId parameter", params.error);
@@ -270,6 +344,16 @@ export async function createApiServer(
       return reply
         .status(auth.error.statusCode)
         .send(ApiErrorSchema.parse(toApiError(auth.error)));
+    }
+
+    const pidAllowed = await enforceRateLimit({
+      reply,
+      scope: "gameplay_pid",
+      key: auth.value.participantId,
+      rule: rateLimits.gameplayByParticipant,
+    });
+    if (!pidAllowed) {
+      return reply;
     }
 
     const rawBody: unknown =
@@ -296,6 +380,16 @@ export async function createApiServer(
   });
 
   app.post("/api/sessions/:sessionId/finish", async (request, reply) => {
+    const ipAllowed = await enforceRateLimit({
+      reply,
+      scope: "gameplay_ip",
+      key: request.ip,
+      rule: rateLimits.gameplayByIp,
+    });
+    if (!ipAllowed) {
+      return reply;
+    }
+
     const params = SessionParamsSchema.safeParse(request.params);
     if (!params.success) {
       return sendBadRequest(reply, "Invalid sessionId parameter", params.error);
@@ -306,6 +400,16 @@ export async function createApiServer(
       return reply
         .status(auth.error.statusCode)
         .send(ApiErrorSchema.parse(toApiError(auth.error)));
+    }
+
+    const pidAllowed = await enforceRateLimit({
+      reply,
+      scope: "gameplay_pid",
+      key: auth.value.participantId,
+      rule: rateLimits.gameplayByParticipant,
+    });
+    if (!pidAllowed) {
+      return reply;
     }
 
     const body = FinishSessionRequestSchema.safeParse(request.body);
@@ -329,6 +433,16 @@ export async function createApiServer(
   });
 
   app.post("/api/activities/:activityId/draws", async (request, reply) => {
+    const ipAllowed = await enforceRateLimit({
+      reply,
+      scope: "gameplay_ip",
+      key: request.ip,
+      rule: rateLimits.gameplayByIp,
+    });
+    if (!ipAllowed) {
+      return reply;
+    }
+
     const params = ActivityParamsSchema.safeParse(request.params);
     if (!params.success) {
       return sendBadRequest(reply, "Invalid activityId parameter", params.error);
@@ -339,6 +453,16 @@ export async function createApiServer(
       return reply
         .status(auth.error.statusCode)
         .send(ApiErrorSchema.parse(toApiError(auth.error)));
+    }
+
+    const pidAllowed = await enforceRateLimit({
+      reply,
+      scope: "gameplay_pid",
+      key: auth.value.participantId,
+      rule: rateLimits.gameplayByParticipant,
+    });
+    if (!pidAllowed) {
+      return reply;
     }
 
     const body = DrawRequestSchema.safeParse(request.body);
@@ -410,6 +534,16 @@ export async function createApiServer(
   });
 
   app.post("/api/prizes/:recordId/lead", async (request, reply) => {
+    const ipAllowed = await enforceRateLimit({
+      reply,
+      scope: "gameplay_ip",
+      key: request.ip,
+      rule: rateLimits.gameplayByIp,
+    });
+    if (!ipAllowed) {
+      return reply;
+    }
+
     const params = PrizeRecordParamsSchema.safeParse(request.params);
     if (!params.success) {
       return sendBadRequest(reply, "Invalid recordId parameter", params.error);
@@ -420,6 +554,16 @@ export async function createApiServer(
       return reply
         .status(auth.error.statusCode)
         .send(ApiErrorSchema.parse(toApiError(auth.error)));
+    }
+
+    const pidAllowed = await enforceRateLimit({
+      reply,
+      scope: "gameplay_pid",
+      key: auth.value.participantId,
+      rule: rateLimits.gameplayByParticipant,
+    });
+    if (!pidAllowed) {
+      return reply;
     }
 
     const body = RawSubmitLeadBodySchema.safeParse(request.body);
@@ -440,6 +584,16 @@ export async function createApiServer(
   });
 
   app.post("/api/admin/redeem/verify", async (request, reply) => {
+    const ipAllowed = await enforceRateLimit({
+      reply,
+      scope: "admin_redeem_ip",
+      key: request.ip,
+      rule: rateLimits.adminRedeemByIp,
+    });
+    if (!ipAllowed) {
+      return reply;
+    }
+
     const adminAuth = requireAdmin(request.headers, adminApiKey);
     if (!adminAuth.ok) {
       return reply

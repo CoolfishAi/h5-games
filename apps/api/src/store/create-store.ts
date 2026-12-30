@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  InMemoryRateLimiter,
+  RedisRateLimiter,
+  type RateLimiter,
+} from "../http/rate-limiter.js";
 import { InMemoryGameStore, type GameStore, type StoreDriver } from "./game-store.js";
 import { PostgresRedisGameStore } from "./postgres-redis-store.js";
 
@@ -12,6 +17,7 @@ const StoreEnvSchema = z.object({
 export interface CreatedStoreBundle {
   readonly driver: StoreDriver;
   readonly store: GameStore;
+  readonly rateLimiter: RateLimiter;
 }
 
 export async function createStoreFromEnv(
@@ -34,6 +40,7 @@ export async function createStoreFromEnv(
     return {
       driver: "memory",
       store: new InMemoryGameStore(),
+      rateLimiter: new InMemoryRateLimiter(),
     };
   }
 
@@ -51,5 +58,9 @@ export async function createStoreFromEnv(
   return {
     driver: "postgres-redis",
     store,
+    rateLimiter: new RedisRateLimiter({
+      redis: store.getRedisClient(),
+      keyPrefix: store.getKeyPrefix(),
+    }),
   };
 }

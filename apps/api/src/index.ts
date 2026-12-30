@@ -23,7 +23,8 @@ async function main(): Promise<void> {
     process.env,
   );
   const participantAuthMode = resolveParticipantAuthModeFromEnv(process.env);
-  const { store, driver } = await createStoreFromEnv(process.env);
+  const trustProxy = process.env.TRUST_PROXY === "true";
+  const { store, driver, rateLimiter } = await createStoreFromEnv(process.env);
   const app = await createApiServer({
     store,
     ownStore: true,
@@ -31,6 +32,8 @@ async function main(): Promise<void> {
     adminApiKey,
     participantTokenSecret,
     participantAuthMode,
+    rateLimiter,
+    trustProxy,
   });
 
   const shutdown = async (signal: string): Promise<void> => {

@@ -24,6 +24,12 @@ import {
   resolveParticipantTokenSecretFromEnv,
   signParticipantToken,
 } from "../src/http/participant-token.js";
+import {
+  InMemoryRateLimiter,
+  REDIS_RATE_LIMIT_LUA,
+  RedisRateLimiter,
+  type RedisEvalClient,
+} from "../src/http/rate-limiter.js";
 import { InMemoryGameStore } from "../src/store/game-store.js";
 
 function createSeededRng(seed: number): () => number {
@@ -1385,6 +1391,216 @@ describe("@h5-games/api HTTP behavior", () => {
       }
     } finally {
       await signedApp.close();
+    }
+  });
+
+  it("enforces atomic rate limits with 429 RATE_LIMITED, Retry-After headers, and Redis Lua contract", async () => {
+    let currentNowMs = Date.parse("2026-06-01T18:00:00+08:00");
+
+    // 1. InMemoryRateLimiter window accounting and rollover
+    const memLimiter = new InMemoryRateLimiter({ now: () => currentNowMs });
+    const d1 = await memLimiter.consume({
+      scope: "test",
+      key: "k1",
+      limit: 2,
+      windowMs: 10_000,
+    });
+    expect(d1).toEqual({
+      allowed: true,
+      limit: 2,
+      remaining: 1,
+      resetAfterSec: 10,
+    });
+    const d2 = await memLimiter.consume({
+      scope: "test",
+      key: "k1",
+      limit: 2,
+      windowMs: 10_000,
+    });
+    expect(d2).toEqual({
+      allowed: true,
+      limit: 2,
+      remaining: 0,
+      resetAfterSec: 10,
+    });
+    const d3 = await memLimiter.consume({
+      scope: "test",
+      key: "k1",
+      limit: 2,
+      windowMs: 10_000,
+    });
+    expect(d3).toEqual({
+      allowed: false,
+      limit: 2,
+      remaining: 0,
+      retryAfterSec: 10,
+    });
+
+    currentNowMs += 10_001;
+    const d4 = await memLimiter.consume({
+      scope: "test",
+      key: "k1",
+      limit: 2,
+      windowMs: 10_000,
+    });
+    expect(d4.allowed).toBe(true);
+    expect(d4.remaining).toBe(1);
+
+    // 2. RedisRateLimiter Lua invocation contract
+    const redisCounts = new Map<string, number>();
+    const seenScripts: string[] = [];
+    const seenKeys: string[] = [];
+    const fakeRedis: RedisEvalClient = {
+      async eval(script, numkeys, ...args) {
+        seenScripts.push(script);
+        expect(numkeys).toBe(1);
+        const key = String(args[0]);
+        const windowMs = Number(args[1]);
+        seenKeys.push(key);
+        const next = (redisCounts.get(key) ?? 0) + 1;
+        redisCounts.set(key, next);
+        return [next, windowMs];
+      },
+    };
+    const redisLimiter = new RedisRateLimiter({
+      redis: fakeRedis,
+      keyPrefix: "h5test",
+    });
+    const r1 = await redisLimiter.consume({
+      scope: "guest_auth_ip",
+      key: "127.0.0.1",
+      limit: 1,
+      windowMs: 30_000,
+    });
+    const r2 = await redisLimiter.consume({
+      scope: "guest_auth_ip",
+      key: "127.0.0.1",
+      limit: 1,
+      windowMs: 30_000,
+    });
+    expect(seenScripts[0]).toBe(REDIS_RATE_LIMIT_LUA);
+    expect(seenKeys[0]).toBe("h5test:rl:guest_auth_ip:127.0.0.1");
+    expect(r1).toEqual({
+      allowed: true,
+      limit: 1,
+      remaining: 0,
+      resetAfterSec: 30,
+    });
+    expect(r2).toEqual({
+      allowed: false,
+      limit: 1,
+      remaining: 0,
+      retryAfterSec: 30,
+    });
+
+    // 3. HTTP endpoints return 429 RATE_LIMITED + Retry-After + x-ratelimit-* headers
+    const store = new InMemoryGameStore({ now: () => currentNowMs });
+    const app = await createApiServer({
+      store,
+      now: () => currentNowMs,
+      rateLimits: {
+        guestAuthByIp: { max: 2, windowMs: 60_000 },
+        gameplayByParticipant: { max: 2, windowMs: 60_000 },
+        gameplayByIp: { max: 100, windowMs: 60_000 },
+        adminRedeemByIp: { max: 2, windowMs: 60_000 },
+      },
+    });
+
+    try {
+      // Guest auth rate limit (2 allowed, 3rd -> 429)
+      const g1 = await app.inject({
+        method: "POST",
+        url: "/api/auth/guest",
+        payload: {},
+      });
+      const g2 = await app.inject({
+        method: "POST",
+        url: "/api/auth/guest",
+        payload: {},
+      });
+      const g3 = await app.inject({
+        method: "POST",
+        url: "/api/auth/guest",
+        payload: {},
+      });
+      expect(g1.statusCode).toBe(200);
+      expect(g1.headers["x-ratelimit-limit"]).toBe("2");
+      expect(g1.headers["x-ratelimit-remaining"]).toBe("1");
+      expect(g2.statusCode).toBe(200);
+      expect(g2.headers["x-ratelimit-remaining"]).toBe("0");
+      expect(g3.statusCode).toBe(429);
+      expect(g3.headers["retry-after"]).toBe("60");
+      expect(ApiErrorSchema.parse(g3.json()).code).toBe("RATE_LIMITED");
+
+      // Per-participant gameplay rate limit (2 allowed, 3rd -> 429)
+      const playerHeaders = makeParticipantHeaders({ id: "rl_player_1" });
+      const s1 = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers: playerHeaders,
+        payload: {},
+      });
+      const s2 = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers: playerHeaders,
+        payload: {},
+      });
+      const s3 = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers: playerHeaders,
+        payload: {},
+      });
+      expect(s1.statusCode).toBe(200);
+      expect(s2.statusCode).toBe(200);
+      expect(s3.statusCode).toBe(429);
+      expect(s3.headers["retry-after"]).toBe("60");
+      expect(ApiErrorSchema.parse(s3.json()).code).toBe("RATE_LIMITED");
+
+      // Different participant is isolated and still allowed
+      const otherPlayerRes = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers: makeParticipantHeaders({ id: "rl_player_2" }),
+        payload: {},
+      });
+      expect(otherPlayerRes.statusCode).toBe(200);
+
+      // Admin redeem endpoint rate limit guards against key brute-force
+      const a1 = await app.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        headers: { "x-admin-key": "wrong-key-1" },
+        payload: { code: "CF-0000-0000", operatorId: "staff" },
+      });
+      const a2 = await app.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        headers: { "x-admin-key": "wrong-key-2" },
+        payload: { code: "CF-0000-0000", operatorId: "staff" },
+      });
+      const a3 = await app.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        headers: { "x-admin-key": "wrong-key-3" },
+        payload: { code: "CF-0000-0000", operatorId: "staff" },
+      });
+      expect(a1.statusCode).toBe(403);
+      expect(a2.statusCode).toBe(403);
+      expect(a3.statusCode).toBe(429);
+      expect(ApiErrorSchema.parse(a3.json()).code).toBe("RATE_LIMITED");
+
+      // Advancing past 60s window restores access
+      currentNowMs += 60_001;
+      const gAfterWindow = await app.inject({
+        method: "POST",
+        url: "/api/auth/guest",
+        payload: {},
+      });
+      expect(gAfterWindow.statusCode).toBe(200);
+    } finally {
+      await app.close();
     }
   });
 });

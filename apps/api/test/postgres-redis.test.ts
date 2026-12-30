@@ -17,6 +17,7 @@ import {
   type ActivitySnapshot,
 } from "@h5-games/contract";
 import { createApiServer } from "../src/app.js";
+import { RedisRateLimiter } from "../src/http/rate-limiter.js";
 import { PostgresRedisGameStore } from "../src/store/postgres-redis-store.js";
 
 const DATABASE_URL =
@@ -983,4 +984,63 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
       await Promise.allSettled([verifyRedis.quit(), verifyPool.end(), app.close()]);
     }
   }, 20_000);
+
+  it("enforces atomic Redis Lua rate limits under concurrent bursts and recovers after TTL", async () => {
+    const store = new PostgresRedisGameStore({
+      databaseUrl: DATABASE_URL,
+      redisUrl: REDIS_URL,
+      keyPrefix,
+    });
+    await store.initialize();
+    const rateLimiter = new RedisRateLimiter({
+      redis: store.getRedisClient(),
+      keyPrefix: store.getKeyPrefix(),
+    });
+    const app = await createApiServer({
+      store,
+      ownStore: true,
+      rateLimiter,
+      rateLimits: {
+        guestAuthByIp: { max: 3, windowMs: 1200 },
+      },
+    });
+
+    try {
+      const burst = await Promise.all(
+        Array.from({ length: 6 }, () =>
+          app.inject({
+            method: "POST",
+            url: "/api/auth/guest",
+            payload: {},
+          }),
+        ),
+      );
+      const okCount = burst.filter((r) => r.statusCode === 200).length;
+      const limitedCount = burst.filter((r) => r.statusCode === 429).length;
+      expect(okCount).toBe(3);
+      expect(limitedCount).toBe(3);
+
+      const limitedReply = burst.find((r) => r.statusCode === 429);
+      expect(limitedReply).toBeDefined();
+      if (limitedReply) {
+        expect(ApiErrorSchema.parse(limitedReply.json()).code).toBe(
+          "RATE_LIMITED",
+        );
+        expect(Number(limitedReply.headers["retry-after"])).toBeGreaterThanOrEqual(
+          1,
+        );
+      }
+
+      // Wait for Redis PEXPIRE window to elapse, then confirm recovery
+      await new Promise((resolve) => setTimeout(resolve, 1350));
+      const recovered = await app.inject({
+        method: "POST",
+        url: "/api/auth/guest",
+        payload: {},
+      });
+      expect(recovered.statusCode).toBe(200);
+    } finally {
+      await app.close();
+    }
+  }, 15_000);
 });

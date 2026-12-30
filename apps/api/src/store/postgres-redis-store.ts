@@ -845,6 +845,14 @@ export class PostgresRedisGameStore implements GameStore {
     });
   }
 
+  getRedisClient(): Redis {
+    return this.redis;
+  }
+
+  getKeyPrefix(): string {
+    return this.keyPrefix;
+  }
+
   async close(): Promise<void> {
     if (this.closed) {
       return;
