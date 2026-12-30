@@ -136,7 +136,7 @@ describe("resolvePageEntry", () => {
     expect(matched).toBeNull();
   });
 
-  it("auto-discovers real Wave 1 lottery pages via Vite glob", () => {
+  it("auto-discovers all 7 real Wave 1 game pages via Vite glob", () => {
     expect(
       resolvePageEntry(REGISTERED_GAME_PAGES, {
         activityId: "act-spring-wheel",
@@ -157,5 +157,20 @@ describe("resolvePageEntry", () => {
         activityId: "act-lucky-scratch",
       })?.meta.pageId,
     ).toBe("scratch");
+    expect(
+      resolvePageEntry(REGISTERED_GAME_PAGES, {
+        activityId: "act-redpacket-rain",
+      })?.meta.pageId,
+    ).toBe("redpacket-rain");
+    expect(
+      resolvePageEntry(REGISTERED_GAME_PAGES, {
+        activityId: "act-midautumn-mooncake",
+      })?.meta.pageId,
+    ).toBe("mooncake-rain");
+    expect(
+      resolvePageEntry(REGISTERED_GAME_PAGES, {
+        activityId: "act-knowledge-quiz",
+      })?.meta.pageId,
+    ).toBe("quiz");
   });
 });

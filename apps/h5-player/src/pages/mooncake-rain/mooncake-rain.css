@@ -1,0 +1,321 @@
+.gp-moon-screen {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.gp-moon-canvas-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.gp-moon-cover {
+  position: relative;
+  z-index: 4;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 14px 16px;
+  background: linear-gradient(
+    180deg,
+    rgba(15, 23, 56, 0.56) 0%,
+    rgba(15, 23, 56, 0.06) 36%,
+    rgba(15, 23, 56, 0.08) 64%,
+    rgba(10, 14, 38, 0.86) 100%
+  );
+}
+
+.gp-moon-cover-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gp-moon-top-left,
+.gp-moon-top-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gp-moon-phase-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(30, 27, 75, 0.72);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fef3c7;
+  font-size: 11px;
+  font-weight: 800;
+  backdrop-filter: blur(8px);
+}
+
+.gp-moon-kit-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(253, 224, 71, 0.78);
+  background: linear-gradient(135deg, #312e81 0%, #1e1b4b 100%);
+  color: #fef3c7;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.45);
+}
+
+.gp-moon-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(253, 224, 71, 0.55);
+  background: rgba(30, 27, 75, 0.74);
+  color: #fde68a;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.gp-moon-hero {
+  text-align: center;
+  padding: 8px 8px 0;
+}
+
+.gp-moon-poetry-tag {
+  display: inline-block;
+  padding: 3px 13px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(253, 230, 138, 0.55);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  margin-bottom: 6px;
+}
+
+.gp-moon-title {
+  margin: 0;
+  font-size: 33px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  background: linear-gradient(180deg, #fffdf5 0%, #fde68a 52%, var(--gp-primary, #f59e0b) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 14px rgba(245, 158, 11, 0.55));
+}
+
+.gp-moon-subtitle {
+  margin: 8px auto 0;
+  max-width: 300px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(199, 210, 254, 0.34);
+  color: #e0e7ff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.gp-moon-sky-spacer {
+  flex: 1;
+  min-height: 110px;
+}
+
+.gp-moon-cover-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gp-moon-goal-pill {
+  align-self: center;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 56, 0.76);
+  border: 1px solid rgba(253, 230, 138, 0.44);
+  color: #e0e7ff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.gp-moon-goal-pill strong {
+  color: #fde047;
+  font-weight: 900;
+}
+
+.gp-moon-start-btn {
+  width: 100%;
+  height: 50px;
+  border-radius: 999px;
+  border: 2px solid #fef9c3;
+  background: linear-gradient(180deg, #fef08a 0%, var(--gp-primary, #f59e0b) 68%, #b45309 100%);
+  color: #1e1b4b;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  box-shadow:
+    0 5px 0 #78350f,
+    0 12px 30px rgba(245, 158, 11, 0.45);
+  transition: transform 0.12s ease;
+}
+
+.gp-moon-start-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #78350f;
+}
+
+.gp-moon-start-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.gp-moon-mini-links {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.gp-moon-mini-btn {
+  height: 36px;
+  border-radius: 12px;
+  border: 1px solid rgba(199, 210, 254, 0.3);
+  background: rgba(18, 22, 54, 0.72);
+  color: #e0e7ff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+/* Playing HUD */
+.gp-moon-hud {
+  position: relative;
+  z-index: 5;
+  padding: 10px 12px 8px;
+  background: linear-gradient(180deg, rgba(15, 23, 56, 0.86) 0%, rgba(15, 23, 56, 0) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  pointer-events: none;
+}
+
+.gp-moon-hud-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.gp-moon-player-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 6px;
+  border-radius: 999px;
+  background: rgba(30, 27, 75, 0.82);
+  border: 1px solid rgba(253, 230, 138, 0.48);
+}
+
+.gp-moon-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #4338ca, #f59e0b);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+}
+
+.gp-moon-score-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.gp-moon-player-name {
+  font-size: 10px;
+  color: #c7d2fe;
+  font-weight: 700;
+}
+
+.gp-moon-score-num {
+  font-size: 18px;
+  font-weight: 900;
+  color: #fffbeb;
+  font-variant-numeric: tabular-nums;
+}
+
+.gp-moon-score-num small {
+  font-size: 11px;
+  color: #fde68a;
+}
+
+.gp-moon-hud-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gp-moon-combo-tag,
+.gp-moon-target-tag {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.gp-moon-combo-tag {
+  background: linear-gradient(135deg, #fef08a, #f59e0b);
+  color: #1e1b4b;
+}
+
+.gp-moon-target-tag {
+  background: rgba(30, 27, 75, 0.78);
+  border: 1px solid rgba(199, 210, 254, 0.35);
+  color: #e0e7ff;
+}
+
+.gp-moon-timer-num {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(253, 230, 138, 0.5);
+  color: #fffbeb;
+  font-size: 13px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.gp-moon-timer-urgent {
+  background: #b91c1c;
+  border-color: #fde047;
+}
+
+.gp-moon-timer-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(253, 230, 138, 0.28);
+  overflow: hidden;
+}
+
+.gp-moon-timer-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fef08a 0%, #f59e0b 100%);
+  transition: width 0.12s linear;
+}
