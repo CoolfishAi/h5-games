@@ -8,11 +8,16 @@ import {
   ActivitySnapshotSchema,
   parseActivityId,
 } from "@h5-games/contract";
+import { clawCraneManifest } from "@h5-games/game-claw-crane/manifest";
 import { diceBobingManifest } from "@h5-games/game-dice-bobing/manifest";
 import { flipCardManifest } from "@h5-games/game-flip-card/manifest";
 import { fortuneStickManifest } from "@h5-games/game-fortune-stick/manifest";
 import { gashaponManifest } from "@h5-games/game-gashapon/manifest";
 import { goldenEggManifest } from "@h5-games/game-golden-egg/manifest";
+import { matchThreeManifest } from "@h5-games/game-match-three/manifest";
+import { merge2048Manifest } from "@h5-games/game-merge-2048/manifest";
+import { moneyCountManifest } from "@h5-games/game-money-count/manifest";
+import { pianoTilesManifest } from "@h5-games/game-piano-tiles/manifest";
 import { shakeGiftManifest } from "@h5-games/game-shake-gift/manifest";
 import { slotMachineManifest } from "@h5-games/game-slot-machine/manifest";
 import { whackMoleManifest } from "@h5-games/game-whack-mole/manifest";
@@ -20,6 +25,10 @@ import { createHostBridge } from "@h5-games/host-bridge";
 import { createGameApiClient, type ActivityControllerHandle } from "@h5-games/shell";
 import { resolveSkinPresetsForEngine } from "../src/components/SkinPreviewDrawer.js";
 import { FallbackGamePage } from "../src/pages/GamePageHost.js";
+import MatchThreePage from "../src/pages/match-three/index.js";
+import Merge2048Page from "../src/pages/merge-2048/index.js";
+import MoneyCountPage from "../src/pages/money-count/index.js";
+import PianoTilesPage from "../src/pages/piano-tiles/index.js";
 import QuizPage from "../src/pages/quiz/index.js";
 import WhackMolePage from "../src/pages/whack-mole/index.js";
 
@@ -120,7 +129,7 @@ function makeReadyController(
 }
 
 describe("review fix regressions", () => {
-  it("provides dedicated valid presets for golden-egg, flip-card, and gashapon and empty list for unknown engines", () => {
+  it("provides dedicated valid presets for all 13 Wave 2–4 engines and empty list for unknown engines", () => {
     const cases = [
       { id: "golden-egg", manifest: goldenEggManifest },
       { id: "flip-card", manifest: flipCardManifest },
@@ -130,6 +139,11 @@ describe("review fix regressions", () => {
       { id: "fortune-stick", manifest: fortuneStickManifest },
       { id: "dice-bobing", manifest: diceBobingManifest },
       { id: "whack-mole", manifest: whackMoleManifest },
+      { id: "money-count", manifest: moneyCountManifest },
+      { id: "claw-crane", manifest: clawCraneManifest },
+      { id: "piano-tiles", manifest: pianoTilesManifest },
+      { id: "merge-2048", manifest: merge2048Manifest },
+      { id: "match-three", manifest: matchThreeManifest },
     ] as const;
 
     for (const { id, manifest } of cases) {
@@ -147,40 +161,79 @@ describe("review fix regressions", () => {
     expect(resolveSkinPresetsForEngine(undefined)).toEqual([]);
   });
 
-  it("hides the quiz runtime stage from keyboard and screen readers while ready cover is shown", () => {
-    const css = readFileSync(
-      path.resolve(process.cwd(), "src/pages/quiz/quiz.css"),
-      "utf8",
-    );
-    const hiddenBlockMatch = css.match(/\.gp-quiz-runtime-hidden\s*\{[^}]*\}/);
-    expect(hiddenBlockMatch?.[0]).toContain("visibility: hidden");
+  it("hides DOM score runtime stages from keyboard and screen readers while ready cover is shown", () => {
+    const domScorePages = [
+      {
+        cssPath: "src/pages/quiz/quiz.css",
+        hiddenSelector: /\.gp-quiz-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-quiz-runtime-wrap gp-quiz-runtime-hidden"',
+        Component: QuizPage,
+        activityId: "act-knowledge-quiz",
+        engineId: "quiz-standard",
+        title: "知识竞答",
+      },
+      {
+        cssPath: "src/pages/whack-mole/whack-mole.css",
+        hiddenSelector: /\.gp-wm-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-wm-runtime-wrap gp-wm-runtime-hidden"',
+        Component: WhackMolePage,
+        activityId: "act-whack-mole",
+        engineId: "whack-mole",
+        title: "欢乐打地鼠",
+      },
+      {
+        cssPath: "src/pages/money-count/money-count.css",
+        hiddenSelector: /\.gp-mc-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-mc-runtime-wrap gp-mc-runtime-hidden"',
+        Component: MoneyCountPage,
+        activityId: "act-money-count",
+        engineId: "money-count",
+        title: "手速数钱",
+      },
+      {
+        cssPath: "src/pages/piano-tiles/piano-tiles.css",
+        hiddenSelector: /\.gp-pt-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-pt-runtime-wrap gp-pt-runtime-hidden"',
+        Component: PianoTilesPage,
+        activityId: "act-piano-tiles",
+        engineId: "piano-tiles",
+        title: "别踩白块儿",
+      },
+      {
+        cssPath: "src/pages/merge-2048/merge-2048.css",
+        hiddenSelector: /\.gp-m2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-m2-runtime-wrap gp-m2-runtime-hidden"',
+        Component: Merge2048Page,
+        activityId: "act-merge-2048",
+        engineId: "merge-2048",
+        title: "2048 合成挑战",
+      },
+      {
+        cssPath: "src/pages/match-three/match-three.css",
+        hiddenSelector: /\.gp-m3-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-m3-runtime-wrap gp-m3-runtime-hidden"',
+        Component: MatchThreePage,
+        activityId: "act-match-three",
+        engineId: "match-three",
+        title: "疯狂消消乐",
+      },
+    ] as const;
 
-    const controller = makeReadyController("quiz-standard", "知识竞答", "score");
-    const html = renderToStaticMarkup(
-      createElement(QuizPage, {
-        activityId: parseActivityId("act-knowledge-quiz"),
-        controller,
-      }),
-    );
-    expect(html).toContain('class="gp-quiz-runtime-wrap gp-quiz-runtime-hidden"');
-    expect(html).toContain('aria-hidden="true"');
+    for (const entry of domScorePages) {
+      const css = readFileSync(path.resolve(process.cwd(), entry.cssPath), "utf8");
+      const hiddenBlockMatch = css.match(entry.hiddenSelector);
+      expect(hiddenBlockMatch?.[0]).toContain("visibility: hidden");
 
-    const wmCss = readFileSync(
-      path.resolve(process.cwd(), "src/pages/whack-mole/whack-mole.css"),
-      "utf8",
-    );
-    const wmHiddenMatch = wmCss.match(/\.gp-wm-runtime-hidden\s*\{[^}]*\}/);
-    expect(wmHiddenMatch?.[0]).toContain("visibility: hidden");
-
-    const wmController = makeReadyController("whack-mole", "欢乐打地鼠", "score");
-    const wmHtml = renderToStaticMarkup(
-      createElement(WhackMolePage, {
-        activityId: parseActivityId("act-whack-mole"),
-        controller: wmController,
-      }),
-    );
-    expect(wmHtml).toContain('class="gp-wm-runtime-wrap gp-wm-runtime-hidden"');
-    expect(wmHtml).toContain('aria-hidden="true"');
+      const controller = makeReadyController(entry.engineId, entry.title, "score");
+      const html = renderToStaticMarkup(
+        createElement(entry.Component, {
+          activityId: parseActivityId(entry.activityId),
+          controller,
+        }),
+      );
+      expect(html).toContain(entry.expectedClass);
+      expect(html).toContain('aria-hidden="true"');
+    }
   });
 
   it("renders my-prizes-btn and leaderboard-btn on FallbackGamePage for unknown score-mode engines", () => {

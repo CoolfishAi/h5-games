@@ -12,7 +12,7 @@
     "themeBgTop": "#FBCFE8",
     "themeBgBottom": "#A7F3D0",
     "bgImage": "/assets/nano-banana/match-three-stage-bg.jpg",
-    "boardBg": "rgba(255, 255, 255, 0.88)",
+    "boardBg": "#FFF5F9",
     "tile1Image": "/assets/nano-banana/tile-m3-1.jpg",
     "tile2Image": "/assets/nano-banana/tile-m3-2.jpg",
     "tile3Image": "/assets/nano-banana/tile-m3-3.jpg",

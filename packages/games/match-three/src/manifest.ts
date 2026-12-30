@@ -37,7 +37,7 @@ export const DEFAULT_MATCH_THREE_SKIN: MatchThreeSkinConfig = {
   themeBgTop: "#FBCFE8",
   themeBgBottom: "#A7F3D0",
   bgImage: "",
-  boardBg: "rgba(255, 255, 255, 0.86)",
+  boardBg: "#FFF5F9",
   tile1Image: "",
   tile2Image: "",
   tile3Image: "",

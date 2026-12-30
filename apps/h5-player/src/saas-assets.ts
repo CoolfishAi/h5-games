@@ -139,6 +139,46 @@ const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
     featureNote: "20s连击",
     fallbackBg: "#14532D",
   },
+  "act-money-count": {
+    coverUrl: assetUrl("/assets/saas/cover-money-count.jpg"),
+    category: "红包活动",
+    engineTag: "手速数钱引擎",
+    heatLabel: "15.4w",
+    featureNote: "15s狂飙",
+    fallbackBg: "#991B1B",
+  },
+  "act-claw-crane": {
+    coverUrl: assetUrl("/assets/saas/cover-claw-crane.jpg"),
+    category: "现场活动",
+    engineTag: "娃娃机 · 60fps",
+    heatLabel: "14.8w",
+    featureNote: "精准下爪",
+    fallbackBg: "#1E3A8A",
+  },
+  "act-piano-tiles": {
+    coverUrl: assetUrl("/assets/saas/cover-piano-tiles.jpg"),
+    category: "商业促销",
+    engineTag: "节奏白块引擎",
+    heatLabel: "12.9w",
+    featureNote: "四轨连击",
+    fallbackBg: "#312E81",
+  },
+  "act-merge-2048": {
+    coverUrl: assetUrl("/assets/saas/cover-merge-2048.jpg"),
+    category: "长期活动",
+    engineTag: "2048 益智引擎",
+    heatLabel: "13.7w",
+    featureNote: "冲刺256",
+    fallbackBg: "#0369A1",
+  },
+  "act-match-three": {
+    coverUrl: assetUrl("/assets/saas/cover-match-three.jpg"),
+    category: "裂变引流",
+    engineTag: "糖果消消乐",
+    heatLabel: "16.2w",
+    featureNote: "6×6连消",
+    fallbackBg: "#9D174D",
+  },
 };
 
 const VISUAL_BY_ENGINE_ID: Readonly<Record<string, ActivityVisualMeta>> = {
@@ -155,6 +195,11 @@ const VISUAL_BY_ENGINE_ID: Readonly<Record<string, ActivityVisualMeta>> = {
   "fortune-stick": VISUAL_BY_ACTIVITY_ID["act-fortune-stick"]!,
   "dice-bobing": VISUAL_BY_ACTIVITY_ID["act-dice-bobing"]!,
   "whack-mole": VISUAL_BY_ACTIVITY_ID["act-whack-mole"]!,
+  "money-count": VISUAL_BY_ACTIVITY_ID["act-money-count"]!,
+  "claw-crane": VISUAL_BY_ACTIVITY_ID["act-claw-crane"]!,
+  "piano-tiles": VISUAL_BY_ACTIVITY_ID["act-piano-tiles"]!,
+  "merge-2048": VISUAL_BY_ACTIVITY_ID["act-merge-2048"]!,
+  "match-three": VISUAL_BY_ACTIVITY_ID["act-match-three"]!,
 };
 
 const DEFAULT_VISUAL_META: ActivityVisualMeta = {
