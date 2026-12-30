@@ -1,0 +1,76 @@
+{
+  "activityId": "act-jump-hop",
+  "engineId": "jump-hop",
+  "title": "疯狂跳一跳 · 云端积木跃迁赛",
+  "subtitle": "30 秒按住蓄力跃上云端礼盒台阶，精准落心享连击加分",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0EA5E9",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#7DD3FC",
+    "themeBgBottom": "#FDE68A",
+    "mascotImage": "/assets/nano-banana/sprite-jump-mascot.png",
+    "platformAccent": "#F472B6",
+    "bgImage": "/assets/nano-banana/jump-hop-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 30,
+    "minScoreToDraw": 45,
+    "rulesText": [
+      "1. 每局限时 30 秒，长按屏幕（或按住空格键）蓄力，松手即可跳向下一台阶。",
+      "2. 稳稳着陆 +15 分，精准落中靶心 +30 分（连续落心额外 +5 分），踩空仅扣 5 分并安全复位。",
+      "3. 单局得分满 45 分即可解锁一次幸运抽奖，冲榜赢取限定好礼。"
+    ]
+  },
+  "share": {
+    "title": "疯狂跳一跳 · 云端积木跃迁赛",
+    "description": "30 秒云端招财猫跳一跳，满 45 分解锁潮玩手办与咖啡好礼！",
+    "imageUrl": "/assets/saas/cover-jump-hop.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "jh-prize-figure",
+      "kind": "lead_capture",
+      "name": "一等奖 招财萌猫手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 8,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "jh-prize-milktea",
+      "kind": "redeem_code",
+      "name": "二等奖 云朵芝士奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "凭券码到店兑换芝士奶茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "jh-prize-voucher",
+      "kind": "redeem_code",
+      "name": "三等奖 25元云游立减券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 32,
+      "totalStock": 100,
+      "instructions": "结账输入兑换码即可立减 25 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "jh-prize-miss",
+      "kind": "none",
+      "name": "蓄力升级 · 再跳一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 24
+    }
+  ],
+  "engineParams": {
+    "landPoints": 15,
+    "centerPoints": 30,
+    "chargeSpeed": 420
+  }
+}
