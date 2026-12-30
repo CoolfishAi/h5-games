@@ -35,3 +35,46 @@ export {
 } from "./audio.js";
 export { ObjectPool, type ObjectPoolOptions } from "./pool.js";
 export { aabbIntersects, type Rect } from "./geometry.js";
+export {
+  createCanvasStage,
+  type CanvasStageHandle,
+  type CanvasStageOptions,
+} from "./stage.js";
+export {
+  drawBackdrop,
+  drawImageContain,
+  drawImageCover,
+  drawRoundedRectPath,
+  type DrawableImageLike,
+  type DrawBackdropOptions,
+  type ImageAlign,
+} from "./draw.js";
+export {
+  SkinSpriteBank,
+  type SkinSpriteBankOptions,
+} from "./skin-assets.js";
+export {
+  ParticleSystem,
+  type Particle,
+  type ParticleBurstOptions,
+  type ParticleShape,
+  type ParticleSystemOptions,
+} from "./particles.js";
+export {
+  circleIntersects,
+  circleRectCollision,
+  clamp,
+  distanceSq,
+  easeInOutCubic,
+  easeOutBack,
+  easeOutBounce,
+  easeOutCubic,
+  lerp,
+  reflectVelocity,
+  segmentCircleIntersects,
+  segmentIntersects,
+  type Circle,
+  type CircleRectHit,
+  type Segment,
+  type Vec2,
+} from "./physics-lite.js";
