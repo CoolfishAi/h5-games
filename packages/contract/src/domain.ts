@@ -221,12 +221,16 @@ export const GameEngineDisplaySchema = z.object({
 });
 export type GameEngineDisplay = z.infer<typeof GameEngineDisplaySchema>;
 
+export const GameEngineTierSchema = z.enum(["standard", "heavy"]);
+export type GameEngineTier = z.infer<typeof GameEngineTierSchema>;
+
 export const GameEngineManifestSchema = z.object({
   engineId: EngineIdSchema,
   name: z.string().trim().min(1).max(64),
   version: z.string().trim().min(1).max(32),
   description: z.string().max(300).optional(),
   mode: z.enum(["lottery", "score"]),
+  tier: GameEngineTierSchema.optional(),
   logicalWidth: z.number().int().positive(),
   logicalHeight: z.number().int().positive(),
   skinSlots: z.array(SkinSlotSchema),
