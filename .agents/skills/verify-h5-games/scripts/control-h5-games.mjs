@@ -394,7 +394,7 @@ async function handleLaunch(argv) {
     await waitForHttp(
       `http://127.0.0.1:${apiPort}/health`,
       (status, text) => status === 200 && text.includes('"@h5-games/api"'),
-      25_000,
+      35_000,
     );
     await waitForHttp(
       `http://127.0.0.1:${apiPort}/api/activities`,
@@ -513,6 +513,17 @@ async function handleLaunch(argv) {
       )}\n`,
     );
   } catch (err) {
+    for (const logName of ["api.log", "web.log", "chrome.log"]) {
+      const logPath = path.join(logsDir, logName);
+      if (existsSync(logPath)) {
+        const content = (await readFile(logPath, "utf8")).trim();
+        if (content.length > 0) {
+          process.stderr.write(
+            `--- ${logName} ---\n${content.slice(-2000)}\n`,
+          );
+        }
+      }
+    }
     killPidTree(chromePid);
     killPidTree(webPid);
     killPidTree(apiPid);
