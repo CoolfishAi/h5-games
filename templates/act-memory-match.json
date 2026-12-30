@@ -1,0 +1,84 @@
+{
+  "activityId": "act-memory-match",
+  "engineId": "memory-match",
+  "title": "记忆翻翻乐 · 国潮 4×4 牌阵",
+  "subtitle": "40 秒开局速记萌宠牌面，配对连消满 60 分解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0F766E",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#115E59",
+    "themeBgBottom": "#042F2E",
+    "cardBackImage": "/assets/nano-banana/memory-card-back.jpg",
+    "cardAccent": "#F59E0B",
+    "tile1Image": "/assets/nano-banana/tile-m3-1.jpg",
+    "tile2Image": "/assets/nano-banana/tile-m3-2.jpg",
+    "tile3Image": "/assets/nano-banana/tile-m3-3.jpg",
+    "tile4Image": "/assets/nano-banana/tile-m3-4.jpg",
+    "tile5Image": "/assets/nano-banana/tile-m3-5.jpg",
+    "tile6Image": "/assets/nano-banana/tile-m3-6.jpg",
+    "tile7Image": "/assets/nano-banana/prize-giftbox.jpg",
+    "tile8Image": "/assets/nano-banana/prize-lucky-charm.jpg",
+    "bgImage": "/assets/nano-banana/memory-match-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 40,
+    "minScoreToDraw": 60,
+    "rulesText": [
+      "1. 每局限时 40 秒，开局提供 1.6 秒全盘记忆时间。",
+      "2. 翻开两张相同图标即消除 +20 分（连击额外 +5 分），全盘清零奖 +40 分并开启新一轮。",
+      "3. 单局得分满 60 分即可解锁一次幸运抽奖。"
+    ]
+  },
+  "share": {
+    "title": "记忆翻翻乐 · 最强大脑翻牌挑战",
+    "description": "40 秒国潮 4×4 记忆对对碰，满 60 分赢国风香薰与电影通兑票！",
+    "imageUrl": "/assets/saas/cover-memory-match.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "mm-prize-aroma",
+      "kind": "lead_capture",
+      "name": "一等奖 国风沉香香薰礼盒",
+      "imageUrl": "/assets/nano-banana/prize-aroma.jpg",
+      "weight": 10,
+      "totalStock": 8,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "mm-prize-cinema",
+      "kind": "redeem_code",
+      "name": "二等奖 双人影院通兑票",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 26,
+      "totalStock": 40,
+      "instructions": "凭兑换码在合作购票端立抵影票",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "mm-prize-coffee",
+      "kind": "redeem_code",
+      "name": "三等奖 拿铁提神券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 38,
+      "totalStock": 90,
+      "instructions": "凭券码到门店免费兑换拿铁 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "mm-prize-miss",
+      "kind": "none",
+      "name": "脑力拉满 · 再翻一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 26
+    }
+  ],
+  "engineParams": {
+    "pairPoints": 20,
+    "clearBonus": 40,
+    "peekMs": 1600
+  }
+}
