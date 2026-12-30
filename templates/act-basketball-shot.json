@@ -1,0 +1,75 @@
+{
+  "activityId": "act-basketball-shot",
+  "engineId": "basketball-shot",
+  "title": "街头灌篮王 · 霓虹三分投篮赛",
+  "subtitle": "25 秒上滑抛物线空心入网，3 连中解锁移动篮筐挑战",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EA580C",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#581C87",
+    "themeBgBottom": "#1E1B4B",
+    "ballImage": "/assets/nano-banana/prop-basketball.png",
+    "hoopAccent": "#F43F5E",
+    "bgImage": "/assets/nano-banana/basketball-shot-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 25,
+    "minScoreToDraw": 60,
+    "rulesText": [
+      "1. 每局限时 25 秒，向上滑动瞄准投篮，或直接点击/按空格键快速出手。",
+      "2. 空心入网 +20 分，打板命中 +15 分，3 连中起开启移动篮筐并享每球 +5 火焰连击。",
+      "3. 单局满 60 分即可解锁一次幸运抽奖，冲上灌篮榜赢取运动潮品。"
+    ]
+  },
+  "share": {
+    "title": "街头灌篮王 · 霓虹三分投篮赛",
+    "description": "25 秒街头三分雨，空心连击满 60 分赢蓝牙耳机与咖啡券！",
+    "imageUrl": "/assets/saas/cover-basketball-shot.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "bb-prize-earbuds",
+      "kind": "lead_capture",
+      "name": "一等奖 运动降噪耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "bb-prize-thermos",
+      "kind": "lead_capture",
+      "name": "二等奖 潮流运动水杯",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 18,
+      "totalStock": 18,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "bb-prize-coffee",
+      "kind": "redeem_code",
+      "name": "三等奖 冰美式能量券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 44,
+      "totalStock": 90,
+      "instructions": "凭券码在门店免费兑换冰美式 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bb-prize-miss",
+      "kind": "none",
+      "name": "手感升温 · 再投一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 28
+    }
+  ],
+  "engineParams": {
+    "swishPoints": 20,
+    "bankPoints": 15,
+    "hoopMoveSpeed": 110
+  }
+}
