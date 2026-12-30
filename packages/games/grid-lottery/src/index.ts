@@ -107,6 +107,8 @@ export {
   resolveGridSkin,
   type GridSkinConfig,
 } from "./manifest.js";
+export { resolveGridStageBackground } from "./renderer.js";
+export { resolveBlindBoxRevealImageUrl } from "./view-blind-box.js";
 export {
   CENTER_CELL_INDEX,
   GRID_CELL_COUNT,

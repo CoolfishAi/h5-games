@@ -31,6 +31,12 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+export function resolveQuizRootClassName(skin: QuizSkinConfig): string {
+  return skin.bgImage.trim().length > 0
+    ? "h5q-root h5q-root-transparent"
+    : "h5q-root";
+}
+
 export function createQuizView(options: {
   readonly container: HTMLElement;
   readonly initialSkin: QuizSkinConfig;
@@ -101,6 +107,7 @@ export function createQuizView(options: {
   let lastQuestionIndex = -1;
 
   const applySkin = (skin: QuizSkinConfig): void => {
+    root.className = resolveQuizRootClassName(skin);
     root.style.setProperty("--h5q-primary", skin.themePrimary);
     root.style.setProperty("--h5q-secondary", skin.accentColor);
     root.style.setProperty("--h5q-bg-top", skin.themeBgTop);

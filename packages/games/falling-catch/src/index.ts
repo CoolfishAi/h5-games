@@ -512,6 +512,7 @@ export {
   resolveFallingCatchSkin,
   type FallingCatchSkinConfig,
 } from "./manifest.js";
+export { computeContainRect, type ContainRect } from "./renderer.js";
 export {
   DEFAULT_SIMULATION_CONFIG,
   clampCatcherX,

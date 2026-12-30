@@ -236,3 +236,4 @@ export const quizStandardModule: GameModule = {
 
 export * from "./manifest.js";
 export * from "./controller.js";
+export { resolveQuizRootClassName } from "./view.js";

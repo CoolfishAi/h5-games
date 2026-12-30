@@ -27,14 +27,14 @@
   "share": {
     "title": "盲盒拆惊喜 · 同内核双形态",
     "description": "9个神秘潮玩盲盒任你拆，限定手办与免单券隐藏其中！",
-    "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%237c3aed%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23f472b6%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E7%9B%92%3C%2Ftext%3E%3C%2Fsvg%3E"
+    "imageUrl": "/assets/saas/cover-mystery-blindbox.jpg"
   },
   "prizes": [
     {
       "prizeId": "prize-box-figure",
       "kind": "lead_capture",
       "name": "隐藏款潮玩手办",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%236d28d9%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23facc15%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E8%97%8F%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
       "weight": 10,
       "totalStock": 5,
       "requiredFields": ["name", "phone", "address"]
@@ -43,7 +43,7 @@
       "prizeId": "prize-box-free",
       "kind": "redeem_code",
       "name": "饮品免单兑换码",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23db2777%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23fbcfe8%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E5%85%8D%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
       "weight": 35,
       "totalStock": 30,
       "instructions": "凭兑换码到门店或核销台免费兑换任意饮品",
@@ -53,7 +53,7 @@
       "prizeId": "prize-box-miss",
       "kind": "none",
       "name": "心想事成",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23334155%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%2394a3b8%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E6%98%9F%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
       "weight": 55
     }
   ],

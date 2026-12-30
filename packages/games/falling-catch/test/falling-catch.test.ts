@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ObjectPool } from "@h5-games/canvas-kit";
 import {
+  computeContainRect,
   createBlankFallingItem,
   createInitialSimulationState,
   createSimulationConfig,
@@ -38,7 +39,18 @@ describe("falling-catch manifest and multi-theme skin resolution", () => {
       "bonusItemLabel",
       "hazardItemLabel",
       "bgImage",
+      "catcherImage",
+      "goodItemImage",
+      "bonusItemImage",
+      "hazardItemImage",
     ]);
+
+    const containWide = computeContainRect(320, 180, 200, 140);
+    expect(containWide.width).toBeCloseTo(200, 3);
+    expect(containWide.height).toBeCloseTo(112.5, 3);
+    const containTall = computeContainRect(200, 260, 100, 100);
+    expect(containTall.height).toBeCloseTo(100, 3);
+    expect(containTall.width).toBeCloseTo((200 / 260) * 100, 3);
 
     const mooncakeSkin = resolveFallingCatchSkin({
       themePrimary: "#D97706",

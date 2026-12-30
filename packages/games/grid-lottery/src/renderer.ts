@@ -62,6 +62,12 @@ export interface GridBoardView {
   destroy(): void;
 }
 
+export function resolveGridStageBackground(skin: GridSkinConfig): string {
+  return skin.bgImage.trim().length > 0
+    ? "transparent"
+    : `linear-gradient(180deg, ${skin.themeBgTop} 0%, ${skin.themeBgBottom} 100%)`;
+}
+
 export function createGridBoardView(
   options: GridBoardViewOptions,
 ): GridBoardView {
@@ -137,11 +143,19 @@ export function createGridBoardView(
   const paintAll = (): void => {
     const activeGlow =
       lastState.kind === "animating" || lastState.kind === "revealed";
-    stage.style.background = `linear-gradient(180deg, ${skin.themeBgTop} 0%, ${skin.themeBgBottom} 100%)`;
-    cabinet.style.borderColor = skin.accentColor;
+    const hasBgArt = skin.bgImage.trim().length > 0;
+    stage.style.background = resolveGridStageBackground(skin);
+    cabinet.style.background = hasBgArt
+      ? "rgba(15, 6, 24, 0.28)"
+      : "rgba(0, 0, 0, 0.24)";
+    cabinet.style.borderColor = hasBgArt
+      ? withHexAlpha(skin.accentColor, "AA")
+      : skin.accentColor;
     cabinet.style.boxShadow = activeGlow
       ? `inset 0 2px 12px rgba(0, 0, 0, 0.36), 0 0 24px ${withHexAlpha(skin.activeGlowColor, "55")}`
-      : "inset 0 2px 12px rgba(0, 0, 0, 0.36), 0 8px 24px rgba(0, 0, 0, 0.28)";
+      : hasBgArt
+        ? "inset 0 1px 10px rgba(0, 0, 0, 0.25)"
+        : "inset 0 2px 12px rgba(0, 0, 0, 0.36), 0 8px 24px rgba(0, 0, 0, 0.28)";
     variantHandle.paint(skin, lastState);
   };
 

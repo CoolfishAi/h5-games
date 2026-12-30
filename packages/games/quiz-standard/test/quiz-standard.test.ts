@@ -10,6 +10,7 @@ import {
   QuizSchemaError,
   quizStandardManifest,
   resolveQuizEngineParams,
+  resolveQuizRootClassName,
   resolveQuizSkin,
   type QuizAnswerPayload,
   type QuizFinishPayload,
@@ -101,6 +102,15 @@ describe("quiz-standard manifest and skin resolution", () => {
     });
     expect(ignoringAliases.themePrimary).toBe(DEFAULT_QUIZ_SKIN.themePrimary);
     expect(ignoringAliases.accentColor).toBe(DEFAULT_QUIZ_SKIN.accentColor);
+
+    expect(
+      resolveQuizRootClassName(
+        resolveQuizSkin({ bgImage: "/assets/nano-banana/quiz-arena-bg.jpg" }),
+      ),
+    ).toBe("h5q-root h5q-root-transparent");
+    expect(resolveQuizRootClassName(resolveQuizSkin({ bgImage: "" }))).toBe(
+      "h5q-root",
+    );
   });
 });
 

@@ -18,6 +18,16 @@ function getOutcomeLabel(outcome: DrawOutcome): string {
   return outcome.kind === "win" ? outcome.record.prizeName : outcome.prizeName;
 }
 
+export function resolveBlindBoxRevealImageUrl(
+  outcome: DrawOutcome,
+): string | null {
+  if (outcome.kind !== "win") {
+    return null;
+  }
+  const url = outcome.record.prizeImageUrl.trim();
+  return url.length > 0 ? url : null;
+}
+
 function toSafeCssUrl(url: string): string {
   const escaped = url.replace(/["'()\\\r\n]/g, (ch) => encodeURIComponent(ch));
   return `url("${escaped}")`;
@@ -179,11 +189,28 @@ export function mountBlindBoxCells(options: {
           box.title.style.display = "-webkit-box";
           box.subtitle.style.display = "inline";
 
-          box.emblem.textContent = won ? "奖" : "运";
           box.emblem.style.backgroundColor = won
             ? skin.themePrimary
             : skin.accentColor;
           box.emblem.style.color = won ? "#FFFFFF" : "#4A1515";
+          box.emblem.style.overflow = "hidden";
+          const revealThumbUrl = resolveBlindBoxRevealImageUrl(state.outcome);
+          if (revealThumbUrl) {
+            box.emblem.textContent = "";
+            const img = doc.createElement("img");
+            img.src = revealThumbUrl;
+            img.alt = getOutcomeLabel(state.outcome);
+            img.style.width = "100%";
+            img.style.height = "100%";
+            img.style.objectFit = "cover";
+            img.style.pointerEvents = "none";
+            img.addEventListener("error", () => {
+              box.emblem.textContent = won ? "奖" : "运";
+            });
+            box.emblem.appendChild(img);
+          } else {
+            box.emblem.textContent = won ? "奖" : "运";
+          }
           box.title.textContent = getOutcomeLabel(state.outcome);
           box.title.style.color = "#4A1515";
           box.subtitle.textContent = won ? "中奖啦" : "谢谢参与";

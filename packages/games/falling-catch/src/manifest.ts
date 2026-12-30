@@ -123,6 +123,38 @@ export const fallingCatchManifest: GameEngineManifest =
         defaultValue: "",
         description: "可选 9:16 沉浸式活动舞台背景图 URL",
       },
+      {
+        key: "catcherImage",
+        label: "接物篮贴图",
+        type: "image",
+        required: false,
+        defaultValue: "",
+        description: "可选透明底接物容器精灵图 URL",
+      },
+      {
+        key: "goodItemImage",
+        label: "普通好礼贴图",
+        type: "image",
+        required: false,
+        defaultValue: "",
+        description: "可选透明底普通加分掉落物精灵图 URL",
+      },
+      {
+        key: "bonusItemImage",
+        label: "高分金礼贴图",
+        type: "image",
+        required: false,
+        defaultValue: "",
+        description: "可选透明底高分稀有掉落物精灵图 URL",
+      },
+      {
+        key: "hazardItemImage",
+        label: "障碍物贴图",
+        type: "image",
+        required: false,
+        defaultValue: "",
+        description: "可选透明底扣分障碍物精灵图 URL",
+      },
     ],
   });
 

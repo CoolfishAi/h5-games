@@ -28,13 +28,13 @@
   "share": {
     "title": "幸运大转盘 · 春季福利",
     "description": "每日5次免费转盘，定制礼盒与咖啡券等你来抽！",
-    "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23e11d48%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23fde047%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E7%A6%8F%3C%2Ftext%3E%3C%2Fsvg%3E"
+    "imageUrl": "/assets/saas/cover-spring-wheel.jpg"
   },
   "prizes": [
     {
       "prizeId": "prize-giftbox",
       "name": "一等奖 定制礼盒",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23be123c%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23fbbf24%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E7%A4%BC%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
       "weight": 8,
       "kind": "lead_capture",
       "totalStock": 3,
@@ -47,7 +47,7 @@
     {
       "prizeId": "prize-coffee",
       "name": "二等奖 瑞幸咖啡券",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%230369a1%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%2338bdf8%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E5%92%96%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
       "weight": 22,
       "kind": "redeem_code",
       "totalStock": 15,
@@ -57,7 +57,7 @@
     {
       "prizeId": "prize-voucher",
       "name": "三等奖 50元代金券",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23d97706%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23fde68a%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E5%88%B8%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
       "weight": 28,
       "kind": "redeem_code",
       "totalStock": 30,
@@ -67,7 +67,7 @@
     {
       "prizeId": "prize-vip",
       "name": "年度VIP体验卡",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%237c3aed%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23ddd6fe%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3EV%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "imageUrl": "/assets/nano-banana/prize-vip.jpg",
       "weight": 12,
       "kind": "lead_capture",
       "totalStock": 10,
@@ -80,14 +80,14 @@
     {
       "prizeId": "prize-miss-1",
       "name": "谢谢参与",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23475569%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23cbd5e1%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E8%B0%A2%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
       "weight": 15,
       "kind": "none"
     },
     {
       "prizeId": "prize-miss-2",
       "name": "好运加倍",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%230f766e%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%2399f6e4%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E8%BF%90%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
       "weight": 15,
       "kind": "none"
     }

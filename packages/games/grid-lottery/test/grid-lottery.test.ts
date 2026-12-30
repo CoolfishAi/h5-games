@@ -20,7 +20,9 @@ import {
   gridLotteryManifest,
   mapPrizesToEightSlots,
   parseGridEngineParams,
+  resolveBlindBoxRevealImageUrl,
   resolveGridSkin,
+  resolveGridStageBackground,
 } from "../src/index.js";
 
 function makePrizes(count: number): readonly PrizeConfig[] {
@@ -117,6 +119,19 @@ describe("grid-lottery manifest and skin resolution", () => {
       defaultValue: "",
       description: "盲盒模式下单个未开启盲盒贴图 URL",
     });
+
+    expect(
+      resolveGridStageBackground(
+        resolveGridSkin({ bgImage: "/assets/nano-banana/nine-grid-carnival-bg.jpg" }),
+      ),
+    ).toBe("transparent");
+    expect(
+      resolveGridStageBackground(resolveGridSkin({ bgImage: "" })),
+    ).toContain("linear-gradient(");
+    expect(
+      resolveBlindBoxRevealImageUrl(makeWinOutcome("prize-1")),
+    ).toBe("/assets/prize.png");
+    expect(resolveBlindBoxRevealImageUrl(makeMissOutcome(null))).toBeNull();
 
     const hexPattern = /^#[0-9a-fA-F]{6}$/;
     const colorSlots = gridLotteryManifest.skinSlots.filter(

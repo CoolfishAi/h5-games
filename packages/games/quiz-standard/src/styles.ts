@@ -9,6 +9,9 @@ export const QUIZ_STAGE_CSS = `
     linear-gradient(180deg, var(--h5q-bg-top, #7f1d1d) 0%, var(--h5q-bg-bottom, #1f0a0a) 100%);
   font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
 }
+.h5q-root-transparent {
+  background: transparent;
+}
 .h5q-root *, .h5q-root *::before, .h5q-root *::after { box-sizing: border-box; }
 .h5q-meta {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;

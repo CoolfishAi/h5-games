@@ -62,6 +62,33 @@ function isDrawableImage(
   );
 }
 
+export interface ContainRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export function computeContainRect(
+  srcWidth: number,
+  srcHeight: number,
+  boxWidth: number,
+  boxHeight: number,
+): ContainRect {
+  if (srcWidth <= 0 || srcHeight <= 0 || boxWidth <= 0 || boxHeight <= 0) {
+    return { x: -boxWidth / 2, y: -boxHeight / 2, width: boxWidth, height: boxHeight };
+  }
+  const scale = Math.min(boxWidth / srcWidth, boxHeight / srcHeight);
+  const width = srcWidth * scale;
+  const height = srcHeight * scale;
+  return {
+    x: -width / 2,
+    y: -height / 2,
+    width,
+    height,
+  };
+}
+
 function drawCoverImage(
   ctx: CanvasRenderingContext2D,
   image: HTMLImageElement,
@@ -279,12 +306,18 @@ function drawCatcher(
   ctx.fill();
 
   if (isDrawableImage(catcherImg)) {
+    const fitted = computeContainRect(
+      catcherImg.naturalWidth,
+      catcherImg.naturalHeight,
+      catcherWidth * 1.18,
+      catcherHeight * 2.05,
+    );
     ctx.drawImage(
       catcherImg,
-      -catcherWidth / 2,
-      -catcherHeight / 2,
-      catcherWidth,
-      catcherHeight,
+      fitted.x,
+      fitted.y - 6,
+      fitted.width,
+      fitted.height,
     );
     ctx.restore();
     return;
@@ -465,13 +498,13 @@ export function renderFallingCatchCanvas(params: RenderFallingCatchParams): void
     const sprite = images.get(imageKey);
 
     if (isDrawableImage(sprite)) {
-      ctx.drawImage(
-        sprite,
-        -item.width / 2,
-        -item.height / 2,
-        item.width,
-        item.height,
+      const fitted = computeContainRect(
+        sprite.naturalWidth,
+        sprite.naturalHeight,
+        item.width * 1.24,
+        item.height * 1.24,
       );
+      ctx.drawImage(sprite, fitted.x, fitted.y, fitted.width, fitted.height);
     } else if (item.kind === "good") {
       drawGoodItemVector(ctx, item, skin);
     } else if (item.kind === "bonus") {
@@ -538,24 +571,6 @@ export function renderFallingCatchCanvas(params: RenderFallingCatchParams): void
         : `rgba(255, 215, 102, ${flashAlpha.toFixed(2)})`;
     ctx.lineWidth = 22;
     ctx.strokeRect(11, 11, logicalWidth - 22, logicalHeight - 22);
-    ctx.restore();
-  }
-
-  // Idle stage hint banner
-  if (state.status === "idle") {
-    ctx.save();
-    drawRoundedRectPath(ctx, 135, 815, 480, 56, 28);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "rgba(255, 209, 102, 0.45)";
-    ctx.stroke();
-
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#FFF8DC";
-    ctx.font = '600 22px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText("左右拖动或方向键接住好礼 · 避开障碍", logicalWidth / 2, 844);
     ctx.restore();
   }
 
