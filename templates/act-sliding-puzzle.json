@@ -1,0 +1,75 @@
+{
+  "activityId": "act-sliding-puzzle",
+  "engineId": "sliding-puzzle",
+  "title": "嘉年华拼图乐 · 3×3 极速九宫格",
+  "subtitle": "45 秒滑动拼块还原庆典原画，满 40 分即可解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#D97706",
+    "accentColor": "#F59E0B",
+    "themeBgTop": "#78350F",
+    "themeBgBottom": "#29150A",
+    "bgImage": "/assets/nano-banana/sliding-puzzle-stage-bg.jpg",
+    "puzzleImage": "/assets/nano-banana/puzzle-festival-art.jpg",
+    "boardBg": "#FFFBEB"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 45,
+    "minScoreToDraw": 40,
+    "rulesText": [
+      "1. 点击与空位相邻的拼块（或使用方向键）滑动归位，按 1-8 顺序拼出完整庆典画作。",
+      "2. 每块拼图首次归位 +5 分，完整还原一幅奖励 +80 分并无缝开启新一局。",
+      "3. 随时点击「原图提示」可对照目标画面；单局达 40 分即可解锁一次幸运抽奖。"
+    ]
+  },
+  "share": {
+    "title": "嘉年华拼图乐 · 45秒九宫格还原大挑战",
+    "description": "眼手合一极速还原庆典画作，满 40 分赢定制礼盒与影院通兑票！",
+    "imageUrl": "/assets/saas/cover-sliding-puzzle.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "sp-prize-giftbox",
+      "kind": "lead_capture",
+      "name": "一等奖 匠心定制木质拼图礼盒",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 10,
+      "totalStock": 10,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "sp-prize-cinema",
+      "kind": "redeem_code",
+      "name": "二等奖 双人影院通兑票",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 28,
+      "totalStock": 40,
+      "instructions": "凭核销码在合作购票端兑换影院通兑票",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "sp-prize-coffee",
+      "kind": "redeem_code",
+      "name": "三等奖 匠心手冲咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 38,
+      "totalStock": 90,
+      "instructions": "凭券码到门店免费兑换现磨咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "sp-prize-miss",
+      "kind": "none",
+      "name": "差一步大满贯 · 再拼一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 24
+    }
+  ],
+  "engineParams": {
+    "clearPoints": 80,
+    "shuffleSteps": 16
+  }
+}
