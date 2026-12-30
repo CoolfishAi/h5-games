@@ -93,6 +93,11 @@ const HOT_KEYWORDS = [
 
 const ENGINE_FILTERS = [
   { id: "all", label: "全部引擎", icon: null },
+  { id: "firecracker-pop", label: "新春点鞭炮", icon: Flame },
+  { id: "koi-pond", label: "锦鲤祈福池", icon: Sparkles },
+  { id: "candy-jar", label: "糖果盲罐", icon: Candy },
+  { id: "tarot-oracle", label: "星运塔罗", icon: Sparkles },
+  { id: "magic-hat", label: "魔法礼帽", icon: Sparkles },
   { id: "jump-hop", label: "云端跳一跳", icon: ArrowUpRight },
   { id: "memory-match", label: "记忆翻翻乐", icon: Copy },
   { id: "sliding-puzzle", label: "极速九宫拼图", icon: Puzzle },

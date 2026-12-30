@@ -1,5 +1,9 @@
 import type { ActivitySummary } from "@h5-games/contract";
 import { assetUrl } from "./asset-url.js";
+import {
+  BATCH5_VISUAL_BY_ACTIVITY_ID,
+  BATCH5_VISUAL_BY_ENGINE_ID,
+} from "./saas-assets-batch5.js";
 
 export type WorkbenchView =
   | "home"
@@ -290,6 +294,7 @@ const VISUAL_BY_ENGINE_ID: Readonly<Record<string, ActivityVisualMeta>> = {
   "sliding-puzzle": VISUAL_BY_ACTIVITY_ID["act-sliding-puzzle"]!,
   "link-match": VISUAL_BY_ACTIVITY_ID["act-link-match"]!,
   "spot-odd": VISUAL_BY_ACTIVITY_ID["act-spot-odd"]!,
+  ...BATCH5_VISUAL_BY_ENGINE_ID,
 };
 
 const DEFAULT_VISUAL_META: ActivityVisualMeta = {
@@ -306,6 +311,7 @@ export function resolveActivityVisualMeta(
 ): ActivityVisualMeta {
   return (
     VISUAL_BY_ACTIVITY_ID[activity.activityId] ??
+    BATCH5_VISUAL_BY_ACTIVITY_ID[activity.activityId] ??
     VISUAL_BY_ENGINE_ID[activity.engineId] ??
     DEFAULT_VISUAL_META
   );

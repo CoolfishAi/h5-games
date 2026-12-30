@@ -63,6 +63,9 @@ importers:
       '@h5-games/game-basketball-shot':
         specifier: workspace:*
         version: link:../../packages/games/basketball-shot
+      '@h5-games/game-candy-jar':
+        specifier: workspace:*
+        version: link:../../packages/games/candy-jar
       '@h5-games/game-claw-crane':
         specifier: workspace:*
         version: link:../../packages/games/claw-crane
@@ -72,6 +75,9 @@ importers:
       '@h5-games/game-falling-catch':
         specifier: workspace:*
         version: link:../../packages/games/falling-catch
+      '@h5-games/game-firecracker-pop':
+        specifier: workspace:*
+        version: link:../../packages/games/firecracker-pop
       '@h5-games/game-flip-card':
         specifier: workspace:*
         version: link:../../packages/games/flip-card
@@ -93,9 +99,15 @@ importers:
       '@h5-games/game-jump-hop':
         specifier: workspace:*
         version: link:../../packages/games/jump-hop
+      '@h5-games/game-koi-pond':
+        specifier: workspace:*
+        version: link:../../packages/games/koi-pond
       '@h5-games/game-link-match':
         specifier: workspace:*
         version: link:../../packages/games/link-match
+      '@h5-games/game-magic-hat':
+        specifier: workspace:*
+        version: link:../../packages/games/magic-hat
       '@h5-games/game-match-three':
         specifier: workspace:*
         version: link:../../packages/games/match-three
@@ -135,6 +147,9 @@ importers:
       '@h5-games/game-spot-odd':
         specifier: workspace:*
         version: link:../../packages/games/spot-odd
+      '@h5-games/game-tarot-oracle':
+        specifier: workspace:*
+        version: link:../../packages/games/tarot-oracle
       '@h5-games/game-whack-mole':
         specifier: workspace:*
         version: link:../../packages/games/whack-mole
@@ -230,6 +245,19 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  packages/games/candy-jar:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   packages/games/claw-crane:
     dependencies:
       '@h5-games/canvas-kit':
@@ -264,6 +292,19 @@ importers:
       '@h5-games/canvas-kit':
         specifier: workspace:*
         version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/firecracker-pop:
+    dependencies:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
@@ -372,7 +413,36 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  packages/games/koi-pond:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   packages/games/link-match:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/magic-hat:
     dependencies:
       '@h5-games/contract':
         specifier: workspace:*
@@ -548,6 +618,19 @@ importers:
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
   packages/games/spot-odd:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/tarot-oracle:
     dependencies:
       '@h5-games/contract':
         specifier: workspace:*

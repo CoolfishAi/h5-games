@@ -17,7 +17,19 @@ export type UiIconName =
   | "redpacket"
   | "jade-rabbit"
   | "gashapon"
-  | "hammer";
+  | "hammer"
+  | "ui-firecracker"
+  | "ui-koi-fish"
+  | "ui-candy"
+  | "ui-tarot-moon"
+  | "ui-magic-wand"
+  | "ui-vault-lock"
+  | "ui-boba-tea"
+  | "ui-bowling"
+  | "ui-rocket"
+  | "ui-stopwatch"
+  | "ui-potion-tube"
+  | "ui-earth-globe";
 
 const SPECIAL_ICON_PATHS: Readonly<Partial<Record<UiIconName, string>>> = {
   hammer: "/assets/nano-banana/egg-golden-hammer.png",

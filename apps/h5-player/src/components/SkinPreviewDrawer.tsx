@@ -5,6 +5,7 @@ import {
   type ActivityId,
   type GameEngineManifest,
 } from "@h5-games/contract";
+import { BATCH5_ENGINE_PRESETS } from "./skin-presets-batch5.js";
 
 export interface SkinPreviewDrawerProps {
   readonly open: boolean;
@@ -1099,6 +1100,7 @@ const PRESETS_BY_ENGINE: Readonly<Record<string, readonly SkinPreset[]>> = {
   "sliding-puzzle": SLIDING_PUZZLE_PRESETS,
   "link-match": LINK_MATCH_PRESETS,
   "spot-odd": SPOT_ODD_PRESETS,
+  ...BATCH5_ENGINE_PRESETS,
 };
 
 export function resolveSkinPresetsForEngine(

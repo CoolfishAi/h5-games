@@ -1,0 +1,97 @@
+{
+  "activityId": "act-koi-pond",
+  "engineId": "koi-pond",
+  "title": "锦鲤祈福池 · 国风碧水跃龙门",
+  "subtitle": "投掷幸运金币激起水波，动画金锦鲤游向波心揭晓大奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0D9488",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#0F4C5C",
+    "themeBgBottom": "#062A33",
+    "waterColor": "#0E7490",
+    "centerButtonText": "投币唤锦鲤",
+    "koiImage": "/assets/nano-banana/sprite-golden-koi.png",
+    "bgImage": "/assets/nano-banana/koi-pond-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费向祈福池投币的机会。",
+      "2. 点击锦鲤池或主按钮唤起锦鲤游向波心。",
+      "3. 奖品结果由服务端权威结算。"
+    ]
+  },
+  "share": {
+    "title": "锦鲤祈福池 · 国风碧水跃龙门",
+    "description": "投币唤金鲤，好运连连赢手办与好礼！",
+    "imageUrl": "/assets/saas/cover-koi-pond.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "kp-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "kp-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "kp-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "kp-miss-1",
+      "kind": "none",
+      "name": "福气满满 · 再试一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "kp-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 瑞幸咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "kp-miss-2",
+      "kind": "none",
+      "name": "好运蓄力 · 下次必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "swimDurationMs": 1700
+  }
+}

@@ -1,0 +1,17 @@
+.gp-to-stage { background-color: #0B061D; }
+.gp-to-screen { position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 14px 14px 18px; gap: 10px; }
+.gp-to-topbar { display: flex; align-items: center; gap: 8px; }
+.gp-to-icon-btn { width: 32px; height: 32px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.28); background: rgba(15,10,24,0.5); color: #fffbeb; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+.gp-to-kit-btn { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,224,130,0.48); background: rgba(15,10,24,0.56); color: #fef08a; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+.gp-to-hero { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.gp-to-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; border-radius: 999px; background: rgba(15,10,24,0.55); border: 1px solid var(--gp-accent, #FACC15); color: #fef08a; font-size: 11px; font-weight: 800; }
+.gp-to-title { margin: 0; font-size: 26px; font-weight: 900; color: #fffbeb; text-shadow: 0 2px 10px rgba(0,0,0,0.45); }
+.gp-to-sub { margin: 0; font-size: 12px; color: #fef3c7; max-width: 310px; line-height: 1.4; }
+.gp-to-stage-host { position: relative; width: 100%; height: 290px; flex-shrink: 0; }
+.gp-to-footer { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.gp-to-quota { padding: 4px 12px; border-radius: 999px; background: rgba(15,10,24,0.56); color: #fef3c7; font-size: 12px; font-weight: 600; }
+.gp-to-cta { width: 100%; height: 50px; border: none; border-radius: 999px; background: linear-gradient(135deg, var(--gp-accent, #FACC15), var(--gp-primary, #7C3AED)); color: #fffbeb; font-size: 17px; font-weight: 900; cursor: pointer; box-shadow: 0 8px 22px rgba(0,0,0,0.32); transition: transform 0.14s ease, opacity 0.14s ease; }
+.gp-to-cta:active:not(:disabled) { transform: scale(0.97); }
+.gp-to-cta:disabled { opacity: 0.6; cursor: not-allowed; }
+.gp-to-dock { width: 100%; display: flex; gap: 8px; }
+.gp-to-dock-btn { flex: 1; height: 38px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.28); background: rgba(15,10,24,0.52); color: #fffbeb; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; }
