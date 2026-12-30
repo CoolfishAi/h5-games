@@ -84,14 +84,10 @@ function autoGameRegistryPlugin(): Plugin {
         ].join("\n");
       }
 
-      const manifestImports = engineIds.map(
-        (engineId, idx) =>
-          `import * as manifestNs${idx} from ${JSON.stringify(`@h5-games/game-${engineId}/manifest`)};`,
-      );
       const entries = engineIds.map(
-        (engineId, idx) => `  {
+        (engineId) => `  {
     engineId: parseEngineId(${JSON.stringify(engineId)}),
-    manifest: pickManifest(manifestNs${idx}, ${JSON.stringify(engineId)}),
+    loadManifest: () => import(${JSON.stringify(`@h5-games/game-${engineId}/manifest`)}).then((ns) => pickManifest(ns, ${JSON.stringify(engineId)})),
     load: () => import(${JSON.stringify(`@h5-games/game-${engineId}`)}).then((ns) => pickGameModule(ns, ${JSON.stringify(engineId)})),
   }`,
       );
@@ -99,7 +95,6 @@ function autoGameRegistryPlugin(): Plugin {
       return [
         `import { parseEngineId } from "@h5-games/contract";`,
         `import { createLazyGameRegistry } from "@h5-games/shell";`,
-        ...manifestImports,
         buildExtractorHelper(),
         `export const workbenchEngineRegistry = createLazyGameRegistry([`,
         entries.join(",\n"),

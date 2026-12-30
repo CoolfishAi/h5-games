@@ -175,7 +175,9 @@ export function ActivityGallery(props: ActivityGalleryProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>("全部");
   const [selectedEngine, setSelectedEngine] = useState<string>("all");
 
-  const engineCount = props.registry.listManifests().length;
+  const engineCount =
+    props.registry.listEngineIds().length ||
+    props.registry.listManifests().length;
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const filteredActivities = useMemo(() => {

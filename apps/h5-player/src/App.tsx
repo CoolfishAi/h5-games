@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIdSchema,
   parseActivityId,
   type ActivityId,
   type ActivitySummary,
+  type GameEngineManifest,
 } from "@h5-games/contract";
 import { createHostBridge } from "@h5-games/host-bridge";
 import {
@@ -24,7 +25,11 @@ import {
   QrCodeSvg,
   SiteFooter,
 } from "./components/SiteChrome.js";
-import { SkinPreviewDrawer } from "./components/SkinPreviewDrawer.js";
+const LazySkinPreviewDrawer = lazy(() =>
+  import("./components/SkinPreviewDrawer.js").then((mod) => ({
+    default: mod.SkinPreviewDrawer,
+  })),
+);
 import type { WorkbenchView } from "./saas-assets.js";
 
 const DEFAULT_ACTIVITY_ID = parseActivityId("act-spring-wheel");
@@ -172,9 +177,33 @@ export function App() {
   const activeSummary = activities.find(
     (item) => item.activityId === selectedActivityId,
   );
-  const activeManifest = activeSummary
-    ? registry.getManifest(activeSummary.engineId)
-    : undefined;
+  const activeEngineId = activeSummary?.engineId;
+  const [activeManifest, setActiveManifest] = useState<
+    GameEngineManifest | undefined
+  >(() =>
+    activeEngineId ? registry.getManifest(activeEngineId) : undefined,
+  );
+
+  useEffect(() => {
+    if (!activeEngineId) {
+      setActiveManifest(undefined);
+      return;
+    }
+    const cached = registry.getManifest(activeEngineId);
+    if (cached) {
+      setActiveManifest(cached);
+      return;
+    }
+    let cancelled = false;
+    void registry.resolveManifest(activeEngineId).then((loaded) => {
+      if (!cancelled) {
+        setActiveManifest(loaded);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeEngineId, registry]);
 
   return (
     <div className="app-root">
@@ -391,13 +420,17 @@ export function App() {
                 </div>
               </div>
 
-              <SkinPreviewDrawer
-                open={skinDrawerOpen}
-                activityId={selectedActivityId}
-                manifest={activeManifest}
-                currentSkin={activeSkin}
-                onClose={() => setSkinDrawerOpen(false)}
-              />
+              {skinDrawerOpen ? (
+                <Suspense fallback={null}>
+                  <LazySkinPreviewDrawer
+                    open={skinDrawerOpen}
+                    activityId={selectedActivityId}
+                    manifest={activeManifest}
+                    currentSkin={activeSkin}
+                    onClose={() => setSkinDrawerOpen(false)}
+                  />
+                </Suspense>
+              ) : null}
             </div>
           </>
         ) : null}

@@ -7,15 +7,18 @@ import type {
 export interface LazyGameEntry {
   readonly engineId: EngineId;
   readonly manifest?: GameEngineManifest;
+  readonly loadManifest?: () => Promise<GameEngineManifest>;
   readonly load: () => Promise<GameModule>;
 }
 
 export interface GameRegistry {
   get(engineId: EngineId): GameModule | undefined;
   getManifest(engineId: EngineId): GameEngineManifest | undefined;
+  resolveManifest(engineId: EngineId): Promise<GameEngineManifest | undefined>;
   resolve(engineId: EngineId): Promise<GameModule | undefined>;
   has(engineId: EngineId): boolean;
   list(): readonly GameModule[];
+  listEngineIds(): readonly EngineId[];
   listManifests(): readonly GameEngineManifest[];
 }
 
@@ -28,7 +31,15 @@ class MapGameRegistry implements MutableGameRegistry {
   private readonly modules = new Map<EngineId, GameModule>();
   private readonly manifests = new Map<EngineId, GameEngineManifest>();
   private readonly loaders = new Map<EngineId, () => Promise<GameModule>>();
+  private readonly manifestLoaders = new Map<
+    EngineId,
+    () => Promise<GameEngineManifest>
+  >();
   private readonly inflight = new Map<EngineId, Promise<GameModule>>();
+  private readonly manifestInflight = new Map<
+    EngineId,
+    Promise<GameEngineManifest | undefined>
+  >();
 
   constructor(
     initialModules: readonly GameModule[] = [],
@@ -53,6 +64,9 @@ class MapGameRegistry implements MutableGameRegistry {
     if (entry.manifest !== undefined) {
       this.manifests.set(entry.engineId, entry.manifest);
     }
+    if (entry.loadManifest !== undefined) {
+      this.manifestLoaders.set(entry.engineId, entry.loadManifest);
+    }
   }
 
   get(engineId: EngineId): GameModule | undefined {
@@ -61,6 +75,40 @@ class MapGameRegistry implements MutableGameRegistry {
 
   getManifest(engineId: EngineId): GameEngineManifest | undefined {
     return this.manifests.get(engineId) ?? this.modules.get(engineId)?.manifest;
+  }
+
+  async resolveManifest(
+    engineId: EngineId,
+  ): Promise<GameEngineManifest | undefined> {
+    const cached = this.getManifest(engineId);
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    const existingPromise = this.manifestInflight.get(engineId);
+    if (existingPromise !== undefined) {
+      return existingPromise;
+    }
+
+    const manifestLoader = this.manifestLoaders.get(engineId);
+    const pending: Promise<GameEngineManifest | undefined> =
+      manifestLoader !== undefined
+        ? manifestLoader()
+            .then((manifest) => {
+              this.manifests.set(engineId, manifest);
+              return manifest;
+            })
+            .finally(() => {
+              this.manifestInflight.delete(engineId);
+            })
+        : this.resolve(engineId)
+            .then((mod) => mod?.manifest)
+            .finally(() => {
+              this.manifestInflight.delete(engineId);
+            });
+
+    this.manifestInflight.set(engineId, pending);
+    return pending;
   }
 
   async resolve(engineId: EngineId): Promise<GameModule | undefined> {
@@ -98,6 +146,15 @@ class MapGameRegistry implements MutableGameRegistry {
 
   list(): readonly GameModule[] {
     return [...this.modules.values()];
+  }
+
+  listEngineIds(): readonly EngineId[] {
+    const ids = new Set<EngineId>();
+    for (const id of this.modules.keys()) ids.add(id);
+    for (const id of this.manifests.keys()) ids.add(id);
+    for (const id of this.loaders.keys()) ids.add(id);
+    for (const id of this.manifestLoaders.keys()) ids.add(id);
+    return [...ids];
   }
 
   listManifests(): readonly GameEngineManifest[] {

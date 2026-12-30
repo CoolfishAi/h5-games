@@ -598,6 +598,7 @@ describe("API client headers, boundary validation, and registry", () => {
     expect(lazyRegistry.has(engineId)).toBe(true);
     expect(lazyRegistry.get(engineId)).toBeUndefined();
     expect(lazyRegistry.getManifest(engineId)).toBe(stubManifest);
+    expect(lazyRegistry.listEngineIds()).toEqual([engineId]);
 
     const [first, second] = await Promise.all([
       lazyRegistry.resolve(engineId),
@@ -607,6 +608,45 @@ describe("API client headers, boundary validation, and registry", () => {
     expect(second).toBe(stubModule);
     expect(loadCalls).toBe(1);
     expect(lazyRegistry.get(engineId)).toBe(stubModule);
+  });
+
+  it("lazily resolves and caches manifests via loadManifest without eager imports", async () => {
+    const engineId = parseEngineId("prop-tap-lottery");
+    let manifestCalls = 0;
+    const stubManifest = {
+      engineId,
+      name: "Lazy Manifest Only",
+      version: "1.0.0",
+      mode: "lottery" as const,
+      logicalWidth: 390,
+      logicalHeight: 520,
+      skinSlots: [],
+    };
+    const lazyRegistry = createLazyGameRegistry([
+      {
+        engineId,
+        loadManifest: async () => {
+          manifestCalls += 1;
+          await Promise.resolve();
+          return stubManifest;
+        },
+        load: async () => {
+          throw new Error("should not load full module");
+        },
+      },
+    ]);
+
+    expect(lazyRegistry.listEngineIds()).toEqual([engineId]);
+    expect(lazyRegistry.getManifest(engineId)).toBeUndefined();
+
+    const [m1, m2] = await Promise.all([
+      lazyRegistry.resolveManifest(engineId),
+      lazyRegistry.resolveManifest(engineId),
+    ]);
+    expect(m1).toBe(stubManifest);
+    expect(m2).toBe(stubManifest);
+    expect(manifestCalls).toBe(1);
+    expect(lazyRegistry.getManifest(engineId)).toBe(stubManifest);
   });
 
   it("exports useActivityController and shared modal components for custom game routes", () => {
