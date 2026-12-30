@@ -305,6 +305,8 @@ async function handleLaunch(argv) {
       "cdp-port": { type: "string" },
       driver: { type: "string" },
       "admin-key": { type: "string" },
+      "auth-mode": { type: "string" },
+      "token-secret": { type: "string" },
     },
   });
 
@@ -342,6 +344,14 @@ async function handleLaunch(argv) {
     parsed.values["admin-key"] ||
     process.env.ADMIN_API_KEY ||
     "h5g-verify-admin-key-2026";
+  const authMode = parsed.values["auth-mode"] || "signed";
+  if (authMode !== "signed" && authMode !== "compat") {
+    throw new Error(`Invalid --auth-mode "${authMode}": expected signed or compat`);
+  }
+  const participantTokenSecret =
+    parsed.values["token-secret"] ||
+    process.env.PARTICIPANT_TOKEN_SECRET ||
+    "h5g-verify-participant-secret-2026";
 
   const logsDir = path.join(runDir, "logs");
   const evidenceDir = path.join(runDir, "evidence");
@@ -383,6 +393,8 @@ async function handleLaunch(argv) {
         HOST: "127.0.0.1",
         STORE_DRIVER: driver,
         ADMIN_API_KEY: adminApiKey,
+        PARTICIPANT_AUTH_MODE: authMode,
+        PARTICIPANT_TOKEN_SECRET: participantTokenSecret,
         DATABASE_URL:
           process.env.DATABASE_URL ||
           "postgresql://h5games:h5games_dev@127.0.0.1:5432/h5games",
@@ -489,6 +501,7 @@ async function handleLaunch(argv) {
       webUrl: `http://127.0.0.1:${webPort}`,
       wsUrl: pageTarget.webSocketDebuggerUrl,
       driver,
+      authMode,
       adminApiKey,
       apiPid,
       webPid,
@@ -503,6 +516,7 @@ async function handleLaunch(argv) {
           ok: true,
           runId,
           driver,
+          authMode,
           apiUrl: state.apiUrl,
           webUrl: state.webUrl,
           evidenceDir: state.evidenceDir,
@@ -566,7 +580,8 @@ async function handleDoctor(argv) {
       healthRes.status === 200 &&
       healthJson.ok === true &&
       healthJson.service === "@h5-games/api" &&
-      healthJson.driver === state.driver,
+      healthJson.driver === state.driver &&
+      healthJson.authMode === (state.authMode ?? "compat"),
     detail: healthJson,
   });
 
@@ -598,6 +613,45 @@ async function handleDoctor(argv) {
     ok: unauthRedeem.status === 401,
     detail: { status: unauthRedeem.status },
   });
+
+  const guestAuthRes = await fetch(`${state.webUrl}/api/auth/guest`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ hostEnv: "browser" }),
+  });
+  const guestAuthJson = await guestAuthRes.json();
+  checks.push({
+    name: "guest_signed_token_issue",
+    ok:
+      guestAuthRes.status === 200 &&
+      typeof guestAuthJson.token === "string" &&
+      guestAuthJson.token.startsWith("h5p."),
+    detail: {
+      status: guestAuthRes.status,
+      hasSignedPrefix:
+        typeof guestAuthJson.token === "string" &&
+        guestAuthJson.token.startsWith("h5p."),
+    },
+  });
+
+  if (state.authMode === "signed") {
+    const spoofedSession = await fetch(
+      `${state.apiUrl}/api/activities/act-spring-wheel/sessions`,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-participant-id": "spoofed_doctor_user",
+        },
+        body: JSON.stringify({}),
+      },
+    );
+    checks.push({
+      name: "signed_auth_rejects_spoofed_header",
+      ok: spoofedSession.status === 401,
+      detail: { status: spoofedSession.status },
+    });
+  }
 
   const cdpTargets = await (await fetch(`http://127.0.0.1:${state.cdpPort}/json/list`)).json();
   checks.push({
@@ -902,7 +956,7 @@ async function main() {
         "control-h5-games.mjs: isolated launch, doctor, CDP browser driver, and cleanup for @h5-games",
         "",
         "Commands:",
-        "  launch  --run-id <id> [--driver postgres-redis|memory] [--api-port <p>] [--web-port <p>] [--cdp-port <p>] [--admin-key <k>]",
+        "  launch  --run-id <id> [--driver postgres-redis|memory] [--auth-mode signed|compat] [--api-port <p>] [--web-port <p>] [--cdp-port <p>] [--admin-key <k>]",
         "  doctor  --run-id <id>",
         "  browser <goto|wait|click|fill|read|snapshot|screenshot|errors|clear-storage> --run-id <id> [options]",
         "  cleanup --run-id <id>",

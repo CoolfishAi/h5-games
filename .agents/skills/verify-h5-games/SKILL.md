@@ -21,10 +21,10 @@ docker compose up -d
 Start an isolated verification stack with fresh free ports, an isolated Chrome profile, and an explicit verification admin key:
 
 ```bash
-node .agents/skills/verify-h5-games/scripts/control-h5-games.mjs launch --run-id smoke-1 --driver postgres-redis --admin-key h5g-verify-admin-key-2026
+node .agents/skills/verify-h5-games/scripts/control-h5-games.mjs launch --run-id smoke-1 --driver postgres-redis --auth-mode signed --admin-key h5g-verify-admin-key-2026
 ```
 
-Use `--driver memory` only when PostgreSQL and Redis are unavailable, and label the proof as memory-store only.
+`--auth-mode` defaults to `signed` (enforcing server-signed `HMAC-SHA256` `h5p.*` participant tokens). Use `--driver memory` only when PostgreSQL and Redis are unavailable, and label the proof as memory-store only.
 
 Launch is ready only after all three checks succeed:
 
@@ -42,13 +42,15 @@ Run the read-only health check before driving any journey or whenever behavior l
 node .agents/skills/verify-h5-games/scripts/control-h5-games.mjs doctor --run-id smoke-1
 ```
 
-Doctor exits `0` only when all six checks pass:
+Doctor exits `0` only when all checks pass:
 
 - API, Vite preview, and Chrome PIDs from `.verify-runs/<run-id>/state.json` are alive.
-- `/health` reports `@h5-games/api` with the expected store driver.
+- `/health` reports `@h5-games/api` with the expected store driver and participant `authMode`.
 - `/api/activities` through the preview proxy returns at least 5 activities.
 - C-end `/` serves `player-*.js` and contains no `workbench-*.js` preload.
 - `POST /api/admin/redeem/verify` without an admin key returns HTTP `401`.
+- `POST /api/auth/guest` through the preview proxy returns HTTP `200` with a signed `h5p.` token.
+- When `authMode` is `signed`, spoofed `x-participant-id` headers on `POST /api/activities/act-spring-wheel/sessions` return HTTP `401`.
 - Chrome CDP endpoint lists the active page target.
 
 ## Drive

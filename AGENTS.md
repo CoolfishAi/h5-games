@@ -27,11 +27,14 @@ Set `REQUIRE_DOCKER_DB=1` so PostgreSQL and Redis integration tests fail instead
 | Redis and PostgreSQL draw settlement converges under crash and concurrent retries without stock leaks | `apps/api/test/draw-protocol.model.test.ts` and `apps/api/test/postgres-redis.test.ts` |
 | Daily play quota resets at midnight `Asia/Shanghai`, not UTC | `apps/api/test/api.test.ts` and `apps/api/test/postgres-redis.test.ts` |
 | Admin redeem verification requires `ADMIN_API_KEY` and fails closed in production | `apps/api/test/api.test.ts` (`resolveAdminApiKeyFromEnv`, `requireAdmin`) |
+| Score settlement rejects forged durations below server elapsed time or exceeding drift tolerance | `apps/api/test/api.test.ts` and `apps/api/test/postgres-redis.test.ts` (`validateScoreSubmission`) |
+| Participant session tokens use server-signed `HMAC-SHA256` (`h5p.*`) and default to `signed` fail-closed mode in production | `apps/api/test/api.test.ts` (`resolveParticipantTokenSecretFromEnv`, `verifyParticipantToken`) and `packages/shell/test/state-machine.test.ts` |
+| Auth, gameplay, and admin redeem endpoints enforce atomic Redis Lua / memory rate limits returning `429 RATE_LIMITED` | `apps/api/test/api.test.ts` and `apps/api/test/postgres-redis.test.ts` (`InMemoryRateLimiter`, `RedisRateLimiter`) |
 | Live C-end, workbench skin hot-reload, and redeem UI journeys | `.agents/skills/verify-h5-games/SKILL.md` and `.github/workflows/ci.yml` |
 
 ## Operational constraints
 
 - Keep `templates/*.json` as the single source of truth for default activities. Do not hardcode activity records in `apps/api/src/data/seed-activities.ts`.
-- Never embed `ADMIN_API_KEY` or any server credential into `apps/h5-player` client bundles or `VITE_*` environment variables.
+- Never embed `ADMIN_API_KEY`, `PARTICIPANT_TOKEN_SECRET`, or any server credential into `apps/h5-player` client bundles or `VITE_*` environment variables.
 - Keep `index.html` (`src/PlayerApp.tsx`) free of workbench UI components (`ActivityGallery`, `SkinPreviewDrawer`, `RedeemVerifyDesk`). Place internal preview tools under `workbench.html` (`src/App.tsx`).
 - Add new engines with `pnpm game-cli new-game` and new activities with `pnpm game-cli new-template`. Vite auto-discovers `packages/games/*`, so do not add manual engine switch branches in `apps/h5-player`.
