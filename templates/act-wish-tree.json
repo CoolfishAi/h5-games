@@ -1,0 +1,89 @@
+{
+  "activityId": "act-wish-tree",
+  "engineId": "wish-tree",
+  "title": "祈福许愿树 · 樱花飘落解好礼",
+  "subtitle": "轻摇树梢红金祈福丝带，花瓣纷飞间展开金色福签",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#DB2777",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#831843",
+    "themeBgBottom": "#2E091A",
+    "centerButtonText": "摇落祈福签",
+    "ribbonImage": "/assets/nano-banana/prop-wish-ribbon.png",
+    "petalColor": "#F9A8D4",
+    "bgImage": "/assets/nano-banana/wish-tree-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位游客每日享有 5 次免费樱花树祈福机会。",
+      "2. 点击树上任意一条红金丝带或下方主按钮即可摇落花瓣解签。",
+      "3. 祈福结果由服务端权威结算，中奖后可在我的奖品中查看或核销。"
+    ]
+  },
+  "share": {
+    "title": "祈福许愿树 · 樱花飘落解好礼",
+    "description": "春日樱花许愿树，每日 5 次免费摇签赢香薰礼盒、咖啡券与惊喜好礼！",
+    "imageUrl": "/assets/saas/cover-wish-tree.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "wt-prize-aroma",
+      "kind": "lead_capture",
+      "name": "一等奖 樱花国风香薰礼盒",
+      "imageUrl": "/assets/nano-banana/prize-aroma.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "wt-prize-giftbox",
+      "kind": "lead_capture",
+      "name": "二等奖 祈福心意伴手礼",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 14,
+      "totalStock": 12,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "wt-prize-coffee",
+      "kind": "redeem_code",
+      "name": "三等奖 樱花拿铁兑换券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "凭券码到合作门店兑换大杯拿铁 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "wt-prize-milktea",
+      "kind": "redeem_code",
+      "name": "四等奖 招牌奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 28,
+      "totalStock": 90,
+      "instructions": "凭券码到店核销招牌饮品 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "wt-prize-miss-1",
+      "kind": "none",
+      "name": "平安福气 · 静候花开",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    },
+    {
+      "prizeId": "wt-prize-miss-2",
+      "kind": "none",
+      "name": "心想事成 · 下次必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 10
+    }
+  ],
+  "engineParams": {
+    "unfurlDurationMs": 1200
+  }
+}

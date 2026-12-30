@@ -1,0 +1,90 @@
+{
+  "activityId": "act-treasure-chest",
+  "engineId": "treasure-chest",
+  "title": "深海开宝箱 · 秘境金钥寻好礼",
+  "subtitle": "红宝石、翡翠与蓝宝石三座宝箱微光闪耀，金钥启封领大礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0EA5E9",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#0C4A6E",
+    "themeBgBottom": "#082F49",
+    "bgImage": "/assets/nano-banana/treasure-chest-stage-bg.jpg",
+    "centerButtonText": "开启秘境宝箱",
+    "chestClosedImage": "/assets/nano-banana/prop-chest-closed.png",
+    "chestOpenImage": "/assets/nano-banana/prop-chest-open.png",
+    "keyImage": "/assets/nano-banana/prop-treasure-key.png"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费开启深海宝箱的机会。",
+      "2. 点击任意宝石宝箱、黄金钥匙或主按钮即可解锁。",
+      "3. 奖品结果由服务端权威结算，开启光柱后自动呈现奖励。"
+    ]
+  },
+  "share": {
+    "title": "深海开宝箱 · 秘境金钥寻好礼",
+    "description": "每日 5 次金钥开箱，降噪耳机、保温杯与电影票等你开启！",
+    "imageUrl": "/assets/saas/cover-treasure-chest.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "tc-prize-earbuds",
+      "kind": "lead_capture",
+      "name": "一等奖 无线降噪耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "tc-prize-thermos",
+      "kind": "lead_capture",
+      "name": "二等奖 深海随行保温杯",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 14,
+      "totalStock": 12,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "tc-prize-cinema",
+      "kind": "redeem_code",
+      "name": "三等奖 电影通兑票",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 26,
+      "totalStock": 50,
+      "instructions": "合作影院购票页输入兑换码抵扣",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "tc-prize-coffee",
+      "kind": "redeem_code",
+      "name": "四等奖 瑞幸咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码到店核销 1 杯咖啡",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "tc-prize-miss-1",
+      "kind": "none",
+      "name": "深海祝福 · 再开一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "tc-prize-miss-2",
+      "kind": "none",
+      "name": "潮汐蓄力 · 下次必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 12
+    }
+  ],
+  "engineParams": {
+    "openDurationMs": 1250
+  }
+}

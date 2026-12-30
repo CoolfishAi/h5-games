@@ -1,0 +1,89 @@
+{
+  "activityId": "act-dart-wheel",
+  "engineId": "dart-wheel",
+  "title": "飞镖扎气球 · 嘉年华神射手",
+  "subtitle": "掷出霓虹飞镖扎爆浮空彩球，一镖命中赢好礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#E11D48",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#881337",
+    "themeBgBottom": "#1E1B4B",
+    "bgImage": "/assets/nano-banana/dart-wheel-stage-bg.jpg",
+    "centerButtonText": "掷出飞镖",
+    "dartImage": "/assets/nano-banana/prop-carnival-dart.png",
+    "balloonAccent": "#F43F5E"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费掷飞镖扎气球的机会。",
+      "2. 点击气球墙画布、按空格键或点击下方按钮即可掷镖。",
+      "3. 奖品结果由服务端权威结算，飞镖将精准命中对应结果气球。"
+    ]
+  },
+  "share": {
+    "title": "飞镖扎气球 · 嘉年华神射手",
+    "description": "每日 5 镖畅玩嘉年华气球墙，手办、耳机与奶茶券等你扎破！",
+    "imageUrl": "/assets/saas/cover-dart-wheel.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "dw-prize-figure",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "dw-prize-earbuds",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "dw-prize-voucher",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "dw-prize-milktea",
+      "kind": "redeem_code",
+      "name": "四等奖 招牌奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 26,
+      "totalStock": 80,
+      "instructions": "凭券码到店核销招牌饮品 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "dw-prize-miss-1",
+      "kind": "none",
+      "name": "擦边而过 · 再掷一镖",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 15
+    },
+    {
+      "prizeId": "dw-prize-miss-2",
+      "kind": "none",
+      "name": "好运蓄力 · 下次必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 13
+    }
+  ],
+  "engineParams": {
+    "throwDurationMs": 1000
+  }
+}

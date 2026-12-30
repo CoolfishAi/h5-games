@@ -1,0 +1,78 @@
+{
+  "activityId": "act-fishing-joy",
+  "engineId": "fishing-joy",
+  "title": "深海捕鱼达人 · 珊瑚渔网爆好礼",
+  "subtitle": "25 秒内发射泡泡渔网一网多捕，满 50 分解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0284C7",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#0369A1",
+    "themeBgBottom": "#082F49",
+    "bgImage": "/assets/nano-banana/fishing-joy-stage-bg.jpg",
+    "fishImage": "/assets/nano-banana/sprite-fish-clown.png",
+    "koiImage": "/assets/nano-banana/sprite-fish-koi.png",
+    "pufferImage": "/assets/nano-banana/sprite-fish-puffer.png",
+    "netColor": "#38BDF8"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 25,
+    "minScoreToDraw": 50,
+    "rulesText": [
+      "1. 每局限时 25 秒，点击珊瑚海域或按空格键发射泡泡渔网。",
+      "2. 小丑鱼 +10 分，金锦鲤 +30 分，一网捕 2 尾及以上额外 +5 分；误捕刺豚扣 15 分。",
+      "3. 单局得分满 50 分即可解锁一次幸运抽奖，冲击深海渔王榜。"
+    ]
+  },
+  "share": {
+    "title": "深海捕鱼达人 · 珊瑚渔网爆好礼",
+    "description": "25 秒极速捕鱼挑战，满 50 分抽茶饮券、电影票与潮玩好礼！",
+    "imageUrl": "/assets/saas/cover-fishing-joy.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "fj-prize-thermos",
+      "kind": "lead_capture",
+      "name": "一等奖 海洋随行保温杯",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 10,
+      "totalStock": 8,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "fj-prize-cinema",
+      "kind": "redeem_code",
+      "name": "二等奖 电影通兑票",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 26,
+      "totalStock": 50,
+      "instructions": "合作影院购票页输入券码抵扣",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fj-prize-milktea",
+      "kind": "redeem_code",
+      "name": "三等奖 海盐奶茶通兑券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 36,
+      "totalStock": 90,
+      "instructions": "凭券码到店兑换饮品 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fj-prize-miss",
+      "kind": "none",
+      "name": "深海福气 · 再捕一网",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 28
+    }
+  ],
+  "engineParams": {
+    "fishPoints": 10,
+    "koiPoints": 30,
+    "pufferPenalty": 15
+  }
+}

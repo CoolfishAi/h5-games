@@ -1,0 +1,89 @@
+{
+  "activityId": "act-redpacket-grab",
+  "engineId": "redpacket-grab",
+  "title": "开年拆红包 · 鎏金红封迎好礼",
+  "subtitle": "六枚浮空金封红包任你选，轻点揭开火漆印拆惊喜",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#DC2626",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#991B1B",
+    "themeBgBottom": "#450A0A",
+    "bgImage": "/assets/nano-banana/redpacket-grab-stage-bg.jpg",
+    "centerButtonText": "拆开好礼",
+    "envelopeImage": "/assets/nano-banana/prop-redpacket-sealed.png",
+    "sealColor": "#FACC15"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费拆开年红包的机会。",
+      "2. 点击任意悬浮红包或下方主按钮即可撕开火漆封口。",
+      "3. 奖励结果由服务端权威结算，中奖后可在我的奖品中查看核销。"
+    ]
+  },
+  "share": {
+    "title": "开年拆红包 · 鎏金红封迎好礼",
+    "description": "每日 5 次拆红包，定制礼盒、50元代金券与瑞幸咖啡券等你拿！",
+    "imageUrl": "/assets/saas/cover-redpacket-grab.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "rg-prize-giftbox",
+      "kind": "lead_capture",
+      "name": "一等奖 开年定制礼盒",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "rg-prize-aroma",
+      "kind": "lead_capture",
+      "name": "二等奖 国风香薰礼赞",
+      "imageUrl": "/assets/nano-banana/prize-aroma.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "rg-prize-voucher",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "rg-prize-coffee",
+      "kind": "redeem_code",
+      "name": "四等奖 瑞幸咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作咖啡门店核销 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "rg-prize-miss-1",
+      "kind": "none",
+      "name": "福气满满 · 再拆一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "rg-prize-miss-2",
+      "kind": "none",
+      "name": "鸿运蓄力 · 下次必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "tearDurationMs": 1100
+  }
+}

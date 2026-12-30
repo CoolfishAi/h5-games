@@ -1,0 +1,76 @@
+{
+  "activityId": "act-lucky-guess",
+  "engineId": "lucky-guess",
+  "title": "趣味猜大小 · 金丝绒牌桌对决",
+  "subtitle": "预测下一张牌更大还是更小，连胜加分，满 50 分解锁幸运抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#991B1B",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#064E3B",
+    "themeBgBottom": "#111827",
+    "bgImage": "/assets/nano-banana/lucky-guess-stage-bg.jpg",
+    "cardBackImage": "/assets/nano-banana/prop-velvet-card-back.png",
+    "tableAccent": "#FACC15"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，扑克点数从 2 到 10、J(11)、Q(12)、K(13)、A(14) 依次递增。",
+      "2. 预测下一张暗牌比当前明牌更大或更小；猜对得 20 分，每 3 连击额外 +5 分。",
+      "3. 出现同点数平局得 10 分，猜错扣 5 分并重置连击（最低至 0 分），满 50 分抽奖。"
+    ]
+  },
+  "share": {
+    "title": "趣味猜大小 · 30 秒牌桌高光时刻",
+    "description": "丝绒金桌翻牌猜大小，连胜冲分满 50 分立即抽好礼！",
+    "imageUrl": "/assets/saas/cover-lucky-guess.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "lg-prize-aroma",
+      "kind": "lead_capture",
+      "name": "丝绒金辉 香薰礼盒",
+      "imageUrl": "/assets/nano-banana/prize-aroma.jpg",
+      "weight": 12,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "lg-prize-cinema",
+      "kind": "redeem_code",
+      "name": "尊享电影双人通兑券",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 26,
+      "totalStock": 55,
+      "instructions": "合作影城兑换双人电影票",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lg-prize-voucher",
+      "kind": "redeem_code",
+      "name": "20 元好运立减券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 85,
+      "instructions": "下单输入兑换码立减 20 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lg-prize-miss",
+      "kind": "none",
+      "name": "好运蓄力 · 下局翻盘",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 28
+    }
+  ],
+  "engineParams": {
+    "winPoints": 20,
+    "tiePoints": 10,
+    "missPenalty": 5
+  }
+}

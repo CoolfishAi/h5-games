@@ -1,0 +1,77 @@
+{
+  "activityId": "act-brick-breaker",
+  "engineId": "brick-breaker",
+  "title": "霓虹打砖块 · 能量弹射冲好礼",
+  "subtitle": "30 秒内左右拖动挡板弹射能量球，清场暴击满 55 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#A855F7",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#1E1B4B",
+    "themeBgBottom": "#090D1F",
+    "orbImage": "/assets/nano-banana/prop-neon-orb.png",
+    "paddleColor": "#38BDF8",
+    "brickAccent": "#A855F7",
+    "bgImage": "/assets/nano-banana/brick-breaker-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 30,
+    "minScoreToDraw": 55,
+    "rulesText": [
+      "1. 每局限时 30 秒，拖动屏幕或使用左右方向键控制霓虹挡板接球。",
+      "2. 普通砖块 +10 分，金砖 +25 分，全部击碎额外奖励 +40 分并刷新砖阵。",
+      "3. 漏球扣 10 分并自动重新发球；单局满 55 分即可解锁一次抽奖机会。"
+    ]
+  },
+  "share": {
+    "title": "霓虹打砖块 · 能量弹射冲好礼",
+    "description": "30 秒霓虹街机打砖块，满 55 分抽蓝牙耳机与饮品券！",
+    "imageUrl": "/assets/saas/cover-brick-breaker.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "bb-prize-earbuds",
+      "kind": "lead_capture",
+      "name": "一等奖 降噪蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "bb-prize-coffee",
+      "kind": "redeem_code",
+      "name": "二等奖 精品咖啡通兑券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 30,
+      "totalStock": 80,
+      "instructions": "凭券码到店兑换咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bb-prize-voucher",
+      "kind": "redeem_code",
+      "name": "三等奖 30元电玩代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 37,
+      "totalStock": 100,
+      "instructions": "结算页输入券码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bb-prize-miss",
+      "kind": "none",
+      "name": "手感升温 · 再战一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 25
+    }
+  ],
+  "engineParams": {
+    "brickPoints": 10,
+    "goldBrickPoints": 25,
+    "ballSpeed": 420
+  }
+}

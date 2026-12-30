@@ -1,0 +1,89 @@
+{
+  "activityId": "act-lucky-card-pack",
+  "engineId": "lucky-card-pack",
+  "title": "拆星耀卡包 · 全息闪卡开盲袋",
+  "subtitle": "横向撕开镭射顶封，抽出限定 SSR/SR 闪卡即刻领奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0284C7",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#0C4A6E",
+    "themeBgBottom": "#081B33",
+    "centerButtonText": "撕开星耀卡包",
+    "packImage": "/assets/nano-banana/prop-foil-pack.png",
+    "foilAccent": "#38BDF8",
+    "bgImage": "/assets/nano-banana/lucky-card-pack-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位玩家每日享有 5 次免费拆星耀卡包机会。",
+      "2. 横向滑动卡包顶封，或点击卡包/主按钮即可撕开镭射封口。",
+      "3. 拆出结果由服务端权威结算，中奖后可在我的奖品中查看或核销。"
+    ]
+  },
+  "share": {
+    "title": "拆星耀卡包 · 全息闪卡开盲袋",
+    "description": "每日 5 包免费开！撕开全息镭射卡包赢限定手办、耳机与 VIP 月卡！",
+    "imageUrl": "/assets/saas/cover-lucky-card-pack.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "lcp-prize-figure",
+      "kind": "lead_capture",
+      "name": "一等奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "lcp-prize-earbuds",
+      "kind": "lead_capture",
+      "name": "二等奖 蓝牙降噪耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "lcp-prize-vip",
+      "kind": "redeem_code",
+      "name": "三等奖 影音VIP月卡",
+      "imageUrl": "/assets/nano-banana/prize-vip.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "在会员中心输入兑换码激活月卡",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lcp-prize-voucher",
+      "kind": "redeem_code",
+      "name": "四等奖 30元盲盒代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 30,
+      "totalStock": 90,
+      "instructions": "结算页输入券码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lcp-prize-miss-1",
+      "kind": "none",
+      "name": "星耀能量卡 · 再撕一包",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    },
+    {
+      "prizeId": "lcp-prize-miss-2",
+      "kind": "none",
+      "name": "幸运星尘 · 下次出金",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 10
+    }
+  ],
+  "engineParams": {
+    "ripDurationMs": 1200
+  }
+}

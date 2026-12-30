@@ -1,0 +1,77 @@
+{
+  "activityId": "act-tower-stack",
+  "engineId": "tower-stack",
+  "title": "摩天叠叠乐 · 礼盒堆高抽好礼",
+  "subtitle": "30 秒内抓准时机投放礼盒积木，完美居中满 50 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EC4899",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#3B0764",
+    "themeBgBottom": "#1E1B4B",
+    "blockImage": "/assets/nano-banana/prop-gift-block.png",
+    "craneAccent": "#F472B6",
+    "perfectGlow": "#FDE047",
+    "bgImage": "/assets/nano-banana/tower-stack-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 30,
+    "minScoreToDraw": 50,
+    "rulesText": [
+      "1. 每局限时 30 秒，点击屏幕或按空格键在摆动时投放礼盒积木。",
+      "2. 普通叠放 +15 分，完美居中叠放 +30 分，连续完美额外奖励 +5 分。",
+      "3. 偏离掉落扣 5 分并继续下一块；单局满 50 分即可解锁一次抽奖机会。"
+    ]
+  },
+  "share": {
+    "title": "摩天叠叠乐 · 礼盒堆高抽好礼",
+    "description": "抓准摆动时机把礼盒叠上云端，满 50 分抽定制潮玩与茶饮券！",
+    "imageUrl": "/assets/saas/cover-tower-stack.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "ts-prize-giftbox",
+      "kind": "lead_capture",
+      "name": "一等奖 梦幻礼盒套装",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "ts-prize-milktea",
+      "kind": "redeem_code",
+      "name": "二等奖 甜心奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 32,
+      "totalStock": 80,
+      "instructions": "凭券码到店兑换奶茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ts-prize-voucher",
+      "kind": "redeem_code",
+      "name": "三等奖 30元好物代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 35,
+      "totalStock": 100,
+      "instructions": "结算页输入券码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ts-prize-miss",
+      "kind": "none",
+      "name": "稳步攀高 · 再叠一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 25
+    }
+  ],
+  "engineParams": {
+    "stackPoints": 15,
+    "perfectPoints": 30,
+    "swingSpeed": 210
+  }
+}

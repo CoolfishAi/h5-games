@@ -1,0 +1,78 @@
+{
+  "activityId": "act-knife-hit",
+  "engineId": "knife-hit",
+  "title": "见缝插针 · 旋转靶盘插飞刀",
+  "subtitle": "30 秒内连插 6 把清盘削苹果，满 55 分解锁幸运抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#F43F5E",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#1F1133",
+    "themeBgBottom": "#0B0614",
+    "knifeImage": "/assets/nano-banana/prop-kunai-knife.png",
+    "appleImage": "/assets/nano-banana/sprite-target-apple.png",
+    "wheelAccent": "#F43F5E",
+    "bgImage": "/assets/nano-banana/knife-hit-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 30,
+    "minScoreToDraw": 55,
+    "rulesText": [
+      "1. 每局限时 30 秒，点击屏幕或按空格键向旋转霓虹靶盘投掷苦无飞刀。",
+      "2. 精准插中空隙 +15 分，削中苹果额外 +30 分，插满 6 把清盘再奖 +35 分；撞到已有飞刀扣 10 分。",
+      "3. 单局得分满 55 分即可解锁一次幸运抽奖，冲击飞刀大师榜赢好礼。"
+    ]
+  },
+  "share": {
+    "title": "见缝插针 · 旋转靶盘插飞刀",
+    "description": "30 秒节奏飞刀挑战！削苹果清盘满 55 分抽取耳机、影票与咖啡券！",
+    "imageUrl": "/assets/saas/cover-knife-hit.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "kh-prize-earbuds",
+      "kind": "lead_capture",
+      "name": "一等奖 无线降噪耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 10,
+      "totalStock": 8,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "kh-prize-cinema",
+      "kind": "redeem_code",
+      "name": "二等奖 电影通兑票",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 26,
+      "totalStock": 55,
+      "instructions": "合作影院购票页输入兑换码抵扣",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "kh-prize-coffee",
+      "kind": "redeem_code",
+      "name": "三等奖 提神美式咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 34,
+      "totalStock": 90,
+      "instructions": "到店凭券码兑换大杯咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "kh-prize-miss",
+      "kind": "none",
+      "name": "手感升温 · 再战一盘",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 30
+    }
+  ],
+  "engineParams": {
+    "stickPoints": 15,
+    "applePoints": 30,
+    "clearBonus": 35,
+    "spinSpeed": 2.0
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "activityId": "act-space-shooter",
+  "engineId": "space-shooter",
+  "title": "星际打飞机 · 银河战机赢好礼",
+  "subtitle": "25 秒内拖动战机自动发射激光，击毁母舰满 55 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#3B82F6",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#0F172A",
+    "themeBgBottom": "#020617",
+    "shipImage": "/assets/nano-banana/sprite-starfighter.png",
+    "enemyImage": "/assets/nano-banana/sprite-space-drone.png",
+    "bossImage": "/assets/nano-banana/sprite-space-boss.png",
+    "laserColor": "#38BDF8",
+    "bgImage": "/assets/nano-banana/space-shooter-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 25,
+    "minScoreToDraw": 55,
+    "rulesText": [
+      "1. 每局限时 25 秒，左右拖动屏幕或按方向键操控星际战机自动连射激光。",
+      "2. 击毁无人机 +10 分，击毁 3 格血量的黄金母舰 +30 分。",
+      "3. 碰撞敌机扣 15 分并触发短暂护盾保护；单局满 55 分即可解锁一次抽奖机会。"
+    ]
+  },
+  "share": {
+    "title": "星际打飞机 · 银河战机赢好礼",
+    "description": "驾驶星际战机激战黄金母舰，满 55 分抽蓝牙耳机与会员卡！",
+    "imageUrl": "/assets/saas/cover-space-shooter.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "ss-prize-earbuds",
+      "kind": "lead_capture",
+      "name": "一等奖 星际降噪耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "ss-prize-vip",
+      "kind": "redeem_code",
+      "name": "二等奖 银河VIP月卡",
+      "imageUrl": "/assets/nano-banana/prize-vip.jpg",
+      "weight": 30,
+      "totalStock": 60,
+      "instructions": "输入兑换码激活 30 天会员权益",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ss-prize-voucher",
+      "kind": "redeem_code",
+      "name": "三等奖 30元星际代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 37,
+      "totalStock": 100,
+      "instructions": "结算页输入券码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ss-prize-miss",
+      "kind": "none",
+      "name": "护盾充能 · 再战一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 25
+    }
+  ],
+  "engineParams": {
+    "enemyPoints": 10,
+    "bossPoints": 30,
+    "hitPenalty": 15
+  }
+}

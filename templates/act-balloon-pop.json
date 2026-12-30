@@ -1,0 +1,78 @@
+{
+  "activityId": "act-balloon-pop",
+  "engineId": "balloon-pop",
+  "title": "霓虹戳气球 · 连击爆星赢好礼",
+  "subtitle": "25 秒内连戳霓虹与星辉气球，避开电流刺球满 50 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EC4899",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#1E1B4B",
+    "themeBgBottom": "#090A1A",
+    "balloonImage": "/assets/nano-banana/sprite-balloon-neon.png",
+    "starBalloonImage": "/assets/nano-banana/sprite-balloon-star.png",
+    "hazardBalloonImage": "/assets/nano-banana/sprite-balloon-spike.png",
+    "bgImage": "/assets/nano-banana/balloon-pop-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 25,
+    "minScoreToDraw": 50,
+    "rulesText": [
+      "1. 每局限时 25 秒，点击漂浮气球即可戳破得分（支持空格键戳破最近安全气球）。",
+      "2. 霓虹气球 +10 分，星辉金气球 +25 分，连击享 1.2x/1.5x 倍率加成；误戳电流刺球扣 15 分。",
+      "3. 单局得分满 50 分即可解锁一次幸运抽奖，冲榜赢嘉年华好礼。"
+    ]
+  },
+  "share": {
+    "title": "霓虹戳气球 · 连击爆星赢好礼",
+    "description": "25 秒霓虹嘉年华戳气球！满 50 分抽取影票、茶饮券与惊喜礼盒！",
+    "imageUrl": "/assets/saas/cover-balloon-pop.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "bp-prize-figure",
+      "kind": "lead_capture",
+      "name": "一等奖 霓虹潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 8,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "bp-prize-cinema",
+      "kind": "redeem_code",
+      "name": "二等奖 电影通兑券",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "合作影院购票页输入券码抵扣",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bp-prize-milktea",
+      "kind": "redeem_code",
+      "name": "三等奖 气泡奶茶兑换券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 34,
+      "totalStock": 90,
+      "instructions": "到店凭券码兑换饮品 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bp-prize-miss",
+      "kind": "none",
+      "name": "手速蓄力 · 再戳一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 30
+    }
+  ],
+  "engineParams": {
+    "normalPoints": 10,
+    "starPoints": 25,
+    "hazardPenalty": 15,
+    "spawnIntervalMs": 580
+  }
+}
