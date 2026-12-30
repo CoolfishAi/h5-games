@@ -9,6 +9,8 @@ export interface GridSkinConfig {
   readonly cellBg: string;
   readonly activeGlowColor: string;
   readonly centerButtonText: string;
+  readonly boxImage: string;
+  readonly bgImage: string;
   readonly themeBgTop: string;
   readonly themeBgBottom: string;
 }
@@ -19,6 +21,8 @@ export const DEFAULT_GRID_SKIN: GridSkinConfig = {
   cellBg: "#FFF7ED",
   activeGlowColor: "#F59E0B",
   centerButtonText: "立即抽奖",
+  boxImage: "",
+  bgImage: "",
   themeBgTop: "#7F1D1D",
   themeBgBottom: "#2A0808",
 };
@@ -73,6 +77,22 @@ export const gridLotteryManifest: GameEngineManifest =
         required: false,
         defaultValue: DEFAULT_GRID_SKIN.centerButtonText,
         description: "九宫格中心抽奖按钮文字（建议2-4字）",
+      },
+      {
+        key: "boxImage",
+        label: "盲盒封面图",
+        type: "image",
+        required: false,
+        defaultValue: DEFAULT_GRID_SKIN.boxImage,
+        description: "盲盒模式下单个未开启盲盒贴图 URL",
+      },
+      {
+        key: "bgImage",
+        label: "舞台背景图",
+        type: "image",
+        required: false,
+        defaultValue: DEFAULT_GRID_SKIN.bgImage,
+        description: "可选 9:16 沉浸式活动舞台背景图 URL",
       },
       {
         key: "themeBgTop",
@@ -137,6 +157,8 @@ export function resolveGridSkin(
         pickNonEmpty(skin, "buttonLabel", DEFAULT_GRID_SKIN.centerButtonText),
       ),
     ),
+    boxImage: pickNonEmpty(skin, "boxImage", DEFAULT_GRID_SKIN.boxImage),
+    bgImage: pickNonEmpty(skin, "bgImage", DEFAULT_GRID_SKIN.bgImage),
     themeBgTop: pickNonEmpty(
       skin,
       "themeBgTop",

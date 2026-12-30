@@ -13,12 +13,18 @@ import {
   type GameModule,
 } from "@h5-games/contract";
 import {
+  ActivityKitModal,
+  ActivityShell,
   GameApiError,
+  LeadCaptureForm,
+  PrizeResultModal,
+  SettledModal,
   buildParticipantHeaders,
   createGameApiClient,
   createGameRegistry,
   createInitialShellState,
   shellReducer,
+  useActivityController,
 } from "../src/index.js";
 
 const ISO_START = "2026-05-01T00:00:00.000Z";
@@ -491,5 +497,14 @@ describe("API client headers, boundary validation, and registry", () => {
     expect(registry.has(engineId)).toBe(true);
     expect(registry.get(engineId)).toBe(stubModule);
     expect(registry.list()).toHaveLength(1);
+  });
+
+  it("exports useActivityController and shared modal components for custom game routes", () => {
+    expect(typeof useActivityController).toBe("function");
+    expect(typeof ActivityShell).toBe("function");
+    expect(typeof ActivityKitModal).toBe("function");
+    expect(typeof PrizeResultModal).toBe("function");
+    expect(typeof SettledModal).toBe("function");
+    expect(typeof LeadCaptureForm).toBe("function");
   });
 });

@@ -37,6 +37,7 @@ describe("falling-catch manifest and multi-theme skin resolution", () => {
       "goodItemLabel",
       "bonusItemLabel",
       "hazardItemLabel",
+      "bgImage",
     ]);
 
     const mooncakeSkin = resolveFallingCatchSkin({

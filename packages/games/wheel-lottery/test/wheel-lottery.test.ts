@@ -92,6 +92,7 @@ describe("wheel-lottery manifest and skin resolution", () => {
       "rimColor",
       "pointerColor",
       "centerButtonText",
+      "bgImage",
     ]);
 
     const resolved = resolveWheelSkin({
@@ -115,6 +116,7 @@ describe("wheel-lottery manifest and skin resolution", () => {
       rimColor: "#9f1239",
       pointerColor: "#fbbf24",
       centerButtonText: "开始抽奖",
+      bgImage: "",
     });
   });
 });

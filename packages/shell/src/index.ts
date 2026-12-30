@@ -34,6 +34,11 @@ export {
   formatLeadIssueMessage,
 } from "./format.js";
 export {
+  useActivityController,
+  type ActivityControllerHandle,
+  type UseActivityControllerOptions,
+} from "./use-activity-controller.js";
+export {
   ActivityShell,
   type ActivityShellProps,
 } from "./components/ActivityShell.js";

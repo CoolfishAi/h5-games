@@ -8,6 +8,8 @@ export interface ScratchSkinConfig {
   readonly accentColor: string;
   readonly foilColor: string;
   readonly foilText: string;
+  readonly foilImage: string;
+  readonly bgImage: string;
   readonly themeBgTop: string;
   readonly themeBgBottom: string;
 }
@@ -17,6 +19,8 @@ export const DEFAULT_SCRATCH_SKIN: ScratchSkinConfig = {
   accentColor: "#FFD166",
   foilColor: "#C4CCD8",
   foilText: "刮开涂层赢好礼",
+  foilImage: "",
+  bgImage: "",
   themeBgTop: "#7F1D1D",
   themeBgBottom: "#240808",
 };
@@ -64,6 +68,22 @@ export const scratchCardManifest: GameEngineManifest =
         description: "印刷在金属涂层中央的提示文字",
       },
       {
+        key: "foilImage",
+        label: "涂层材质图",
+        type: "image",
+        required: false,
+        defaultValue: DEFAULT_SCRATCH_SKIN.foilImage,
+        description: "可选刮奖金属涂层贴图 URL",
+      },
+      {
+        key: "bgImage",
+        label: "舞台背景图",
+        type: "image",
+        required: false,
+        defaultValue: DEFAULT_SCRATCH_SKIN.bgImage,
+        description: "可选 9:16 沉浸式活动舞台背景图 URL",
+      },
+      {
         key: "themeBgTop",
         label: "背景顶部色",
         type: "color",
@@ -107,6 +127,8 @@ export function resolveScratchSkin(
     ),
     foilColor: pickNonEmpty(skin, "foilColor", DEFAULT_SCRATCH_SKIN.foilColor),
     foilText: pickNonEmpty(skin, "foilText", DEFAULT_SCRATCH_SKIN.foilText),
+    foilImage: pickNonEmpty(skin, "foilImage", DEFAULT_SCRATCH_SKIN.foilImage),
+    bgImage: pickNonEmpty(skin, "bgImage", DEFAULT_SCRATCH_SKIN.bgImage),
     themeBgTop: pickNonEmpty(
       skin,
       "themeBgTop",

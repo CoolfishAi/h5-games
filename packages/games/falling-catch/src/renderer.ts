@@ -57,8 +57,28 @@ function isDrawableImage(
     typeof HTMLImageElement !== "undefined" &&
     image instanceof HTMLImageElement &&
     image.complete &&
-    image.naturalWidth > 0
+    image.naturalWidth > 0 &&
+    image.naturalHeight > 0
   );
+}
+
+function drawCoverImage(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  targetWidth: number,
+  targetHeight: number,
+): void {
+  const imgW = image.naturalWidth;
+  const imgH = image.naturalHeight;
+  if (imgW <= 0 || imgH <= 0 || targetWidth <= 0 || targetHeight <= 0) {
+    return;
+  }
+  const scale = Math.max(targetWidth / imgW, targetHeight / imgH);
+  const drawW = imgW * scale;
+  const drawH = imgH * scale;
+  const drawX = (targetWidth - drawW) / 2;
+  const drawY = (targetHeight - drawH) / 2;
+  ctx.drawImage(image, drawX, drawY, drawW, drawH);
 }
 
 function drawRoundedRectPath(
@@ -355,29 +375,50 @@ export function renderFallingCatchCanvas(params: RenderFallingCatchParams): void
   ctx.fillRect(0, 0, logicalWidth, logicalHeight);
 
   const bgImage = images.get("bgImage");
-  if (isDrawableImage(bgImage)) {
+  const hasBgImage = isDrawableImage(bgImage);
+  if (hasBgImage) {
     ctx.save();
-    ctx.globalAlpha = 0.45;
-    ctx.drawImage(bgImage, 0, 0, logicalWidth, logicalHeight);
+    ctx.globalAlpha = 0.92;
+    drawCoverImage(ctx, bgImage, logicalWidth, logicalHeight);
     ctx.restore();
+
+    // Light top/bottom vignette for HUD and catcher contrast
+    const topVignette = ctx.createLinearGradient(0, 0, 0, 180);
+    topVignette.addColorStop(0, "rgba(0, 0, 0, 0.22)");
+    topVignette.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = topVignette;
+    ctx.fillRect(0, 0, logicalWidth, 180);
+
+    const bottomVignette = ctx.createLinearGradient(
+      0,
+      logicalHeight - 210,
+      0,
+      logicalHeight,
+    );
+    bottomVignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+    bottomVignette.addColorStop(1, "rgba(0, 0, 0, 0.28)");
+    ctx.fillStyle = bottomVignette;
+    ctx.fillRect(0, logicalHeight - 210, logicalWidth, 210);
   }
 
-  // Subtle decorative festive moon / glow orb in upper background
-  const moonGrad = ctx.createRadialGradient(
-    logicalWidth * 0.78,
-    210,
-    18,
-    logicalWidth * 0.78,
-    210,
-    170,
-  );
-  moonGrad.addColorStop(0, "rgba(255, 241, 184, 0.28)");
-  moonGrad.addColorStop(0.45, "rgba(255, 209, 102, 0.12)");
-  moonGrad.addColorStop(1, "rgba(255, 209, 102, 0)");
-  ctx.fillStyle = moonGrad;
-  ctx.beginPath();
-  ctx.arc(logicalWidth * 0.78, 210, 170, 0, Math.PI * 2);
-  ctx.fill();
+  // Subtle decorative festive moon / glow orb in upper background (fallback only)
+  if (!hasBgImage) {
+    const moonGrad = ctx.createRadialGradient(
+      logicalWidth * 0.78,
+      210,
+      18,
+      logicalWidth * 0.78,
+      210,
+      170,
+    );
+    moonGrad.addColorStop(0, "rgba(255, 241, 184, 0.28)");
+    moonGrad.addColorStop(0.45, "rgba(255, 209, 102, 0.12)");
+    moonGrad.addColorStop(1, "rgba(255, 209, 102, 0)");
+    ctx.fillStyle = moonGrad;
+    ctx.beginPath();
+    ctx.arc(logicalWidth * 0.78, 210, 170, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Twinkling ambient sparkles
   for (const sparkle of AMBIENT_SPARKLES) {
@@ -389,12 +430,14 @@ export function renderFallingCatchCanvas(params: RenderFallingCatchParams): void
     ctx.fill();
   }
 
-  // Soft stage horizon floor band
-  const floorGrad = ctx.createLinearGradient(0, logicalHeight - 170, 0, logicalHeight);
-  floorGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
-  floorGrad.addColorStop(1, "rgba(0, 0, 0, 0.48)");
-  ctx.fillStyle = floorGrad;
-  ctx.fillRect(0, logicalHeight - 170, logicalWidth, 170);
+  // Soft stage horizon floor band (fallback only; bgImage uses light bottom vignette)
+  if (!hasBgImage) {
+    const floorGrad = ctx.createLinearGradient(0, logicalHeight - 170, 0, logicalHeight);
+    floorGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
+    floorGrad.addColorStop(1, "rgba(0, 0, 0, 0.48)");
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, logicalHeight - 170, logicalWidth, 170);
+  }
 
   // Subtle dashed catcher lane guide
   ctx.save();

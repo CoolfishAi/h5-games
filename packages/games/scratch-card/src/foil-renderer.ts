@@ -1,3 +1,4 @@
+import type { AssetImageLike } from "@h5-games/canvas-kit";
 import type { ScratchPhaseState, ScratchRect } from "./coverage.js";
 import type { ScratchSkinConfig } from "./manifest.js";
 import {
@@ -22,27 +23,57 @@ export interface RenderFoilLayerParams {
   readonly state: ScratchPhaseState;
   readonly foilRect: ScratchRect;
   readonly strokes: readonly ScratchStroke[];
+  readonly foilImage?: AssetImageLike;
 }
 
-export function renderFoilLayer(params: RenderFoilLayerParams): void {
-  const { ctx, skin, state, foilRect, strokes } = params;
-  clearLogicalCanvas(ctx);
+function isDrawableFoilImage(
+  image: AssetImageLike | undefined,
+): image is HTMLImageElement {
+  return (
+    typeof HTMLImageElement !== "undefined" &&
+    image instanceof HTMLImageElement &&
+    image.complete &&
+    image.naturalWidth > 0 &&
+    image.naturalHeight > 0
+  );
+}
 
-  if (state.kind === "revealed") {
+export function computeCoverFitRect(
+  srcWidth: number,
+  srcHeight: number,
+  dstRect: ScratchRect,
+): ScratchRect | null {
+  if (srcWidth <= 0 || srcHeight <= 0 || dstRect.width <= 0 || dstRect.height <= 0) {
+    return null;
+  }
+  const scale = Math.max(dstRect.width / srcWidth, dstRect.height / srcHeight);
+  const drawW = srcWidth * scale;
+  const drawH = srcHeight * scale;
+  return {
+    x: dstRect.x + (dstRect.width - drawW) / 2,
+    y: dstRect.y + (dstRect.height - drawH) / 2,
+    width: drawW,
+    height: drawH,
+  };
+}
+
+function drawCoverImage(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  rect: ScratchRect,
+): void {
+  const fitted = computeCoverFitRect(image.naturalWidth, image.naturalHeight, rect);
+  if (!fitted) {
     return;
   }
+  ctx.drawImage(image, fitted.x, fitted.y, fitted.width, fitted.height);
+}
 
-  ctx.save();
-  traceRoundedRect(
-    ctx,
-    foilRect.x,
-    foilRect.y,
-    foilRect.width,
-    foilRect.height,
-    FOIL_CORNER_RADIUS,
-  );
-  ctx.clip();
-
+function drawGradientFoilFallback(
+  ctx: CanvasRenderingContext2D,
+  skin: ScratchSkinConfig,
+  foilRect: ScratchRect,
+): void {
   const sheen = ctx.createLinearGradient(
     foilRect.x,
     foilRect.y,
@@ -72,6 +103,33 @@ export function renderFoilLayer(params: RenderFoilLayerParams): void {
     ctx.stroke();
   }
   ctx.restore();
+}
+
+export function renderFoilLayer(params: RenderFoilLayerParams): void {
+  const { ctx, skin, state, foilRect, strokes, foilImage } = params;
+  clearLogicalCanvas(ctx);
+
+  if (state.kind === "revealed") {
+    return;
+  }
+
+  ctx.save();
+  traceRoundedRect(
+    ctx,
+    foilRect.x,
+    foilRect.y,
+    foilRect.width,
+    foilRect.height,
+    FOIL_CORNER_RADIUS,
+  );
+  ctx.clip();
+
+  const hasFoilImage = isDrawableFoilImage(foilImage);
+  if (hasFoilImage) {
+    drawCoverImage(ctx, foilImage, foilRect);
+  } else {
+    drawGradientFoilFallback(ctx, skin, foilRect);
+  }
 
   traceRoundedRect(
     ctx,
@@ -98,15 +156,47 @@ export function renderFoilLayer(params: RenderFoilLayerParams): void {
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `900 38px ${CARD_FONT_FAMILY}`;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
-  ctx.fillText(mainLabel, centerX, centerY - 12, foilRect.width - 48);
-  ctx.fillStyle = "#334155";
-  ctx.fillText(mainLabel, centerX, centerY - 14, foilRect.width - 48);
 
-  ctx.font = `600 21px ${CARD_FONT_FAMILY}`;
-  ctx.fillStyle = "#475569";
-  ctx.fillText(hintLabel, centerX, centerY + 34, foilRect.width - 48);
+  if (hasFoilImage) {
+    const pillW = Math.min(foilRect.width - 56, 404);
+    const pillH = 104;
+    traceRoundedRect(
+      ctx,
+      centerX - pillW / 2,
+      centerY - pillH / 2 + 4,
+      pillW,
+      pillH,
+      20,
+    );
+    ctx.fillStyle = "rgba(18, 12, 8, 0.42)";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(255, 224, 130, 0.48)";
+    ctx.stroke();
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 2;
+    ctx.font = `900 36px ${CARD_FONT_FAMILY}`;
+    ctx.fillStyle = "#FFFDF5";
+    ctx.fillText(mainLabel, centerX, centerY - 12, pillW - 32);
+
+    ctx.font = `600 20px ${CARD_FONT_FAMILY}`;
+    ctx.fillStyle = "#FDE68A";
+    ctx.fillText(hintLabel, centerX, centerY + 30, pillW - 32);
+    ctx.restore();
+  } else {
+    ctx.font = `900 38px ${CARD_FONT_FAMILY}`;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+    ctx.fillText(mainLabel, centerX, centerY - 12, foilRect.width - 48);
+    ctx.fillStyle = "#334155";
+    ctx.fillText(mainLabel, centerX, centerY - 14, foilRect.width - 48);
+
+    ctx.font = `600 21px ${CARD_FONT_FAMILY}`;
+    ctx.fillStyle = "#475569";
+    ctx.fillText(hintLabel, centerX, centerY + 34, foilRect.width - 48);
+  }
   ctx.restore();
 
   if (state.kind === "scratching") {

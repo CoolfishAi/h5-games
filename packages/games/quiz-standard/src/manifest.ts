@@ -10,6 +10,7 @@ export interface QuizSkinConfig {
   readonly themeBgBottom: string;
   readonly cardBg: string;
   readonly badgeText: string;
+  readonly bgImage: string;
 }
 
 export const DEFAULT_QUIZ_SKIN: QuizSkinConfig = {
@@ -19,6 +20,7 @@ export const DEFAULT_QUIZ_SKIN: QuizSkinConfig = {
   themeBgBottom: "#1F0A0A",
   cardBg: "#FFFBF0",
   badgeText: "限时百科挑战",
+  bgImage: "",
 };
 
 export const quizStandardManifest: GameEngineManifest =
@@ -79,6 +81,14 @@ export const quizStandardManifest: GameEngineManifest =
         defaultValue: DEFAULT_QUIZ_SKIN.badgeText,
         description: "答题舞台顶部展示的主题标签文字",
       },
+      {
+        key: "bgImage",
+        label: "舞台背景图",
+        type: "image",
+        required: false,
+        defaultValue: DEFAULT_QUIZ_SKIN.bgImage,
+        description: "可选 9:16 沉浸式活动舞台背景图 URL",
+      },
     ],
   });
 
@@ -117,5 +127,6 @@ export function resolveQuizSkin(
     ),
     cardBg: pickNonEmpty(skin, "cardBg", DEFAULT_QUIZ_SKIN.cardBg),
     badgeText: pickNonEmpty(skin, "badgeText", DEFAULT_QUIZ_SKIN.badgeText),
+    bgImage: pickNonEmpty(skin, "bgImage", DEFAULT_QUIZ_SKIN.bgImage),
   };
 }

@@ -27,8 +27,22 @@ const BOARD_KEYFRAMES_CSS = `
   65% { transform: scale(1.06); }
   100% { transform: scale(1.02); }
 }
-.gl-btn { transition: transform 140ms ease, box-shadow 160ms ease, opacity 160ms ease; }
+@keyframes gl-reveal-flip {
+  0% { transform: perspective(520px) rotateY(-88deg) scale(0.94); opacity: 0.72; }
+  65% { transform: perspective(520px) rotateY(8deg) scale(1.05); opacity: 1; }
+  100% { transform: perspective(520px) rotateY(0deg) scale(1.02); opacity: 1; }
+}
+.gl-btn { transition: transform 140ms ease, box-shadow 160ms ease, opacity 160ms ease, border-color 160ms ease; }
 .gl-btn:active:not(:disabled) { transform: scale(0.95); }
+.gl-blind-box-art {
+  border-color: var(--gl-box-border, rgba(255, 209, 102, 0.8));
+  box-shadow: var(--gl-box-shadow, 0 4px 10px rgba(0, 0, 0, 0.34));
+}
+.gl-blind-box-art:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.035);
+  border-color: var(--gl-glow, #ffd166);
+  box-shadow: 0 0 0 2px var(--gl-glow, #ffd166), 0 0 18px var(--gl-glow, #ffd166), 0 6px 14px rgba(0, 0, 0, 0.38);
+}
 .gl-tile { transition: transform 110ms ease, box-shadow 110ms ease, background-color 110ms ease; }
 `;
 

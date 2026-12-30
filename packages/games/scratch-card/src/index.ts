@@ -1,4 +1,9 @@
-import { AudioController, type LogicalPoint } from "@h5-games/canvas-kit";
+import {
+  AssetLoader,
+  AudioController,
+  type AssetImageLike,
+  type LogicalPoint,
+} from "@h5-games/canvas-kit";
 import type {
   GameModule,
   GameRuntime,
@@ -41,8 +46,12 @@ export const scratchCardModule: GameModule = {
   manifest: scratchCardManifest,
   mount(context: GameRuntimeContext): GameRuntime {
     const audio = new AudioController({ muted: context.muted });
+    const assetLoader = new AssetLoader({ timeoutMs: 4000 });
 
     let skin: ScratchSkinConfig = resolveScratchSkin(context.snapshot.skin);
+    let foilImage: AssetImageLike | undefined;
+    let loadedFoilUrl = "";
+    let foilLoadVersion = 0;
     let destroyed = false;
     let paused = false;
     let pointerDown = false;
@@ -95,6 +104,27 @@ export const scratchCardModule: GameModule = {
         state: controller.getState(),
         foilRect: controller.getFoilRect(),
         strokes,
+        foilImage,
+      });
+    };
+
+    const loadFoilImage = (targetSkin: ScratchSkinConfig): void => {
+      if (targetSkin.foilImage === loadedFoilUrl) {
+        return;
+      }
+      foilLoadVersion += 1;
+      const version = foilLoadVersion;
+      loadedFoilUrl = targetSkin.foilImage;
+      foilImage = undefined;
+      if (!targetSkin.foilImage) {
+        return;
+      }
+      void assetLoader.load({ foilImage: targetSkin.foilImage }).then((report) => {
+        if (destroyed || version !== foilLoadVersion) {
+          return;
+        }
+        foilImage = report.images.get("foilImage");
+        renderFoil();
       });
     };
 
@@ -242,6 +272,7 @@ export const scratchCardModule: GameModule = {
     stage.foilCanvas.addEventListener("pointercancel", handlePointerRelease);
     stage.quickRevealBtn.addEventListener("click", handleQuickRevealClick);
 
+    loadFoilImage(skin);
     stage.syncSize();
     renderAll();
 
@@ -267,6 +298,7 @@ export const scratchCardModule: GameModule = {
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
         skin = resolveScratchSkin(nextSkin);
+        loadFoilImage(skin);
         renderAll();
       },
       dispatch(command: ShellCommand): void {
@@ -289,6 +321,7 @@ export const scratchCardModule: GameModule = {
         stage.foilCanvas.removeEventListener("pointercancel", handlePointerRelease);
         stage.quickRevealBtn.removeEventListener("click", handleQuickRevealClick);
         stage.dispose();
+        assetLoader.clear();
         void audio.dispose();
       },
     };
@@ -319,4 +352,9 @@ export {
   LOGICAL_WIDTH,
   SCRATCH_BRUSH_RADIUS,
 } from "./ticket-renderer.js";
-export { type ScratchStroke } from "./foil-renderer.js";
+export {
+  computeCoverFitRect,
+  renderFoilLayer,
+  type RenderFoilLayerParams,
+  type ScratchStroke,
+} from "./foil-renderer.js";

@@ -14,6 +14,7 @@ import {
   DEFAULT_SCRATCH_SKIN,
   ScratchCardController,
   ScratchCoverageGrid,
+  computeCoverFitRect,
   resolveScratchSkin,
   scratchCardManifest,
 } from "../src/index.js";
@@ -63,9 +64,23 @@ describe("scratch-card manifest and skin resolution", () => {
       "accentColor",
       "foilColor",
       "foilText",
+      "foilImage",
+      "bgImage",
       "themeBgTop",
       "themeBgBottom",
     ]);
+
+    const foilImageSlot = scratchCardManifest.skinSlots.find(
+      (slot) => slot.key === "foilImage",
+    );
+    expect(foilImageSlot).toEqual({
+      key: "foilImage",
+      label: "涂层材质图",
+      type: "image",
+      required: false,
+      defaultValue: "",
+      description: "可选刮奖金属涂层贴图 URL",
+    });
 
     for (const slot of scratchCardManifest.skinSlots) {
       if (slot.type === "color") {
@@ -79,12 +94,14 @@ describe("scratch-card manifest and skin resolution", () => {
       primaryColor: "#0284C7",
       foilColor: "#D4D4D8",
       foilText: "刮开领大奖",
+      foilImage: "  /assets/scratch-foil.png  ",
       themeBgTop: "   ",
     });
 
     expect(resolved.primaryColor).toBe("#0284C7");
     expect(resolved.foilColor).toBe("#D4D4D8");
     expect(resolved.foilText).toBe("刮开领大奖");
+    expect(resolved.foilImage).toBe("/assets/scratch-foil.png");
     expect(resolved.themeBgTop).toBe(DEFAULT_SCRATCH_SKIN.themeBgTop);
     expect(resolved.accentColor).toBe(DEFAULT_SCRATCH_SKIN.accentColor);
 
@@ -94,6 +111,37 @@ describe("scratch-card manifest and skin resolution", () => {
     });
     expect(fromAliases.primaryColor).toBe("#B91C1C");
     expect(fromAliases.accentColor).toBe("#FBBF24");
+    expect(fromAliases.foilImage).toBe("");
+  });
+
+  it("cover-fits foil textures symmetrically inside the scratch foil rect", () => {
+    const fittedTall = computeCoverFitRect(1000, 600, {
+      x: 68,
+      y: 164,
+      width: 614,
+      height: 236,
+    });
+    expect(fittedTall).toEqual({
+      x: 68,
+      y: 164 + (236 - 614 * 0.6) / 2,
+      width: 614,
+      height: 614 * 0.6,
+    });
+
+    const fittedWide = computeCoverFitRect(1200, 200, {
+      x: 68,
+      y: 164,
+      width: 614,
+      height: 236,
+    });
+    expect(fittedWide).toEqual({
+      x: 68 + (614 - 236 * 6) / 2,
+      y: 164,
+      width: 236 * 6,
+      height: 236,
+    });
+
+    expect(computeCoverFitRect(0, 100, DEFAULT_FOIL_RECT)).toBeNull();
   });
 });
 

@@ -147,7 +147,11 @@ export class PostgresRedisGameStore implements GameStore {
              starts_at, ends_at, skin_config, rules_config,
              share_config, prizes_config, engine_params
            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10::jsonb,$11::jsonb,$12::jsonb)
-           ON CONFLICT (activity_id) DO NOTHING`,
+           ON CONFLICT (activity_id) DO UPDATE SET
+             skin_config = EXCLUDED.skin_config,
+             title = EXCLUDED.title,
+             subtitle = EXCLUDED.subtitle,
+             updated_at = NOW()`,
           [
             activity.activityId,
             activity.title,

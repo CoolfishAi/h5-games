@@ -13,7 +13,8 @@
     "catcherLabel": "玉兔篮",
     "goodItemLabel": "月饼",
     "bonusItemLabel": "金桂",
-    "hazardItemLabel": "乌云"
+    "hazardItemLabel": "乌云",
+    "bgImage": "/assets/nano-banana/midautumn-mooncake-bg.jpg"
   },
   "rules": {
     "maxPlaysPerDay": 5,

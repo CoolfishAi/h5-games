@@ -11,7 +11,8 @@
     "themeBgTop": "#0C4A6E",
     "themeBgBottom": "#082F49",
     "cardBg": "#FFFBF0",
-    "badgeText": "限时百科挑战"
+    "badgeText": "限时百科挑战",
+    "bgImage": "/assets/nano-banana/quiz-arena-bg.jpg"
   },
   "rules": {
     "maxPlaysPerDay": 5,

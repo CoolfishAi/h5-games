@@ -46,6 +46,7 @@ const SPRING_WHEEL_ACTIVITY: ActivitySnapshot = ActivitySnapshotSchema.parse({
     themeBgBottom: "#4c0519",
     pointerColor: "#fbbf24",
     buttonLabel: "开始抽奖",
+    bgImage: "/assets/nano-banana/wheel-spring-bg.jpg",
   },
   rules: {
     maxPlaysPerDay: 5,
@@ -165,6 +166,7 @@ const REDPACKET_RAIN_ACTIVITY: ActivitySnapshot = ActivitySnapshotSchema.parse({
     goodItemLabel: "红包",
     bonusItemLabel: "金元宝",
     hazardItemLabel: "炸弹",
+    bgImage: "/assets/nano-banana/redpacket-rain-bg.jpg",
   },
   rules: {
     maxPlaysPerDay: 5,
@@ -265,6 +267,7 @@ const MIDAUTUMN_MOONCAKE_ACTIVITY: ActivitySnapshot =
       goodItemLabel: "月饼",
       bonusItemLabel: "金桂",
       hazardItemLabel: "乌云",
+      bgImage: "/assets/nano-banana/midautumn-mooncake-bg.jpg",
     },
     rules: {
       maxPlaysPerDay: 5,
@@ -362,6 +365,7 @@ const KNOWLEDGE_QUIZ_ACTIVITY: ActivitySnapshot = ActivitySnapshotSchema.parse({
     themeBgBottom: "#0f172a",
     cardBg: "#ffffff",
     badgeText: "限时知识闯关",
+    bgImage: "/assets/nano-banana/quiz-arena-bg.jpg",
   },
   rules: {
     maxPlaysPerDay: 5,
@@ -443,6 +447,7 @@ const NINE_GRID_ACTIVITY: ActivitySnapshot = ActivitySnapshotSchema.parse({
     cellBg: "#fff7ed",
     activeGlowColor: "#f59e0b",
     centerButtonText: "立即抽奖",
+    bgImage: "/assets/nano-banana/nine-grid-carnival-bg.jpg",
     themeBgTop: "#991b1b",
     themeBgBottom: "#450a0a",
   },
@@ -548,6 +553,8 @@ const MYSTERY_BLINDBOX_ACTIVITY: ActivitySnapshot = ActivitySnapshotSchema.parse
     cellBg: "#2e1065",
     activeGlowColor: "#facc15",
     centerButtonText: "随机拆盒",
+    boxImage: "/assets/nano-banana/blindbox-cube-tile.jpg",
+    bgImage: "/assets/nano-banana/blindbox-popart-bg.jpg",
     themeBgTop: "#3b0764",
     themeBgBottom: "#0f172a",
   },
@@ -625,6 +632,8 @@ const LUCKY_SCRATCH_ACTIVITY: ActivitySnapshot = ActivitySnapshotSchema.parse({
     accentColor: "#fde047",
     foilColor: "#94a3b8",
     foilText: "滑动刮开涂层赢大奖",
+    foilImage: "/assets/nano-banana/scratch-foil-metallic.jpg",
+    bgImage: "/assets/nano-banana/scratch-luxury-bg.jpg",
     themeBgTop: "#7c2d12",
     themeBgBottom: "#1c1917",
   },

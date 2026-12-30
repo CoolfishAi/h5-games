@@ -95,6 +95,14 @@ export const fallingCatchManifest: GameEngineManifest =
         defaultValue: DEFAULT_FALLING_CATCH_SKIN.hazardItemLabel,
         description: "扣分障碍物（-15分）中心字样",
       },
+      {
+        key: "bgImage",
+        label: "舞台背景图",
+        type: "image",
+        required: false,
+        defaultValue: "",
+        description: "可选 9:16 沉浸式活动舞台背景图 URL",
+      },
     ],
   });
 

@@ -11,7 +11,8 @@
     "accentColor": "#FFD166",
     "rimColor": "#9B1C1C",
     "pointerColor": "#FBBF24",
-    "centerButtonText": "立即抽奖"
+    "centerButtonText": "立即抽奖",
+    "bgImage": "/assets/nano-banana/wheel-spring-bg.jpg"
   },
   "rules": {
     "maxPlaysPerDay": 5,

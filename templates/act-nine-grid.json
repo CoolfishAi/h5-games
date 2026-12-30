@@ -11,6 +11,7 @@
     "cellBg": "#FFF7ED",
     "activeGlowColor": "#F59E0B",
     "centerButtonText": "立即抽奖",
+    "bgImage": "/assets/nano-banana/nine-grid-carnival-bg.jpg",
     "themeBgTop": "#9F1239",
     "themeBgBottom": "#4C0519"
   },

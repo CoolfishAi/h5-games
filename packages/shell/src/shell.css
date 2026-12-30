@@ -507,7 +507,7 @@
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: rgba(10, 10, 18, 0.68);
+  background: rgba(6, 10, 22, 0.82);
   backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
@@ -531,7 +531,9 @@
   max-width: 376px;
   max-height: 86%;
   border-radius: 24px;
-  background: #fffdf9;
+  background: #ffffff;
+  opacity: 1;
+  isolation: isolate;
   color: #1e293b;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
   border: 2px solid #fde68a;

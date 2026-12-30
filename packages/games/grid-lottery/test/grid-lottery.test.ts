@@ -100,9 +100,23 @@ describe("grid-lottery manifest and skin resolution", () => {
       "cellBg",
       "activeGlowColor",
       "centerButtonText",
+      "boxImage",
+      "bgImage",
       "themeBgTop",
       "themeBgBottom",
     ]);
+
+    const boxImageSlot = gridLotteryManifest.skinSlots.find(
+      (slot) => slot.key === "boxImage",
+    );
+    expect(boxImageSlot).toEqual({
+      key: "boxImage",
+      label: "盲盒封面图",
+      type: "image",
+      required: false,
+      defaultValue: "",
+      description: "盲盒模式下单个未开启盲盒贴图 URL",
+    });
 
     const hexPattern = /^#[0-9a-fA-F]{6}$/;
     const colorSlots = gridLotteryManifest.skinSlots.filter(
@@ -120,6 +134,7 @@ describe("grid-lottery manifest and skin resolution", () => {
       cellBg: "#EFF6FF",
       activeGlowColor: "#38BDF8",
       centerButtonText: "拆开好礼",
+      boxImage: "  /assets/blind-box-3d.png  ",
       themeBgTop: "   ",
     });
 
@@ -129,6 +144,7 @@ describe("grid-lottery manifest and skin resolution", () => {
       cellBg: "#EFF6FF",
       activeGlowColor: "#38BDF8",
       centerButtonText: "拆开好礼",
+      boxImage: "/assets/blind-box-3d.png",
       themeBgTop: DEFAULT_GRID_SKIN.themeBgTop,
       themeBgBottom: DEFAULT_GRID_SKIN.themeBgBottom,
     });
@@ -141,6 +157,7 @@ describe("grid-lottery manifest and skin resolution", () => {
     expect(fromAliases.primaryColor).toBe("#E11D48");
     expect(fromAliases.accentColor).toBe("#F59E0B");
     expect(fromAliases.centerButtonText).toBe("开始抽奖");
+    expect(fromAliases.boxImage).toBe("");
   });
 });
 

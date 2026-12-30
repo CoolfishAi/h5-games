@@ -228,6 +228,7 @@ export function isActivityWindowOpen(
 }
 
 export function toActivitySummary(activity: ActivitySnapshot): ActivitySummary {
+  const bgImage = activity.skin.bgImage?.trim();
   return {
     activityId: activity.activityId,
     title: activity.title,
@@ -236,7 +237,7 @@ export function toActivitySummary(activity: ActivitySnapshot): ActivitySummary {
     status: activity.status,
     startsAt: activity.startsAt,
     endsAt: activity.endsAt,
-    coverImageUrl: activity.share.imageUrl,
+    coverImageUrl: bgImage && bgImage.length > 0 ? bgImage : activity.share.imageUrl,
     prizeCount: activity.prizes.length,
   };
 }

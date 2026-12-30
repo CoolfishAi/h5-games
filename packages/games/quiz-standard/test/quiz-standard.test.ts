@@ -68,6 +68,7 @@ describe("quiz-standard manifest and skin resolution", () => {
       "themeBgBottom",
       "cardBg",
       "badgeText",
+      "bgImage",
     ]);
 
     const colorSlots = quizStandardManifest.skinSlots.filter(

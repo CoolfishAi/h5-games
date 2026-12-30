@@ -10,6 +10,8 @@
     "accentColor": "#FDE68A",
     "foilColor": "#C4CCD8",
     "foilText": "刮开涂层赢好礼",
+    "foilImage": "/assets/nano-banana/scratch-foil-metallic.jpg",
+    "bgImage": "/assets/nano-banana/scratch-luxury-bg.jpg",
     "themeBgTop": "#1E1B4B",
     "themeBgBottom": "#0F172A"
   },

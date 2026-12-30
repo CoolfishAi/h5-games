@@ -9,6 +9,7 @@ export interface WheelSkinConfig {
   readonly rimColor: string;
   readonly pointerColor: string;
   readonly centerButtonText: string;
+  readonly bgImage: string;
 }
 
 export const DEFAULT_WHEEL_SKIN: WheelSkinConfig = {
@@ -17,6 +18,7 @@ export const DEFAULT_WHEEL_SKIN: WheelSkinConfig = {
   rimColor: "#9B1C1C",
   pointerColor: "#FF9F1C",
   centerButtonText: "立即抽奖",
+  bgImage: "",
 };
 
 export const wheelLotteryManifest: GameEngineManifest =
@@ -69,6 +71,14 @@ export const wheelLotteryManifest: GameEngineManifest =
         defaultValue: DEFAULT_WHEEL_SKIN.centerButtonText,
         description: "转盘中心抽奖按钮显示文字（建议2-4字）",
       },
+      {
+        key: "bgImage",
+        label: "舞台背景图",
+        type: "image",
+        required: false,
+        defaultValue: DEFAULT_WHEEL_SKIN.bgImage,
+        description: "可选 9:16 沉浸式活动舞台背景图 URL",
+      },
     ],
   });
 
@@ -110,5 +120,6 @@ export function resolveWheelSkin(
       "centerButtonText",
       pickNonEmpty(skin, "buttonLabel", DEFAULT_WHEEL_SKIN.centerButtonText),
     ),
+    bgImage: pickNonEmpty(skin, "bgImage", DEFAULT_WHEEL_SKIN.bgImage),
   };
 }
