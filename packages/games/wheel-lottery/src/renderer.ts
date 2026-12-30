@@ -89,93 +89,37 @@ function drawPrizeBadgeIcon(
   ctx.restore();
 }
 
-export interface RenderWheelParams {
-  readonly ctx: CanvasRenderingContext2D;
-  readonly prizes: readonly PrizeConfig[];
-  readonly state: WheelPhaseState;
-  readonly skin: WheelSkinConfig;
-  readonly bulbClockSec: number;
-  readonly buttonPressed: boolean;
+export interface WheelRenderCache {
+  diskCanvas: HTMLCanvasElement | null;
+  diskKey: string;
 }
 
-export function renderWheelCanvas(params: RenderWheelParams): void {
-  const { ctx, prizes, state, skin, bulbClockSec, buttonPressed } = params;
+export function createWheelRenderCache(): WheelRenderCache {
+  return {
+    diskCanvas: null,
+    diskKey: "",
+  };
+}
+
+function getEffectiveDpr(ctx: CanvasRenderingContext2D): number {
+  const win = ctx.canvas?.ownerDocument?.defaultView;
+  const rawDpr =
+    win && Number.isFinite(win.devicePixelRatio) ? win.devicePixelRatio : 1;
+  return Math.min(2, Math.max(1, rawDpr));
+}
+
+function drawWheelDisk(
+  ctx: CanvasRenderingContext2D,
+  prizes: readonly PrizeConfig[],
+  skin: WheelSkinConfig,
+  centerX: number,
+  centerY: number,
+): void {
   const sectorCount = Math.max(1, prizes.length);
   const sectorSpan = TWO_PI / sectorCount;
 
-  ctx.clearRect(0, 0, 750, 750);
-
-  // Soft festive radial halo behind wheel
-  const halo = ctx.createRadialGradient(
-    WHEEL_CENTER_X,
-    WHEEL_CENTER_Y,
-    WHEEL_INNER_RADIUS * 0.6,
-    WHEEL_CENTER_X,
-    WHEEL_CENTER_Y,
-    WHEEL_OUTER_RADIUS + 46,
-  );
-  halo.addColorStop(0, "rgba(255, 209, 102, 0.32)");
-  halo.addColorStop(0.7, "rgba(255, 209, 102, 0.08)");
-  halo.addColorStop(1, "rgba(255, 209, 102, 0)");
-  ctx.fillStyle = halo;
-  ctx.beginPath();
-  ctx.arc(WHEEL_CENTER_X, WHEEL_CENTER_Y, WHEEL_OUTER_RADIUS + 46, 0, TWO_PI);
-  ctx.fill();
-
-  // Outer drop shadow & rim base
   ctx.save();
-  ctx.shadowColor = "rgba(28, 7, 7, 0.42)";
-  ctx.shadowBlur = 28;
-  ctx.shadowOffsetY = 12;
-  ctx.beginPath();
-  ctx.arc(WHEEL_CENTER_X, WHEEL_CENTER_Y, WHEEL_OUTER_RADIUS, 0, TWO_PI);
-  const rimGradient = ctx.createLinearGradient(
-    WHEEL_CENTER_X - WHEEL_OUTER_RADIUS,
-    WHEEL_CENTER_Y - WHEEL_OUTER_RADIUS,
-    WHEEL_CENTER_X + WHEEL_OUTER_RADIUS,
-    WHEEL_CENTER_Y + WHEEL_OUTER_RADIUS,
-  );
-  rimGradient.addColorStop(0, mixHexColor(skin.rimColor, "#FFFFFF", 0.16));
-  rimGradient.addColorStop(0.5, skin.rimColor);
-  rimGradient.addColorStop(1, mixHexColor(skin.rimColor, "#000000", 0.35));
-  ctx.fillStyle = rimGradient;
-  ctx.fill();
-  ctx.restore();
-
-  // Outer gold bevel ring
-  ctx.beginPath();
-  ctx.arc(WHEEL_CENTER_X, WHEEL_CENTER_Y, WHEEL_OUTER_RADIUS - 3, 0, TWO_PI);
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = skin.accentColor;
-  ctx.stroke();
-
-  // Chasing marquee bulbs around the outer ring
-  const bulbRadiusOrbit = (WHEEL_OUTER_RADIUS + WHEEL_INNER_RADIUS) / 2;
-  const chaseSpeed = state.kind === "spinning" ? 11 : 2.5;
-  const activePhase = Math.floor(bulbClockSec * chaseSpeed);
-
-  for (let i = 0; i < BULB_COUNT; i += 1) {
-    const theta = -Math.PI / 2 + (i * TWO_PI) / BULB_COUNT;
-    const bx = WHEEL_CENTER_X + Math.cos(theta) * bulbRadiusOrbit;
-    const by = WHEEL_CENTER_Y + Math.sin(theta) * bulbRadiusOrbit;
-    const isLit = (i + activePhase) % 2 === 0;
-
-    ctx.save();
-    if (isLit) {
-      ctx.shadowColor = skin.accentColor;
-      ctx.shadowBlur = 12;
-    }
-    ctx.beginPath();
-    ctx.arc(bx, by, isLit ? 8.5 : 6.5, 0, TWO_PI);
-    ctx.fillStyle = isLit ? "#FFFDF5" : mixHexColor(skin.accentColor, "#8C5A00", 0.55);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Rotating wheel disk
-  ctx.save();
-  ctx.translate(WHEEL_CENTER_X, WHEEL_CENTER_Y);
-  ctx.rotate(state.angleRad);
+  ctx.translate(centerX, centerY);
 
   const creamSlice = "#FFF8E7";
   const richSlice = skin.themePrimary;
@@ -258,6 +202,149 @@ export function renderWheelCanvas(params: RenderWheelParams): void {
   }
 
   ctx.restore();
+}
+
+function getCachedWheelDisk(
+  ctx: CanvasRenderingContext2D,
+  cache: WheelRenderCache,
+  prizes: readonly PrizeConfig[],
+  skin: WheelSkinConfig,
+): HTMLCanvasElement | null {
+  const doc = ctx.canvas?.ownerDocument;
+  if (!doc || typeof doc.createElement !== "function") {
+    return null;
+  }
+
+  const dpr = getEffectiveDpr(ctx);
+  const prizeSig = prizes.map((p) => `${p.prizeId}:${p.kind}:${p.name}`).join("|");
+  const key = `${prizeSig}::${skin.themePrimary}::${skin.accentColor}::${dpr}`;
+  if (cache.diskCanvas && cache.diskKey === key) {
+    return cache.diskCanvas;
+  }
+
+  const logicalSize = (WHEEL_INNER_RADIUS + 6) * 2;
+  const backingSize = Math.ceil(logicalSize * dpr);
+  const offscreen = cache.diskCanvas ?? doc.createElement("canvas");
+  if (offscreen.width !== backingSize || offscreen.height !== backingSize) {
+    offscreen.width = backingSize;
+    offscreen.height = backingSize;
+  }
+  const offscreenCtx = offscreen.getContext("2d");
+  if (!offscreenCtx) {
+    return null;
+  }
+  offscreenCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  offscreenCtx.clearRect(0, 0, logicalSize, logicalSize);
+  drawWheelDisk(offscreenCtx, prizes, skin, logicalSize / 2, logicalSize / 2);
+
+  cache.diskCanvas = offscreen;
+  cache.diskKey = key;
+  return offscreen;
+}
+
+export interface RenderWheelParams {
+  readonly ctx: CanvasRenderingContext2D;
+  readonly prizes: readonly PrizeConfig[];
+  readonly state: WheelPhaseState;
+  readonly skin: WheelSkinConfig;
+  readonly bulbClockSec: number;
+  readonly buttonPressed: boolean;
+  readonly cache?: WheelRenderCache;
+}
+
+export function renderWheelCanvas(params: RenderWheelParams): void {
+  const { ctx, prizes, state, skin, bulbClockSec, buttonPressed, cache } = params;
+  const sectorCount = Math.max(1, prizes.length);
+
+  ctx.clearRect(0, 0, 750, 750);
+
+  // Soft festive radial halo behind wheel
+  const halo = ctx.createRadialGradient(
+    WHEEL_CENTER_X,
+    WHEEL_CENTER_Y,
+    WHEEL_INNER_RADIUS * 0.6,
+    WHEEL_CENTER_X,
+    WHEEL_CENTER_Y,
+    WHEEL_OUTER_RADIUS + 46,
+  );
+  halo.addColorStop(0, "rgba(255, 209, 102, 0.32)");
+  halo.addColorStop(0.7, "rgba(255, 209, 102, 0.08)");
+  halo.addColorStop(1, "rgba(255, 209, 102, 0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(WHEEL_CENTER_X, WHEEL_CENTER_Y, WHEEL_OUTER_RADIUS + 46, 0, TWO_PI);
+  ctx.fill();
+
+  // Outer drop shadow (lightweight offset circle instead of CPU shadowBlur) & rim base
+  ctx.beginPath();
+  ctx.arc(WHEEL_CENTER_X, WHEEL_CENTER_Y + 10, WHEEL_OUTER_RADIUS + 4, 0, TWO_PI);
+  ctx.fillStyle = "rgba(28, 7, 7, 0.24)";
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(WHEEL_CENTER_X, WHEEL_CENTER_Y, WHEEL_OUTER_RADIUS, 0, TWO_PI);
+  const rimGradient = ctx.createLinearGradient(
+    WHEEL_CENTER_X - WHEEL_OUTER_RADIUS,
+    WHEEL_CENTER_Y - WHEEL_OUTER_RADIUS,
+    WHEEL_CENTER_X + WHEEL_OUTER_RADIUS,
+    WHEEL_CENTER_Y + WHEEL_OUTER_RADIUS,
+  );
+  rimGradient.addColorStop(0, mixHexColor(skin.rimColor, "#FFFFFF", 0.16));
+  rimGradient.addColorStop(0.5, skin.rimColor);
+  rimGradient.addColorStop(1, mixHexColor(skin.rimColor, "#000000", 0.35));
+  ctx.fillStyle = rimGradient;
+  ctx.fill();
+
+  // Outer gold bevel ring
+  ctx.beginPath();
+  ctx.arc(WHEEL_CENTER_X, WHEEL_CENTER_Y, WHEEL_OUTER_RADIUS - 3, 0, TWO_PI);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = skin.accentColor;
+  ctx.stroke();
+
+  // Chasing marquee bulbs around the outer ring (halo circle instead of shadowBlur)
+  const bulbRadiusOrbit = (WHEEL_OUTER_RADIUS + WHEEL_INNER_RADIUS) / 2;
+  const chaseSpeed = state.kind === "spinning" ? 11 : 2.5;
+  const activePhase = Math.floor(bulbClockSec * chaseSpeed);
+
+  for (let i = 0; i < BULB_COUNT; i += 1) {
+    const theta = -Math.PI / 2 + (i * TWO_PI) / BULB_COUNT;
+    const bx = WHEEL_CENTER_X + Math.cos(theta) * bulbRadiusOrbit;
+    const by = WHEEL_CENTER_Y + Math.sin(theta) * bulbRadiusOrbit;
+    const isLit = (i + activePhase) % 2 === 0;
+
+    if (isLit) {
+      ctx.beginPath();
+      ctx.arc(bx, by, 13, 0, TWO_PI);
+      ctx.fillStyle = "rgba(255, 224, 130, 0.35)";
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(bx, by, isLit ? 8.5 : 6.5, 0, TWO_PI);
+    ctx.fillStyle = isLit ? "#FFFDF5" : mixHexColor(skin.accentColor, "#8C5A00", 0.55);
+    ctx.fill();
+  }
+
+  // Rotating wheel disk (offscreen cached when DOM canvas is available)
+  ctx.save();
+  ctx.translate(WHEEL_CENTER_X, WHEEL_CENTER_Y);
+  ctx.rotate(state.angleRad);
+
+  const cachedDisk = cache ? getCachedWheelDisk(ctx, cache, prizes, skin) : null;
+  if (cachedDisk) {
+    const logicalSize = (WHEEL_INNER_RADIUS + 6) * 2;
+    ctx.drawImage(
+      cachedDisk,
+      -logicalSize / 2,
+      -logicalSize / 2,
+      logicalSize,
+      logicalSize,
+    );
+  } else {
+    drawWheelDisk(ctx, prizes, skin, 0, 0);
+  }
+
+  ctx.restore();
 
   // Top 12 o'clock pointer needle with subtle kinetic wiggle while spinning
   const wiggle =
@@ -269,9 +356,15 @@ export function renderWheelCanvas(params: RenderWheelParams): void {
   ctx.save();
   ctx.translate(WHEEL_CENTER_X, WHEEL_CENTER_Y - WHEEL_OUTER_RADIUS + 12);
   ctx.rotate(wiggle);
-  ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
-  ctx.shadowBlur = 12;
-  ctx.shadowOffsetY = 6;
+
+  // Subtle offset shadow for pointer
+  ctx.beginPath();
+  ctx.moveTo(0, 90);
+  ctx.lineTo(-27, 22);
+  ctx.quadraticCurveTo(0, -2, 27, 22);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(0, 0, 0, 0.24)";
+  ctx.fill();
 
   // Pointer triangle pointing down onto the winning sector
   ctx.beginPath();
@@ -302,9 +395,11 @@ export function renderWheelCanvas(params: RenderWheelParams): void {
   ctx.translate(WHEEL_CENTER_X, WHEEL_CENTER_Y);
   ctx.scale(btnScale, btnScale);
 
-  ctx.shadowColor = "rgba(40, 8, 8, 0.45)";
-  ctx.shadowBlur = 18;
-  ctx.shadowOffsetY = 8;
+  // Subtle offset shadow for center button
+  ctx.beginPath();
+  ctx.arc(0, 7, WHEEL_BUTTON_RADIUS + 12, 0, TWO_PI);
+  ctx.fillStyle = "rgba(40, 8, 8, 0.28)";
+  ctx.fill();
 
   // Outer gold ring of center button
   ctx.beginPath();
@@ -315,8 +410,6 @@ export function renderWheelCanvas(params: RenderWheelParams): void {
   outerBtnGrad.addColorStop(1, "#C98A1A");
   ctx.fillStyle = outerBtnGrad;
   ctx.fill();
-
-  ctx.shadowColor = "transparent";
 
   // Inner button face
   ctx.beginPath();

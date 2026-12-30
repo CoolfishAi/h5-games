@@ -162,7 +162,18 @@ export const fallingCatchModule: GameModule = {
     let lastMeasuredWidth = 0;
     let lastMeasuredHeight = 0;
     let lastMeasuredDpr = 0;
+    let cachedCanvasRect: DOMRect | null = null;
     let pendingResizeRaf: number | null = null;
+
+    const refreshCanvasRect = (): DOMRect => {
+      const rect = canvas.getBoundingClientRect();
+      cachedCanvasRect = rect;
+      return rect;
+    };
+
+    const invalidateCanvasRect = (): void => {
+      cachedCanvasRect = null;
+    };
 
     const syncCanvasSize = (): void => {
       if (!ctx || destroyed) {
@@ -186,6 +197,7 @@ export const fallingCatchModule: GameModule = {
       lastMeasuredHeight = height;
       lastMeasuredDpr = dpr;
       scaler.applyToCanvas(canvas, ctx, width, height, dpr);
+      cachedCanvasRect = canvas.getBoundingClientRect();
     };
 
     const renderFrame = (): void => {
@@ -349,11 +361,19 @@ export const fallingCatchModule: GameModule = {
       },
       render: () => {
         renderFrame();
+        if (
+          simState.status !== "running" &&
+          activePopups.length === 0 &&
+          flashAlpha <= 0 &&
+          catcherBounceSec <= 0
+        ) {
+          loop.pause();
+        }
       },
     });
 
     const updatePointerFromEvent = (event: PointerEvent): void => {
-      const rect = canvas.getBoundingClientRect();
+      const rect = cachedCanvasRect ?? refreshCanvasRect();
       const logical = scaler.toLogicalPoint(event.clientX, event.clientY, rect);
       pointerTargetX = logical.x;
     };
@@ -361,6 +381,7 @@ export const fallingCatchModule: GameModule = {
     const handlePointerDown = (event: PointerEvent): void => {
       void audio.unlock();
       activePointerId = event.pointerId;
+      refreshCanvasRect();
       if (typeof canvas.setPointerCapture === "function") {
         try {
           canvas.setPointerCapture(event.pointerId);
@@ -404,6 +425,8 @@ export const fallingCatchModule: GameModule = {
     canvas.addEventListener("pointercancel", handlePointerUp);
     win?.addEventListener("keydown", handleKeyDown);
     win?.addEventListener("keyup", handleKeyUp);
+    win?.addEventListener("scroll", invalidateCanvasRect, { passive: true });
+    win?.addEventListener("resize", invalidateCanvasRect);
 
     let resizeObserver: ResizeObserver | null = null;
     if (typeof ResizeObserver === "function") {
@@ -411,6 +434,7 @@ export const fallingCatchModule: GameModule = {
         if (destroyed || pendingResizeRaf !== null) {
           return;
         }
+        invalidateCanvasRect();
         if (win && typeof win.requestAnimationFrame === "function") {
           pendingResizeRaf = win.requestAnimationFrame(() => {
             pendingResizeRaf = null;
@@ -428,7 +452,6 @@ export const fallingCatchModule: GameModule = {
     loadSkinImages(skin);
     syncCanvasSize();
     renderFrame();
-    loop.start();
 
     return {
       start(): void {
@@ -443,7 +466,9 @@ export const fallingCatchModule: GameModule = {
         flashKind = "none";
         flashAlpha = 0;
         startSimulationState(simState, (item) => itemPool.release(item));
-        if (loop.getState() === "paused") {
+        if (loop.getState() === "idle") {
+          loop.start();
+        } else if (loop.getState() === "paused") {
           loop.resume();
         }
         context.emit({
@@ -498,6 +523,9 @@ export const fallingCatchModule: GameModule = {
         canvas.removeEventListener("pointercancel", handlePointerUp);
         win?.removeEventListener("keydown", handleKeyDown);
         win?.removeEventListener("keyup", handleKeyUp);
+        win?.removeEventListener("scroll", invalidateCanvasRect);
+        win?.removeEventListener("resize", invalidateCanvasRect);
+        cachedCanvasRect = null;
         clearPopups();
         resetSimulationState(simState, (item) => itemPool.release(item));
         itemPool.releaseAll();

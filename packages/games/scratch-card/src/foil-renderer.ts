@@ -174,18 +174,17 @@ export function renderFoilLayer(params: RenderFoilLayerParams): void {
     ctx.strokeStyle = "rgba(255, 224, 130, 0.48)";
     ctx.stroke();
 
-    ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
-    ctx.shadowBlur = 8;
-    ctx.shadowOffsetY = 2;
     ctx.font = `900 36px ${CARD_FONT_FAMILY}`;
+    ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+    ctx.fillText(mainLabel, centerX, centerY - 10.5, pillW - 32);
     ctx.fillStyle = "#FFFDF5";
     ctx.fillText(mainLabel, centerX, centerY - 12, pillW - 32);
 
     ctx.font = `600 20px ${CARD_FONT_FAMILY}`;
+    ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+    ctx.fillText(hintLabel, centerX, centerY + 31.5, pillW - 32);
     ctx.fillStyle = "#FDE68A";
     ctx.fillText(hintLabel, centerX, centerY + 30, pillW - 32);
-    ctx.restore();
   } else {
     ctx.font = `900 38px ${CARD_FONT_FAMILY}`;
     ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
