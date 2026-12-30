@@ -1,6 +1,6 @@
 {
   "activityId": "act-magic-hat",
-  "engineId": "magic-hat",
+  "engineId": "prop-tap-lottery",
   "title": "魔法礼帽变奖 · 霓虹剧场魔术秀",
   "subtitle": "轻点魔术棒敲击丝绒礼帽，星光绽放变出惊喜大奖",
   "status": "active",
@@ -12,7 +12,7 @@
     "themeBgTop": "#3B0764",
     "themeBgBottom": "#0F0728",
     "centerButtonText": "挥棒变大奖",
-    "hatImage": "/assets/nano-banana/prop-magic-hat.png",
+    "propImage": "/assets/nano-banana/prop-magic-hat.png",
     "bgImage": "/assets/nano-banana/magic-hat-stage-bg.jpg"
   },
   "rules": {
@@ -91,6 +91,7 @@
     }
   ],
   "engineParams": {
-    "magicDurationMs": 1300
+    "animPreset": "magic",
+    "revealDurationMs": 1300
   }
 }

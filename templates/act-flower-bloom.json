@@ -1,6 +1,6 @@
 {
   "activityId": "act-flower-bloom",
-  "engineId": "flower-bloom",
+  "engineId": "prop-tap-lottery",
   "title": "浇水开好运花 · 春日治愈花房",
   "subtitle": "倾斜金水壶浇灌发光花苞，花瓣层层绽放露出专属礼遇",
   "status": "active",
@@ -12,7 +12,7 @@
     "themeBgTop": "#065F46",
     "themeBgBottom": "#052E16",
     "centerButtonText": "浇水绽好运",
-    "flowerImage": "/assets/nano-banana/prop-bloom-flower.png",
+    "propImage": "/assets/nano-banana/prop-bloom-flower.png",
     "bgImage": "/assets/nano-banana/flower-bloom-stage-bg.jpg"
   },
   "rules": {
@@ -91,6 +91,7 @@
     }
   ],
   "engineParams": {
-    "bloomDurationMs": 1400
+    "animPreset": "bloom",
+    "revealDurationMs": 1400
   }
 }

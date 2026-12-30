@@ -96,15 +96,9 @@ const HOT_KEYWORDS = [
 
 const ENGINE_FILTERS = [
   { id: "all", label: "全部引擎", icon: null },
-  { id: "firecracker-pop", label: "新春点鞭炮", icon: Flame },
+  { id: "prop-tap-lottery", label: "单道具互动抽奖", icon: Gift },
   { id: "koi-pond", label: "锦鲤祈福池", icon: Sparkles },
-  { id: "candy-jar", label: "糖果盲罐", icon: Candy },
   { id: "tarot-oracle", label: "星运塔罗", icon: Sparkles },
-  { id: "magic-hat", label: "魔法礼帽", icon: Sparkles },
-  { id: "safe-vault", label: "金库开锁", icon: Gift },
-  { id: "pinata-bash", label: "派对皮纳塔", icon: Sparkles },
-  { id: "tea-pour", label: "摇茶盲杯", icon: Gift },
-  { id: "flower-bloom", label: "浇水开花", icon: Sparkles },
   { id: "lucky-envelope-wall", label: "锦鲤红包墙", icon: Gift },
   { id: "bubble-shooter", label: "泡泡龙消消", icon: CircleDot },
   { id: "flappy-bird", label: "飞跃管道", icon: ArrowUpRight },

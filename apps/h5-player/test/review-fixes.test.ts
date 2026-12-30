@@ -400,7 +400,7 @@ describe("review fix regressions", () => {
     expect(html).toContain('data-testid="leaderboard-btn"');
   });
 
-  it("renders dynamic 78-engine copy on MarketingHome without stale 5-engine text", () => {
+  it("renders dynamic engine count copy on MarketingHome without stale 5-engine text", () => {
     const html = renderToStaticMarkup(
       createElement(MarketingHome, {
         activities: [],
@@ -408,8 +408,8 @@ describe("review fix regressions", () => {
         onSelectActivity: () => {},
       }),
     );
-    expect(html).toContain("78 大自研互动游戏引擎");
-    expect(html).toContain("78 大引擎即选即用");
+    expect(html).toContain("72 大自研互动游戏引擎");
+    expect(html).toContain("72 大引擎即选即用");
     expect(html).not.toContain("5 大引擎");
   });
 });

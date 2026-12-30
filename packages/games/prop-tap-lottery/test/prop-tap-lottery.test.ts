@@ -1,0 +1,216 @@
+import { describe, expect, it } from "vitest";
+import {
+  ActivitySnapshotSchema,
+  parseActivityId,
+  parseParticipantId,
+  parsePrizeId,
+  parsePrizeRecordId,
+  parseRedeemCode,
+  type GameEvent,
+} from "@h5-games/contract";
+import {
+  propTapLotteryEngineParamsSchema,
+  propTapLotteryManifest,
+  propTapLotteryModule,
+  resolvePropTapLotterySkin,
+} from "../src/index.js";
+
+interface FakeEl {
+  tagName: string;
+  type: string;
+  alt: string;
+  src: string;
+  draggable: boolean;
+  textContent: string;
+  parentElement: FakeEl | null;
+  style: {
+    cssText: string;
+    background: string;
+    border: string;
+    borderColor: string;
+    color: string;
+    display: string;
+    transform: string;
+    setProperty(k: string, v: string): void;
+  };
+  onerror: (() => void) | null;
+  onload: (() => void) | null;
+  listeners: Map<string, Array<() => void>>;
+  setAttribute(k: string, v: string): void;
+  getAttribute(k: string): string | null;
+  addEventListener(type: string, fn: () => void): void;
+  appendChild(child: FakeEl): FakeEl;
+  removeChild(child: FakeEl): FakeEl;
+  children: FakeEl[];
+}
+
+function createFakeDomContainer() {
+  const attrs = new Map<string, string>();
+  const cssProps = new Map<string, string>();
+  const makeEl = (tag: string): FakeEl => {
+    const children: FakeEl[] = [];
+    const elAttrs = new Map<string, string>();
+    const el: FakeEl = {
+      tagName: tag.toUpperCase(),
+      type: "",
+      alt: "",
+      src: "",
+      draggable: true,
+      textContent: "",
+      parentElement: null,
+      style: {
+        cssText: "",
+        background: "",
+        border: "",
+        borderColor: "",
+        color: "",
+        display: "",
+        transform: "",
+        setProperty(k: string, v: string) {
+          cssProps.set(k, v);
+        },
+      },
+      onerror: null,
+      onload: null,
+      listeners: new Map<string, Array<() => void>>(),
+      setAttribute(k: string, v: string) {
+        elAttrs.set(k, v);
+        attrs.set(k, v);
+      },
+      getAttribute(k: string) {
+        if (k === "src") return el.src;
+        return elAttrs.get(k) ?? null;
+      },
+      addEventListener(type: string, fn: () => void) {
+        const list = el.listeners.get(type) ?? [];
+        list.push(fn);
+        el.listeners.set(type, list);
+      },
+      appendChild(child: FakeEl) {
+        child.parentElement = el;
+        children.push(child);
+        return child;
+      },
+      removeChild(child: FakeEl) {
+        child.parentElement = null;
+        const idx = children.indexOf(child);
+        if (idx >= 0) children.splice(idx, 1);
+        return child;
+      },
+      children,
+    };
+    return el;
+  };
+  const container = makeEl("div");
+  const ownerDocument = { createElement: (tag: string) => makeEl(tag) };
+  Object.assign(container, { ownerDocument });
+  return { container: container as unknown as HTMLElement, attrs, cssProps };
+}
+
+describe("prop-tap-lottery parameterized archetype engine", () => {
+  it("validates animPreset engineParams and resolves canonical skin", () => {
+    expect(propTapLotteryManifest.engineId).toBe("prop-tap-lottery");
+    expect(propTapLotteryManifest.mode).toBe("lottery");
+    expect(
+      propTapLotteryEngineParamsSchema.parse({
+        animPreset: "bloom",
+        revealDurationMs: 1400,
+      }),
+    ).toEqual({ animPreset: "bloom", revealDurationMs: 1400 });
+    expect(
+      resolvePropTapLotterySkin({
+        themePrimary: "#0D9488",
+        propImage: "/assets/nano-banana/prop-bloom-flower.png",
+      }),
+    ).toMatchObject({
+      themePrimary: "#0D9488",
+      propImage: "/assets/nano-banana/prop-bloom-flower.png",
+    });
+  });
+
+  it("mounts, updates DOM CSS vars on applySkin, and completes draw reveal", async () => {
+    const { container, attrs, cssProps } = createFakeDomContainer();
+    const events: GameEvent[] = [];
+    const snapshot = ActivitySnapshotSchema.parse({
+      activityId: "act-candy-jar",
+      engineId: "prop-tap-lottery",
+      title: "糖果盲罐",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: {
+        themePrimary: "#EC4899",
+        accentColor: "#FDE047",
+        themeBgTop: "#9D174D",
+        themeBgBottom: "#3B0726",
+        centerButtonText: "摇开糖果罐",
+        propImage: "/assets/nano-banana/prop-candy-jar.png",
+      },
+      rules: { maxPlaysPerDay: 5, rulesText: ["规则1"] },
+      share: {
+        title: "糖果盲罐",
+        description: "说明",
+        imageUrl: "/assets/saas/cover-candy-jar.jpg",
+      },
+      prizes: [
+        {
+          prizeId: "p-1",
+          kind: "none",
+          name: "再试一次",
+          imageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
+          weight: 100,
+        },
+      ],
+      engineParams: { animPreset: "shake", revealDurationMs: 700 },
+    });
+
+    const runtime = await propTapLotteryModule.mount({
+      container,
+      snapshot,
+      hostEnv: "browser",
+      muted: true,
+      emit: (e) => events.push(e),
+    });
+
+    expect(attrs.get("data-anim-preset")).toBe("shake");
+    expect(cssProps.get("--h5-theme-primary")).toBe("#EC4899");
+
+    runtime.applySkin({
+      themePrimary: "#06B6D4",
+      accentColor: "#FBBF24",
+      centerButtonText: "开启马卡龙",
+    });
+    expect(cssProps.get("--h5-theme-primary")).toBe("#06B6D4");
+    expect(attrs.get("data-skin-primary")).toBe("#06B6D4");
+    expect(attrs.get("aria-label")).toBe("开启马卡龙");
+
+    runtime.start();
+    expect(events).toEqual([{ kind: "draw_request", source: "wheel_spin" }]);
+
+    const prizeId = parsePrizeId("p-1");
+    runtime.dispatch({
+      kind: "reveal_draw",
+      prizeId,
+      outcome: {
+        kind: "win",
+        record: {
+          recordId: parsePrizeRecordId("rec-1"),
+          activityId: parseActivityId("act-candy-jar"),
+          participantId: parseParticipantId("u-1"),
+          prizeId,
+          prizeName: "头奖",
+          prizeImageUrl: "/assets/nano-banana/prize-coffee.jpg",
+          wonAt: "2026-06-01T10:00:00+08:00",
+          status: "issued",
+          kind: "redeem_code",
+          redeemCode: parseRedeemCode("CF-1111-2222"),
+          instructions: "核销",
+          expiresAt: "2028-12-31T23:59:59+08:00",
+        },
+      },
+    });
+    runtime.setMuted(false);
+    runtime.reset();
+    runtime.destroy();
+  });
+});

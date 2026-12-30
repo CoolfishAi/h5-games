@@ -1,6 +1,6 @@
 {
   "activityId": "act-firecracker-pop",
-  "engineId": "firecracker-pop",
+  "engineId": "prop-tap-lottery",
   "title": "新春点鞭炮 · 红金喜庆爆竹串",
   "subtitle": "点燃幸运引线，金光爆竹连响炸出新春好礼",
   "status": "active",
@@ -12,7 +12,7 @@
     "themeBgTop": "#7F1D1D",
     "themeBgBottom": "#2A0708",
     "centerButtonText": "点燃迎好运",
-    "firecrackerImage": "/assets/nano-banana/prop-firecracker.png",
+    "propImage": "/assets/nano-banana/prop-firecracker.png",
     "bgImage": "/assets/nano-banana/firecracker-pop-stage-bg.jpg"
   },
   "rules": {
@@ -91,6 +91,7 @@
     }
   ],
   "engineParams": {
-    "fuseDurationMs": 1400
+    "animPreset": "fuse",
+    "revealDurationMs": 1400
   }
 }

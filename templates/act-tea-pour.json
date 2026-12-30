@@ -1,6 +1,6 @@
 {
   "activityId": "act-tea-pour",
-  "engineId": "tea-pour",
+  "engineId": "prop-tap-lottery",
   "title": "摇茶兑盲杯 · 潮饮珍珠摇摇乐",
   "subtitle": "摇杯倾倒醇香珍珠奶茶，满杯芝士奶盖揭晓免单惊喜",
   "status": "active",
@@ -12,7 +12,7 @@
     "themeBgTop": "#7C2D12",
     "themeBgBottom": "#2A0F05",
     "centerButtonText": "摇茶抽免单",
-    "cupImage": "/assets/nano-banana/prop-boba-cup.png",
+    "propImage": "/assets/nano-banana/prop-boba-cup.png",
     "bgImage": "/assets/nano-banana/tea-pour-stage-bg.jpg"
   },
   "rules": {
@@ -91,6 +91,7 @@
     }
   ],
   "engineParams": {
-    "shakeDurationMs": 1250
+    "animPreset": "pour",
+    "revealDurationMs": 1250
   }
 }

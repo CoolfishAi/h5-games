@@ -1,6 +1,6 @@
 {
   "activityId": "act-candy-jar",
-  "engineId": "candy-jar",
+  "engineId": "prop-tap-lottery",
   "title": "糖果盲罐抽礼 · 马卡龙甜蜜惊喜",
   "subtitle": "摇晃梦幻玻璃糖果罐，彩糖飞溅掉落专属甜蜜好礼",
   "status": "active",
@@ -12,7 +12,7 @@
     "themeBgTop": "#9D174D",
     "themeBgBottom": "#3B0726",
     "centerButtonText": "摇开糖果罐",
-    "jarImage": "/assets/nano-banana/prop-candy-jar.png",
+    "propImage": "/assets/nano-banana/prop-candy-jar.png",
     "bgImage": "/assets/nano-banana/candy-jar-stage-bg.jpg"
   },
   "rules": {
@@ -91,6 +91,7 @@
     }
   ],
   "engineParams": {
-    "shakeDurationMs": 1350
+    "animPreset": "shake",
+    "revealDurationMs": 1350
   }
 }

@@ -1226,7 +1226,15 @@ const PRESETS_BY_ENGINE: Readonly<Record<string, readonly SkinPreset[]>> = {
 
 export function resolveSkinPresetsForEngine(
   engineId: string | undefined,
+  activityId?: string,
 ): readonly SkinPreset[] {
+  if (activityId) {
+    const slug = activityId.replace(/^act-/, "");
+    const byActivity = PRESETS_BY_ENGINE[slug];
+    if (byActivity && byActivity.length > 0) {
+      return byActivity;
+    }
+  }
   if (!engineId) {
     return [];
   }
@@ -1310,7 +1318,10 @@ export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {
     setSentCount((count) => count + 1);
   };
 
-  const presets = resolveSkinPresetsForEngine(props.manifest?.engineId);
+  const presets = resolveSkinPresetsForEngine(
+    props.manifest?.engineId,
+    props.activityId,
+  );
 
   return (
     <aside

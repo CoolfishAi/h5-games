@@ -1,6 +1,6 @@
 {
   "activityId": "act-pinata-bash",
-  "engineId": "pinata-bash",
+  "engineId": "prop-tap-lottery",
   "title": "派对皮纳塔 · 嘉年华星光彩罐",
   "subtitle": "挥棒击打摇摆星光皮纳塔，破壳彩纸飞舞掉落惊喜好礼",
   "status": "active",
@@ -12,7 +12,7 @@
     "themeBgTop": "#7E22CE",
     "themeBgBottom": "#2E1065",
     "centerButtonText": "挥棒砸彩罐",
-    "pinataImage": "/assets/nano-banana/prop-pinata-star.png",
+    "propImage": "/assets/nano-banana/prop-pinata-star.png",
     "bgImage": "/assets/nano-banana/pinata-bash-stage-bg.jpg"
   },
   "rules": {
@@ -91,6 +91,7 @@
     }
   ],
   "engineParams": {
-    "bashDurationMs": 1300
+    "animPreset": "bash",
+    "revealDurationMs": 1300
   }
 }

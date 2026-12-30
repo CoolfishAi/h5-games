@@ -255,6 +255,7 @@ export const BATCH5_VISUAL_BY_ACTIVITY_ID: Readonly<
 export const BATCH5_VISUAL_BY_ENGINE_ID: Readonly<
   Record<string, ActivityVisualMeta>
 > = {
+  "prop-tap-lottery": BATCH5_VISUAL_BY_ACTIVITY_ID["act-candy-jar"]!,
   "firecracker-pop": BATCH5_VISUAL_BY_ACTIVITY_ID["act-firecracker-pop"]!,
   "koi-pond": BATCH5_VISUAL_BY_ACTIVITY_ID["act-koi-pond"]!,
   "candy-jar": BATCH5_VISUAL_BY_ACTIVITY_ID["act-candy-jar"]!,

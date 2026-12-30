@@ -1,6 +1,6 @@
 {
   "activityId": "act-safe-vault",
-  "engineId": "safe-vault",
+  "engineId": "prop-tap-lottery",
   "title": "金库密码开锁 · 黑金奢华保险箱",
   "subtitle": "旋转金属密码转盘拉动轮栓，开启金库大门赢重磅大奖",
   "status": "active",
@@ -12,7 +12,7 @@
     "themeBgTop": "#292524",
     "themeBgBottom": "#0C0A09",
     "centerButtonText": "旋转开金库",
-    "vaultImage": "/assets/nano-banana/prop-safe-vault.png",
+    "propImage": "/assets/nano-banana/prop-safe-vault.png",
     "bgImage": "/assets/nano-banana/safe-vault-stage-bg.jpg"
   },
   "rules": {
@@ -91,6 +91,7 @@
     }
   ],
   "engineParams": {
-    "unlockDurationMs": 1350
+    "animPreset": "unlock",
+    "revealDurationMs": 1350
   }
 }
