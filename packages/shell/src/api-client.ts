@@ -8,6 +8,8 @@ import {
   DrawResponseSchema,
   FinishSessionRequestSchema,
   FinishSessionResponseSchema,
+  GuestAuthRequestSchema,
+  GuestAuthResponseSchema,
   LeaderboardResponseSchema,
   MyPrizesResponseSchema,
   SubmitLeadRequestSchema,
@@ -25,6 +27,8 @@ import {
   type DrawResponse,
   type FinishSessionRequest,
   type FinishSessionResponse,
+  type GuestAuthRequest,
+  type GuestAuthResponse,
   type LeaderboardResponse,
   type MyPrizesResponse,
   type PrizeRecordId,
@@ -73,6 +77,19 @@ export function isGameApiError(error: unknown): error is GameApiError {
   return error instanceof GameApiError;
 }
 
+export const SIGNED_GUEST_TOKEN_STORAGE_KEY =
+  "h5_games_participant_token_v1";
+
+export function buildSignedParticipantHeaders(
+  hostBridge: Pick<HostBridge, "env">,
+  signedToken: string,
+): Readonly<Record<string, string>> {
+  return {
+    "x-host-env": hostBridge.env,
+    authorization: `Bearer ${signedToken}`,
+  };
+}
+
 export function buildParticipantHeaders(
   hostBridge: Pick<HostBridge, "env">,
   auth: HostAuthResult,
@@ -112,6 +129,7 @@ export interface GameApiClientOptions {
 }
 
 export interface GameApiClient {
+  issueGuestSession(body?: GuestAuthRequest): Promise<GuestAuthResponse>;
   listActivities(): Promise<ActivityListResponse>;
   initActivity(activityId: ActivityId): Promise<ActivityInitResponse>;
   createSession(
@@ -185,8 +203,11 @@ export function createGameApiClient(
     readonly schema: SchemaParser<T>;
     readonly body?: unknown;
     readonly extraHeaders?: Readonly<Record<string, string>>;
+    readonly skipAuthHeaders?: boolean;
   }): Promise<T> {
-    const authHeaders = await options.getHeaders();
+    const authHeaders = params.skipAuthHeaders
+      ? {}
+      : await options.getHeaders();
     const headers: Record<string, string> = {
       accept: "application/json",
       ...authHeaders,
@@ -241,6 +262,17 @@ export function createGameApiClient(
   }
 
   return {
+    issueGuestSession(body) {
+      const validatedBody = body ? GuestAuthRequestSchema.parse(body) : {};
+      return request({
+        method: "POST",
+        path: "/api/auth/guest",
+        schema: GuestAuthResponseSchema,
+        body: validatedBody,
+        skipAuthHeaders: true,
+      });
+    },
+
     listActivities() {
       return request({
         method: "GET",

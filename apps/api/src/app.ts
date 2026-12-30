@@ -15,6 +15,8 @@ import {
   DrawResponseSchema,
   FinishSessionRequestSchema,
   FinishSessionResponseSchema,
+  GuestAuthRequestSchema,
+  GuestAuthResponseSchema,
   IsoDateTimeSchema,
   LeaderboardResponseSchema,
   MyPrizesResponseSchema,
@@ -26,12 +28,22 @@ import {
 } from "@h5-games/contract";
 import { toApiError, type StoreResult } from "./domain/errors.js";
 import {
+  parseHostEnvHeader,
   requireAdmin,
   requireParticipant,
   resolveAdminApiKeyFromEnv,
   resolveInitParticipant,
   resolveOptionalParticipant,
+  type ParticipantAuthConfig,
 } from "./http/auth.js";
+import {
+  ParticipantAuthModeSchema,
+  createGuestParticipantProfile,
+  resolveParticipantAuthModeFromEnv,
+  resolveParticipantTokenSecretFromEnv,
+  signParticipantToken,
+  type ParticipantAuthMode,
+} from "./http/participant-token.js";
 import { InMemoryGameStore, type GameStore } from "./store/game-store.js";
 
 export interface CreateApiServerOptions {
@@ -39,6 +51,9 @@ export interface CreateApiServerOptions {
   readonly ownStore?: boolean;
   readonly logger?: boolean;
   readonly adminApiKey?: string;
+  readonly participantTokenSecret?: string;
+  readonly participantAuthMode?: ParticipantAuthMode;
+  readonly now?: () => number;
 }
 
 const ActivityParamsSchema = z.object({
@@ -70,6 +85,7 @@ const HealthResponseSchema = z.object({
   ok: z.literal(true),
   service: z.literal("@h5-games/api"),
   driver: z.enum(["memory", "postgres-redis"]).optional(),
+  authMode: ParticipantAuthModeSchema.optional(),
   serverTime: IsoDateTimeSchema,
 });
 
@@ -120,6 +136,17 @@ export async function createApiServer(
   const ownsStore = options.ownStore ?? options.store === undefined;
   const adminApiKey =
     options.adminApiKey?.trim() || resolveAdminApiKeyFromEnv(process.env);
+  const participantTokenSecret =
+    options.participantTokenSecret?.trim() ||
+    resolveParticipantTokenSecretFromEnv(process.env);
+  const participantAuthMode =
+    options.participantAuthMode ??
+    resolveParticipantAuthModeFromEnv(process.env);
+  const participantAuthConfig: ParticipantAuthConfig = {
+    mode: participantAuthMode,
+    secret: participantTokenSecret,
+    now: options.now,
+  };
   const app = Fastify({
     logger: options.logger ?? false,
   });
@@ -170,9 +197,38 @@ export async function createApiServer(
       ok: true,
       service: "@h5-games/api",
       driver: store.driver ?? "memory",
+      authMode: participantAuthMode,
       serverTime: new Date().toISOString(),
     });
     return reply.status(200).send(body);
+  });
+
+  app.post("/api/auth/guest", async (request, reply) => {
+    const rawBody: unknown =
+      request.body === undefined || request.body === null ? {} : request.body;
+    const body = GuestAuthRequestSchema.safeParse(rawBody);
+    if (!body.success) {
+      return sendBadRequest(reply, "Invalid guest auth payload", body.error);
+    }
+
+    const hostEnv = body.data.hostEnv ?? parseHostEnvHeader(request.headers);
+    const participant = createGuestParticipantProfile({
+      hostEnv,
+      displayName: body.data.displayName,
+    });
+    const signed = signParticipantToken({
+      participant,
+      secret: participantTokenSecret,
+      nowMs: options.now?.(),
+    });
+
+    return reply.status(200).send(
+      GuestAuthResponseSchema.parse({
+        token: signed.token,
+        participant,
+        expiresAt: signed.expiresAt,
+      }),
+    );
   });
 
   app.get("/api/activities", async (_request, reply) => {
@@ -186,10 +242,19 @@ export async function createApiServer(
       return sendBadRequest(reply, "Invalid activityId parameter", params.error);
     }
 
-    const participant = resolveInitParticipant(request.headers);
+    const participantAuth = resolveInitParticipant(
+      request.headers,
+      participantAuthConfig,
+    );
+    if (!participantAuth.ok) {
+      return reply
+        .status(participantAuth.error.statusCode)
+        .send(ApiErrorSchema.parse(toApiError(participantAuth.error)));
+    }
+
     const result = await store.getActivityInit({
       activityId: params.data.activityId,
-      participant,
+      participant: participantAuth.value,
     });
     return sendStoreResult(reply, result, ActivityInitResponseSchema);
   });
@@ -200,7 +265,7 @@ export async function createApiServer(
       return sendBadRequest(reply, "Invalid activityId parameter", params.error);
     }
 
-    const auth = requireParticipant(request.headers);
+    const auth = requireParticipant(request.headers, participantAuthConfig);
     if (!auth.ok) {
       return reply
         .status(auth.error.statusCode)
@@ -236,7 +301,7 @@ export async function createApiServer(
       return sendBadRequest(reply, "Invalid sessionId parameter", params.error);
     }
 
-    const auth = requireParticipant(request.headers);
+    const auth = requireParticipant(request.headers, participantAuthConfig);
     if (!auth.ok) {
       return reply
         .status(auth.error.statusCode)
@@ -269,7 +334,7 @@ export async function createApiServer(
       return sendBadRequest(reply, "Invalid activityId parameter", params.error);
     }
 
-    const auth = requireParticipant(request.headers);
+    const auth = requireParticipant(request.headers, participantAuthConfig);
     if (!auth.ok) {
       return reply
         .status(auth.error.statusCode)
@@ -306,10 +371,19 @@ export async function createApiServer(
       );
     }
 
-    const participant = resolveOptionalParticipant(request.headers);
+    const participantAuth = resolveOptionalParticipant(
+      request.headers,
+      participantAuthConfig,
+    );
+    if (!participantAuth.ok) {
+      return reply
+        .status(participantAuth.error.statusCode)
+        .send(ApiErrorSchema.parse(toApiError(participantAuth.error)));
+    }
+
     const result = await store.getLeaderboard({
       activityId: params.data.activityId,
-      participantId: participant?.participantId ?? null,
+      participantId: participantAuth.value?.participantId ?? null,
       limit: query.data.limit,
     });
     return sendStoreResult(reply, result, LeaderboardResponseSchema);
@@ -321,7 +395,7 @@ export async function createApiServer(
       return sendBadRequest(reply, "Invalid activityId parameter", params.error);
     }
 
-    const auth = requireParticipant(request.headers);
+    const auth = requireParticipant(request.headers, participantAuthConfig);
     if (!auth.ok) {
       return reply
         .status(auth.error.statusCode)
@@ -341,7 +415,7 @@ export async function createApiServer(
       return sendBadRequest(reply, "Invalid recordId parameter", params.error);
     }
 
-    const auth = requireParticipant(request.headers);
+    const auth = requireParticipant(request.headers, participantAuthConfig);
     if (!auth.ok) {
       return reply
         .status(auth.error.statusCode)

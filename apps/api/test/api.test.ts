@@ -10,6 +10,7 @@ import {
   CreateSessionResponseSchema,
   DrawResponseSchema,
   FinishSessionResponseSchema,
+  GuestAuthResponseSchema,
   LeaderboardResponseSchema,
   MyPrizesResponseSchema,
   SubmitLeadResponseSchema,
@@ -18,6 +19,11 @@ import {
 import { createApiServer } from "../src/app.js";
 import { loadTemplateActivities } from "../src/data/seed-activities.js";
 import { resolveAdminApiKeyFromEnv } from "../src/http/auth.js";
+import {
+  resolveParticipantAuthModeFromEnv,
+  resolveParticipantTokenSecretFromEnv,
+  signParticipantToken,
+} from "../src/http/participant-token.js";
 import { InMemoryGameStore } from "../src/store/game-store.js";
 
 function createSeededRng(seed: number): () => number {
@@ -1164,6 +1170,221 @@ describe("@h5-games/api HTTP behavior", () => {
       expect(afterUtcMidnightInit.quota.remainingPlaysToday).toBe(3);
     } finally {
       await app.close();
+    }
+  });
+
+  it("enforces HMAC-signed participant tokens in signed mode and rejects tampered or expired h5p tokens in all modes", async () => {
+    expect(() =>
+      resolveParticipantTokenSecretFromEnv({ NODE_ENV: "production" }),
+    ).toThrow(/PARTICIPANT_TOKEN_SECRET/);
+    expect(() =>
+      resolveParticipantTokenSecretFromEnv({
+        NODE_ENV: "production",
+        PARTICIPANT_TOKEN_SECRET: "short-secret",
+      }),
+    ).toThrow(/PARTICIPANT_TOKEN_SECRET/);
+    expect(
+      resolveParticipantTokenSecretFromEnv({
+        NODE_ENV: "production",
+        PARTICIPANT_TOKEN_SECRET: "prod-participant-hmac-secret-2026",
+      }),
+    ).toBe("prod-participant-hmac-secret-2026");
+
+    expect(resolveParticipantAuthModeFromEnv({ NODE_ENV: "production" })).toBe(
+      "signed",
+    );
+    expect(resolveParticipantAuthModeFromEnv({ NODE_ENV: "development" })).toBe(
+      "compat",
+    );
+    expect(() =>
+      resolveParticipantAuthModeFromEnv({ PARTICIPANT_AUTH_MODE: "strict" }),
+    ).toThrow(/PARTICIPANT_AUTH_MODE/);
+
+    let currentNowMs = Date.parse("2026-06-01T10:00:00+08:00");
+    const secret = "unit-test-signed-participant-secret";
+    const store = new InMemoryGameStore({
+      now: () => currentNowMs,
+      rng: () => 0.15,
+    });
+    const signedApp = await createApiServer({
+      store,
+      participantAuthMode: "signed",
+      participantTokenSecret: secret,
+      now: () => currentNowMs,
+    });
+
+    try {
+      const health = await signedApp.inject({ method: "GET", url: "/health" });
+      expect(health.statusCode).toBe(200);
+      expect(health.json().authMode).toBe("signed");
+
+      // Issue server-signed guest session token
+      const authRes = await signedApp.inject({
+        method: "POST",
+        url: "/api/auth/guest",
+        payload: { hostEnv: "wechat", displayName: "签名玩家" },
+      });
+      expect(authRes.statusCode).toBe(200);
+      const guestAuth = GuestAuthResponseSchema.parse(authRes.json());
+      expect(guestAuth.token.startsWith("h5p.")).toBe(true);
+      expect(guestAuth.participant.participantId).toMatch(/^guest_[a-f0-9]{12}$/);
+      expect(guestAuth.participant.displayName).toBe("签名玩家");
+      expect(guestAuth.participant.hostEnv).toBe("wechat");
+
+      const signedHeaders = {
+        authorization: `Bearer ${guestAuth.token}`,
+        "x-host-env": "wechat",
+      };
+
+      // Valid signed token works end to end
+      const initRes = await signedApp.inject({
+        method: "GET",
+        url: "/api/activities/act-spring-wheel/init",
+        headers: signedHeaders,
+      });
+      expect(initRes.statusCode).toBe(200);
+      const init = ActivityInitResponseSchema.parse(initRes.json());
+      expect(init.participant).toEqual(guestAuth.participant);
+
+      const sessRes = await signedApp.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers: signedHeaders,
+        payload: {},
+      });
+      expect(sessRes.statusCode).toBe(200);
+      const session = CreateSessionResponseSchema.parse(sessRes.json());
+
+      const drawRes = await signedApp.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/draws",
+        headers: signedHeaders,
+        payload: {
+          idempotencyKey: "signed-draw-001",
+          sessionId: session.sessionId,
+          playToken: session.playToken,
+        },
+      });
+      expect(drawRes.statusCode).toBe(200);
+
+      const myPrizesRes = await signedApp.inject({
+        method: "GET",
+        url: "/api/activities/act-spring-wheel/my-prizes",
+        headers: signedHeaders,
+      });
+      expect(myPrizesRes.statusCode).toBe(200);
+      expect(MyPrizesResponseSchema.parse(myPrizesRes.json()).records).toHaveLength(
+        1,
+      );
+
+      // Spoofed x-participant-id is rejected on mutating endpoints and ignored on /init
+      const spoofedSession = await signedApp.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers: makeParticipantHeaders({
+          id: guestAuth.participant.participantId,
+          name: "伪造用户",
+        }),
+        payload: {},
+      });
+      expect(spoofedSession.statusCode).toBe(401);
+      expect(ApiErrorSchema.parse(spoofedSession.json()).code).toBe(
+        "UNAUTHORIZED",
+      );
+
+      const spoofedInit = await signedApp.inject({
+        method: "GET",
+        url: "/api/activities/act-spring-wheel/init",
+        headers: makeParticipantHeaders({
+          id: guestAuth.participant.participantId,
+          name: "伪造用户",
+        }),
+      });
+      expect(spoofedInit.statusCode).toBe(200);
+      expect(
+        ActivityInitResponseSchema.parse(spoofedInit.json()).participant
+          .participantId,
+      ).toBe("guest_preview");
+
+      // Unsigned bearer token is rejected in signed mode
+      const unsignedBearer = await signedApp.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers: { authorization: "Bearer unsigned-legacy-token" },
+        payload: {},
+      });
+      expect(unsignedBearer.statusCode).toBe(401);
+      expect(ApiErrorSchema.parse(unsignedBearer.json()).code).toBe(
+        "UNAUTHORIZED",
+      );
+
+      // Tampered h5p token is rejected with 401
+      const tamperedToken = `${guestAuth.token.slice(0, -1)}${
+        guestAuth.token.endsWith("A") ? "B" : "A"
+      }`;
+      const tamperedInit = await signedApp.inject({
+        method: "GET",
+        url: "/api/activities/act-spring-wheel/init",
+        headers: { authorization: `Bearer ${tamperedToken}` },
+      });
+      expect(tamperedInit.statusCode).toBe(401);
+      expect(ApiErrorSchema.parse(tamperedInit.json()).code).toBe(
+        "UNAUTHORIZED",
+      );
+
+      // Token signed with a different secret is rejected
+      const wrongSecretSigned = signParticipantToken({
+        participant: guestAuth.participant,
+        secret: "different-attacker-secret-key",
+        nowMs: currentNowMs,
+      });
+      const wrongSecretSession = await signedApp.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers: { authorization: `Bearer ${wrongSecretSigned.token}` },
+        payload: {},
+      });
+      expect(wrongSecretSession.statusCode).toBe(401);
+
+      // Advance clock past 7-day token TTL -> expired token returns 401
+      currentNowMs += 8 * 24 * 60 * 60 * 1000;
+      const expiredInit = await signedApp.inject({
+        method: "GET",
+        url: "/api/activities/act-spring-wheel/init",
+        headers: signedHeaders,
+      });
+      expect(expiredInit.statusCode).toBe(401);
+      expect(ApiErrorSchema.parse(expiredInit.json()).code).toBe(
+        "UNAUTHORIZED",
+      );
+
+      // Even in compat mode, a tampered h5p token MUST fail with 401 (never fall back to x-participant-id)
+      const compatApp = await createApiServer({
+        store,
+        ownStore: false,
+        participantAuthMode: "compat",
+        participantTokenSecret: secret,
+        now: () => currentNowMs,
+      });
+      try {
+        const compatTampered = await compatApp.inject({
+          method: "POST",
+          url: "/api/activities/act-spring-wheel/sessions",
+          headers: {
+            authorization: `Bearer ${tamperedToken}`,
+            "x-participant-id": "fallback_should_not_be_used",
+          },
+          payload: {},
+        });
+        expect(compatTampered.statusCode).toBe(401);
+        expect(ApiErrorSchema.parse(compatTampered.json()).code).toBe(
+          "UNAUTHORIZED",
+        );
+      } finally {
+        await compatApp.close();
+      }
+    } finally {
+      await signedApp.close();
     }
   });
 });

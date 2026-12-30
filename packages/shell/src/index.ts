@@ -9,7 +9,9 @@ export {
 } from "./registry.js";
 export {
   GameApiError,
+  SIGNED_GUEST_TOKEN_STORAGE_KEY,
   buildParticipantHeaders,
+  buildSignedParticipantHeaders,
   createGameApiClient,
   isGameApiError,
   type GameApiClient,

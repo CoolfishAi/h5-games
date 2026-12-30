@@ -60,6 +60,19 @@ export const ParticipantProfileSchema = z.object({
 });
 export type ParticipantProfile = z.infer<typeof ParticipantProfileSchema>;
 
+export const GuestAuthRequestSchema = z.object({
+  hostEnv: HostEnvSchema.optional(),
+  displayName: z.string().trim().min(1).max(64).optional(),
+});
+export type GuestAuthRequest = z.infer<typeof GuestAuthRequestSchema>;
+
+export const GuestAuthResponseSchema = z.object({
+  token: z.string().trim().min(16).max(1024),
+  participant: ParticipantProfileSchema,
+  expiresAt: IsoDateTimeSchema,
+});
+export type GuestAuthResponse = z.infer<typeof GuestAuthResponseSchema>;
+
 export const ActivityQuotaSchema = z.object({
   remainingPlaysToday: z.number().int().nonnegative(),
   maxPlaysPerDay: z.number().int().positive(),

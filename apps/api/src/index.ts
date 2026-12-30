@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { createApiServer } from "./app.js";
 import { resolveAdminApiKeyFromEnv } from "./http/auth.js";
+import {
+  resolveParticipantAuthModeFromEnv,
+  resolveParticipantTokenSecretFromEnv,
+} from "./http/participant-token.js";
 import { createStoreFromEnv } from "./store/create-store.js";
 
 const EnvSchema = z.object({
@@ -15,12 +19,18 @@ async function main(): Promise<void> {
   });
 
   const adminApiKey = resolveAdminApiKeyFromEnv(process.env);
+  const participantTokenSecret = resolveParticipantTokenSecretFromEnv(
+    process.env,
+  );
+  const participantAuthMode = resolveParticipantAuthModeFromEnv(process.env);
   const { store, driver } = await createStoreFromEnv(process.env);
   const app = await createApiServer({
     store,
     ownStore: true,
     logger: true,
     adminApiKey,
+    participantTokenSecret,
+    participantAuthMode,
   });
 
   const shutdown = async (signal: string): Promise<void> => {
@@ -39,7 +49,7 @@ async function main(): Promise<void> {
   try {
     await app.listen({ port: env.PORT, host: env.HOST });
     app.log.info(
-      { port: env.PORT, host: env.HOST, driver },
+      { port: env.PORT, host: env.HOST, driver, authMode: participantAuthMode },
       "H5 Games API server listening",
     );
   } catch (err) {

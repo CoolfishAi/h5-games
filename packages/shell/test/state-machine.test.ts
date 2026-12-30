@@ -20,6 +20,7 @@ import {
   PrizeResultModal,
   SettledModal,
   buildParticipantHeaders,
+  buildSignedParticipantHeaders,
   createGameApiClient,
   createGameRegistry,
   createLazyGameRegistry,
@@ -391,6 +392,54 @@ describe("API client headers, boundary validation, and registry", () => {
     expect(tokenHeaders.authorization).toBe("Bearer jwt-secret-token");
     expect(tokenHeaders["x-host-env"]).toBe("company_app");
     expect(tokenHeaders["x-participant-id"]).toBe("company_app-user");
+
+    const signedHeaders = buildSignedParticipantHeaders(
+      { env: "wechat" },
+      "h5p.eyJ2IjoxfQ.signature12345678",
+    );
+    expect(signedHeaders).toEqual({
+      "x-host-env": "wechat",
+      authorization: "Bearer h5p.eyJ2IjoxfQ.signature12345678",
+    });
+  });
+
+  it("issues signed guest sessions via POST /api/auth/guest without re-entering getHeaders", async () => {
+    let getHeadersCalls = 0;
+    const seenUrls: string[] = [];
+    const fakeFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      seenUrls.push(`${init?.method ?? "GET"} ${url}`);
+      return new Response(
+        JSON.stringify({
+          token: "h5p.eyJ2IjoxLCJwaWQiOiJndWVzdF8xMjM0NTY3ODkwYWIifQ.sig_1234567890",
+          participant: {
+            participantId: "guest_1234567890ab",
+            displayName: "签名测试游客",
+            hostEnv: "wechat",
+          },
+          expiresAt: ISO_END,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const client = createGameApiClient({
+      baseUrl: "http://127.0.0.1:3100",
+      getHeaders: () => {
+        getHeadersCalls += 1;
+        return { "x-host-env": "wechat" };
+      },
+      fetchImpl: fakeFetch,
+    });
+
+    const issued = await client.issueGuestSession({
+      hostEnv: "wechat",
+      displayName: "签名测试游客",
+    });
+    expect(getHeadersCalls).toBe(0);
+    expect(seenUrls).toEqual(["POST http://127.0.0.1:3100/api/auth/guest"]);
+    expect(issued.token.startsWith("h5p.")).toBe(true);
+    expect(issued.participant.participantId).toBe("guest_1234567890ab");
   });
 
   it("parses valid API payloads and throws typed GameApiError on server errors", async () => {

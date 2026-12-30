@@ -10,9 +10,26 @@ import {
   type ParticipantProfile,
 } from "@h5-games/contract";
 import { fail, ok, type StoreResult } from "../domain/errors.js";
+import {
+  DEFAULT_DEV_PARTICIPANT_TOKEN_SECRET,
+  isSignedParticipantToken,
+  verifyParticipantToken,
+  type ParticipantAuthMode,
+} from "./participant-token.js";
 
 const GUEST_PREVIEW_PARTICIPANT_ID: ParticipantId =
   parseParticipantId("guest_preview");
+
+export interface ParticipantAuthConfig {
+  readonly mode: ParticipantAuthMode;
+  readonly secret: string;
+  readonly now?: () => number;
+}
+
+const DEFAULT_PARTICIPANT_AUTH_CONFIG: ParticipantAuthConfig = {
+  mode: "compat",
+  secret: DEFAULT_DEV_PARTICIPANT_TOKEN_SECRET,
+};
 
 function readHeaderValue(
   headers: IncomingHttpHeaders,
@@ -50,7 +67,7 @@ function decodeDisplayName(
   return trimmed.slice(0, 64);
 }
 
-function parseHostEnv(headers: IncomingHttpHeaders): HostEnv {
+export function parseHostEnvHeader(headers: IncomingHttpHeaders): HostEnv {
   const raw = readHeaderValue(headers, "x-host-env");
   if (raw === undefined) {
     return "browser";
@@ -59,9 +76,7 @@ function parseHostEnv(headers: IncomingHttpHeaders): HostEnv {
   return parsed.success ? parsed.data : "browser";
 }
 
-function extractBearerParticipantId(
-  headers: IncomingHttpHeaders,
-): ParticipantId | null {
+function extractBearerToken(headers: IncomingHttpHeaders): string | null {
   const auth = readHeaderValue(headers, "authorization");
   if (auth === undefined) {
     return null;
@@ -71,62 +86,116 @@ function extractBearerParticipantId(
   if (token === undefined || token.length === 0) {
     return null;
   }
+  return token;
+}
+
+function deriveLegacyBearerParticipantId(token: string): ParticipantId {
   const digest = createHash("sha256").update(token).digest("hex").slice(0, 12);
   return parseParticipantId(`tok_${digest}`);
 }
 
 export function resolveOptionalParticipant(
   headers: IncomingHttpHeaders,
-): ParticipantProfile | null {
-  const hostEnv = parseHostEnv(headers);
-  const bearerId = extractBearerParticipantId(headers);
+  config: ParticipantAuthConfig = DEFAULT_PARTICIPANT_AUTH_CONFIG,
+): StoreResult<ParticipantProfile | null> {
+  const bearerToken = extractBearerToken(headers);
 
-  let participantId: ParticipantId | null = bearerId;
-  if (participantId === null) {
-    const rawParticipantId = readHeaderValue(headers, "x-participant-id");
-    if (rawParticipantId !== undefined) {
-      const parsedId = ParticipantIdSchema.safeParse(rawParticipantId);
-      if (parsedId.success) {
-        participantId = parsedId.data;
+  if (bearerToken !== null) {
+    if (isSignedParticipantToken(bearerToken)) {
+      const verified = verifyParticipantToken({
+        token: bearerToken,
+        secret: config.secret,
+        nowMs: config.now?.(),
+      });
+      if (!verified.ok) {
+        return fail({
+          statusCode: 401,
+          code: "UNAUTHORIZED",
+          message:
+            verified.reason === "expired"
+              ? "Participant session token has expired"
+              : "Invalid participant session token",
+        });
       }
+      return ok(verified.participant);
     }
+
+    if (config.mode === "signed") {
+      return fail({
+        statusCode: 401,
+        code: "UNAUTHORIZED",
+        message:
+          "Unsigned bearer token is not accepted when signed participant auth is enabled",
+      });
+    }
+
+    const hostEnv = parseHostEnvHeader(headers);
+    const displayName = decodeDisplayName(
+      readHeaderValue(headers, "x-participant-name"),
+      "游客",
+    );
+    return ok(
+      ParticipantProfileSchema.parse({
+        participantId: deriveLegacyBearerParticipantId(bearerToken),
+        displayName,
+        hostEnv,
+      }),
+    );
   }
 
-  if (participantId === null) {
-    return null;
+  if (config.mode === "signed") {
+    return ok(null);
   }
 
+  const rawParticipantId = readHeaderValue(headers, "x-participant-id");
+  if (rawParticipantId === undefined) {
+    return ok(null);
+  }
+  const parsedId = ParticipantIdSchema.safeParse(rawParticipantId);
+  if (!parsedId.success) {
+    return ok(null);
+  }
+
+  const hostEnv = parseHostEnvHeader(headers);
   const displayName = decodeDisplayName(
     readHeaderValue(headers, "x-participant-name"),
     "游客",
   );
 
-  return ParticipantProfileSchema.parse({
-    participantId,
-    displayName,
-    hostEnv,
-  });
+  return ok(
+    ParticipantProfileSchema.parse({
+      participantId: parsedId.data,
+      displayName,
+      hostEnv,
+    }),
+  );
 }
 
 export function resolveInitParticipant(
   headers: IncomingHttpHeaders,
-): ParticipantProfile {
-  const resolved = resolveOptionalParticipant(headers);
-  if (resolved !== null) {
+  config: ParticipantAuthConfig = DEFAULT_PARTICIPANT_AUTH_CONFIG,
+): StoreResult<ParticipantProfile> {
+  const resolved = resolveOptionalParticipant(headers, config);
+  if (!resolved.ok) {
     return resolved;
   }
+  if (resolved.value !== null) {
+    return ok(resolved.value);
+  }
 
-  const hostEnv = parseHostEnv(headers);
-  const displayName = decodeDisplayName(
-    readHeaderValue(headers, "x-participant-name"),
-    "游客",
+  const hostEnv = parseHostEnvHeader(headers);
+  const displayName =
+    config.mode === "signed"
+      ? "游客"
+      : decodeDisplayName(readHeaderValue(headers, "x-participant-name"), "游客");
+
+  return ok(
+    ParticipantProfileSchema.parse({
+      participantId: GUEST_PREVIEW_PARTICIPANT_ID,
+      displayName,
+      hostEnv,
+    }),
   );
-
-  return ParticipantProfileSchema.parse({
-    participantId: GUEST_PREVIEW_PARTICIPANT_ID,
-    displayName,
-    hostEnv,
-  });
 }
 
 export const DEFAULT_DEV_ADMIN_API_KEY = "h5g-dev-admin-key";
@@ -203,15 +272,21 @@ export function requireAdmin(
 
 export function requireParticipant(
   headers: IncomingHttpHeaders,
+  config: ParticipantAuthConfig = DEFAULT_PARTICIPANT_AUTH_CONFIG,
 ): StoreResult<ParticipantProfile> {
-  const resolved = resolveOptionalParticipant(headers);
-  if (resolved === null) {
+  const resolved = resolveOptionalParticipant(headers, config);
+  if (!resolved.ok) {
+    return resolved;
+  }
+  if (resolved.value === null) {
     return fail({
       statusCode: 401,
       code: "UNAUTHORIZED",
       message:
-        "Missing or invalid participant credentials (provide Authorization Bearer token or valid x-participant-id)",
+        config.mode === "signed"
+          ? "Missing signed participant token (obtain one via POST /api/auth/guest)"
+          : "Missing or invalid participant credentials (provide Authorization Bearer token or valid x-participant-id)",
     });
   }
-  return ok(resolved);
+  return ok(resolved.value);
 }

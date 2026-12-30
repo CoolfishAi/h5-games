@@ -26,7 +26,9 @@ import {
   type SafeAreaInsets,
 } from "@h5-games/host-bridge";
 import {
+  SIGNED_GUEST_TOKEN_STORAGE_KEY,
   buildParticipantHeaders,
+  buildSignedParticipantHeaders,
   createGameApiClient,
   isGameApiError,
   type GameApiClient,
@@ -82,6 +84,41 @@ export interface ActivityControllerHandle {
   readonly closeResultAndOpenPrizes: () => void;
 }
 
+function readStoredSignedToken(): string | null {
+  try {
+    if (typeof window === "undefined") {
+      return null;
+    }
+    const stored = window.localStorage.getItem(SIGNED_GUEST_TOKEN_STORAGE_KEY);
+    if (stored !== null && stored.startsWith("h5p.")) {
+      return stored;
+    }
+  } catch {
+    // Ignore restricted browser storage environments
+  }
+  return null;
+}
+
+function writeStoredSignedToken(token: string): void {
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(SIGNED_GUEST_TOKEN_STORAGE_KEY, token);
+    }
+  } catch {
+    // Ignore restricted browser storage environments
+  }
+}
+
+function clearStoredSignedToken(): void {
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem(SIGNED_GUEST_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore restricted browser storage environments
+  }
+}
+
 export function useActivityController(
   options: UseActivityControllerOptions,
 ): ActivityControllerHandle {
@@ -107,6 +144,8 @@ export function useActivityController(
   const stageContainerRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<GameRuntime | null>(null);
   const authRef = useRef<HostAuthResult | null>(null);
+  const signedGuestTokenRef = useRef<string | null>(null);
+  const pendingGuestTokenRef = useRef<Promise<string | null> | null>(null);
   const stateRef = useRef<ShellState>(state);
   const inFlightActionRef = useRef(false);
   const pendingDrawPromiseRef = useRef<Promise<void> | null>(null);
@@ -144,16 +183,82 @@ export function useActivityController(
     return auth;
   }, [hostBridge, activityId]);
 
+  const guestAuthClient = useMemo(
+    () =>
+      createGameApiClient({
+        baseUrl: apiBaseUrl ?? "",
+        getHeaders: () => ({}),
+      }),
+    [apiBaseUrl],
+  );
+
+  const ensureSignedGuestToken = useCallback(
+    async (
+      guestAuth: Extract<HostAuthResult, { readonly kind: "guest" }>,
+      forceRefresh = false,
+    ): Promise<string | null> => {
+      if (!forceRefresh) {
+        if (signedGuestTokenRef.current !== null) {
+          return signedGuestTokenRef.current;
+        }
+        const stored = readStoredSignedToken();
+        if (stored !== null) {
+          signedGuestTokenRef.current = stored;
+          return stored;
+        }
+        if (pendingGuestTokenRef.current !== null) {
+          return pendingGuestTokenRef.current;
+        }
+      } else {
+        signedGuestTokenRef.current = null;
+        clearStoredSignedToken();
+      }
+
+      const promise = (async (): Promise<string | null> => {
+        try {
+          const issued = await guestAuthClient.issueGuestSession({
+            hostEnv: hostBridge.env,
+            displayName: guestAuth.displayName,
+          });
+          signedGuestTokenRef.current = issued.token;
+          writeStoredSignedToken(issued.token);
+          return issued.token;
+        } catch (err) {
+          if (isGameApiError(err) && err.status === 404) {
+            return null;
+          }
+          throw err;
+        }
+      })();
+
+      pendingGuestTokenRef.current = promise;
+      try {
+        return await promise;
+      } finally {
+        if (pendingGuestTokenRef.current === promise) {
+          pendingGuestTokenRef.current = null;
+        }
+      }
+    },
+    [guestAuthClient, hostBridge.env],
+  );
+
   const api = useMemo(
     () =>
       createGameApiClient({
         baseUrl: apiBaseUrl ?? "",
         getHeaders: async () => {
           const auth = await ensureAuth();
+          if (auth.kind === "guest") {
+            const signedToken = await ensureSignedGuestToken(auth);
+            if (signedToken !== null) {
+              return buildSignedParticipantHeaders(hostBridge, signedToken);
+            }
+          }
           return buildParticipantHeaders(hostBridge, auth);
         },
       }),
-    [apiBaseUrl, ensureAuth, hostBridge],
+    [apiBaseUrl, ensureAuth, ensureSignedGuestToken, hostBridge],
   );
 
   const reload = useCallback(async (): Promise<void> => {
@@ -177,7 +282,21 @@ export function useActivityController(
         return;
       }
 
-      const initResp = await api.initActivity(activityId);
+      let initResp;
+      try {
+        initResp = await api.initActivity(activityId);
+      } catch (err) {
+        if (
+          auth.kind === "guest" &&
+          isGameApiError(err) &&
+          err.code === "UNAUTHORIZED"
+        ) {
+          await ensureSignedGuestToken(auth, true);
+          initResp = await api.initActivity(activityId);
+        } else {
+          throw err;
+        }
+      }
       const engineModule = await registry.resolve(initResp.activity.engineId);
       setResolvedModule(engineModule ?? null);
       dispatch({ type: "init_success", init: initResp });
@@ -205,7 +324,7 @@ export function useActivityController(
         code: isGameApiError(err) ? err.code : undefined,
       });
     }
-  }, [api, hostBridge, activityId]);
+  }, [api, ensureSignedGuestToken, hostBridge, activityId, registry]);
 
   useEffect(() => {
     void reload();
