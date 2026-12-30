@@ -1,0 +1,85 @@
+{
+  "activityId": "act-bowling-strike",
+  "engineId": "bowling-strike",
+  "title": "霓虹保龄球 · 30秒全中挑战",
+  "subtitle": "瞄准球道轻触投球，击倒十瓶拿全中暴击满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EC4899",
+    "accentColor": "#22D3EE",
+    "themeBgTop": "#3B0764",
+    "themeBgBottom": "#0F172A",
+    "bgImage": "/assets/nano-banana/bowling-strike-stage-bg.jpg",
+    "ballImage": "/assets/nano-banana/prop-bowling-ball.png"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，参与霓虹保龄球累计积分。",
+      "2. 单局满 60 分即可解锁赛后幸运抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "霓虹保龄球 · 30秒全中挑战",
+    "description": "瞄准球道轻触投球，击倒十瓶拿全中暴击满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-bowling-strike.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "bw-prize-1",
+      "kind": "lead_capture",
+      "name": "高分头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "bw-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bw-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bw-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 鲜果茶免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换鲜果茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bw-miss-1",
+      "kind": "none",
+      "name": "手感火热 · 再冲一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

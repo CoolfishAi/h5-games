@@ -1,0 +1,85 @@
+{
+  "activityId": "act-flappy-bird",
+  "engineId": "flappy-bird",
+  "title": "飞跃管道 · 25秒晴空冲刺赛",
+  "subtitle": "点击屏幕或空格振翅穿越金门管道，满 45 分解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#10B981",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#0284C7",
+    "themeBgBottom": "#065F46",
+    "bgImage": "/assets/nano-banana/flappy-bird-stage-bg.jpg",
+    "mascotImage": "/assets/nano-banana/sprite-flappy-mascot.png"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 45,
+    "gameDurationSec": 25,
+    "rulesText": [
+      "1. 每局限时 25 秒，参与飞跃管道累计积分。",
+      "2. 单局满 45 分即可解锁赛后幸运抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "飞跃管道 · 25秒晴空冲刺赛",
+    "description": "点击屏幕或空格振翅穿越金门管道，满 45 分解锁抽奖",
+    "imageUrl": "/assets/saas/cover-flappy-bird.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "fb3-prize-1",
+      "kind": "lead_capture",
+      "name": "高分头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "fb3-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fb3-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fb3-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 鲜果茶免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换鲜果茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fb3-miss-1",
+      "kind": "none",
+      "name": "手感火热 · 再冲一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

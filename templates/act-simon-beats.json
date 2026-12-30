@@ -1,0 +1,84 @@
+{
+  "activityId": "act-simon-beats",
+  "engineId": "simon-beats",
+  "title": "霓虹记忆节拍 · 35秒亮灯挑战",
+  "subtitle": "按闪烁顺序复现四色节拍灯，满 60 分解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#8B5CF6",
+    "accentColor": "#22D3EE",
+    "themeBgTop": "#2E1065",
+    "themeBgBottom": "#0F172A",
+    "bgImage": "/assets/nano-banana/simon-beats-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，参与霓虹记忆节拍赢积分。",
+      "2. 满 60 分即可解锁赛后幸运抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "霓虹记忆节拍 · 35秒亮灯挑战",
+    "description": "按闪烁顺序复现四色节拍灯，满 60 分解锁抽奖",
+    "imageUrl": "/assets/saas/cover-simon-beats.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "sb-prize-1",
+      "kind": "lead_capture",
+      "name": "高分头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "sb-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "sb-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "sb-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 瑞幸咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码在合作门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "sb-miss-1",
+      "kind": "none",
+      "name": "脑力满分 · 再冲一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

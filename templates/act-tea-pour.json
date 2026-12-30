@@ -1,0 +1,96 @@
+{
+  "activityId": "act-tea-pour",
+  "engineId": "tea-pour",
+  "title": "摇茶兑盲杯 · 潮饮珍珠摇摇乐",
+  "subtitle": "摇杯倾倒醇香珍珠奶茶，满杯芝士奶盖揭晓免单惊喜",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EA580C",
+    "accentColor": "#FDE68A",
+    "themeBgTop": "#7C2D12",
+    "themeBgBottom": "#2A0F05",
+    "centerButtonText": "摇茶抽免单",
+    "cupImage": "/assets/nano-banana/prop-boba-cup.png",
+    "bgImage": "/assets/nano-banana/tea-pour-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费参与摇茶兑盲杯的机会。",
+      "2. 点击舞台道具或下方主按钮即可开奖。",
+      "3. 奖品结果由服务端权威结算，公平随机。"
+    ]
+  },
+  "share": {
+    "title": "摇茶兑盲杯 · 潮饮珍珠摇摇乐",
+    "description": "每日 5 次免费摇盲杯，奶茶免单券与好礼等你品尝！",
+    "imageUrl": "/assets/saas/cover-tea-pour.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "tp-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "tp-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "tp-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "tp-miss-1",
+      "kind": "none",
+      "name": "福气满满 · 再试一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "tp-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 瑞幸咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "tp-miss-2",
+      "kind": "none",
+      "name": "好运蓄力 · 下次必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "shakeDurationMs": 1250
+  }
+}

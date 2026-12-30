@@ -1,0 +1,96 @@
+{
+  "activityId": "act-safe-vault",
+  "engineId": "safe-vault",
+  "title": "金库密码开锁 · 黑金奢华保险箱",
+  "subtitle": "旋转金属密码转盘拉动轮栓，开启金库大门赢重磅大奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#D97706",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#292524",
+    "themeBgBottom": "#0C0A09",
+    "centerButtonText": "旋转开金库",
+    "vaultImage": "/assets/nano-banana/prop-safe-vault.png",
+    "bgImage": "/assets/nano-banana/safe-vault-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费参与金库密码开锁的机会。",
+      "2. 点击舞台道具或下方主按钮即可开奖。",
+      "3. 奖品结果由服务端权威结算，公平随机。"
+    ]
+  },
+  "share": {
+    "title": "金库密码开锁 · 黑金奢华保险箱",
+    "description": "每日 5 次免费开金库机会，现金券与数码好礼锁在里面！",
+    "imageUrl": "/assets/saas/cover-safe-vault.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "sv-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "sv-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "sv-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "sv-miss-1",
+      "kind": "none",
+      "name": "福气满满 · 再试一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "sv-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 瑞幸咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "sv-miss-2",
+      "kind": "none",
+      "name": "好运蓄力 · 下次必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "unlockDurationMs": 1350
+  }
+}

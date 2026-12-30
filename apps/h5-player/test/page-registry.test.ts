@@ -136,8 +136,8 @@ describe("resolvePageEntry", () => {
     expect(matched).toBeNull();
   });
 
-  it("auto-discovers all 35 real Wave 1–7 game pages via Vite glob", () => {
-    expect(REGISTERED_GAME_PAGES).toHaveLength(35);
+  it("auto-discovers all 60 real Wave 1–12 game pages via Vite glob", () => {
+    expect(REGISTERED_GAME_PAGES).toHaveLength(60);
     const expected: readonly [string, string][] = [
       ["act-spring-wheel", "wheel"],
       ["act-nine-grid", "nine-grid"],
@@ -174,6 +174,31 @@ describe("resolvePageEntry", () => {
       ["act-candy-jar", "candy-jar"],
       ["act-tarot-oracle", "tarot-oracle"],
       ["act-magic-hat", "magic-hat"],
+      ["act-safe-vault", "safe-vault"],
+      ["act-pinata-bash", "pinata-bash"],
+      ["act-tea-pour", "tea-pour"],
+      ["act-flower-bloom", "flower-bloom"],
+      ["act-lucky-envelope-wall", "lucky-envelope-wall"],
+      ["act-bubble-shooter", "bubble-shooter"],
+      ["act-flappy-bird", "flappy-bird"],
+      ["act-bowling-strike", "bowling-strike"],
+      ["act-golf-putt", "golf-putt"],
+      ["act-hamster-run", "hamster-run"],
+      ["act-snake-feast", "snake-feast"],
+      ["act-duck-shoot", "duck-shoot"],
+      ["act-ice-hockey", "ice-hockey"],
+      ["act-sushi-conveyor", "sushi-conveyor"],
+      ["act-rocket-dodge", "rocket-dodge"],
+      ["act-simon-beats", "simon-beats"],
+      ["act-cup-shuffle", "cup-shuffle"],
+      ["act-stop-watch", "stop-watch"],
+      ["act-word-scramble", "word-scramble"],
+      ["act-emoji-equation", "emoji-equation"],
+      ["act-water-sort", "water-sort"],
+      ["act-mines-sweep", "mines-sweep"],
+      ["act-tetris-drop", "tetris-drop"],
+      ["act-trash-sort", "trash-sort"],
+      ["act-flag-quiz", "flag-quiz"],
     ];
     for (const [activityId, pageId] of expected) {
       expect(

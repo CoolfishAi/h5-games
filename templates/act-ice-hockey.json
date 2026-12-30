@@ -1,0 +1,84 @@
+{
+  "activityId": "act-ice-hockey",
+  "engineId": "ice-hockey",
+  "title": "桌面冰球 · 30秒极速攻防赛",
+  "subtitle": "拖动球拍击打发光冰球攻破球门，满 50 分解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#06B6D4",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#0E7490",
+    "themeBgBottom": "#082F49",
+    "bgImage": "/assets/nano-banana/ice-hockey-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，参与桌面冰球累计积分。",
+      "2. 单局满 50 分即可解锁赛后幸运抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "桌面冰球 · 30秒极速攻防赛",
+    "description": "拖动球拍击打发光冰球攻破球门，满 50 分解锁抽奖",
+    "imageUrl": "/assets/saas/cover-ice-hockey.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "ih-prize-1",
+      "kind": "lead_capture",
+      "name": "高分头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "ih-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ih-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ih-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 瑞幸咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码在合作门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ih-miss-1",
+      "kind": "none",
+      "name": "手感火热 · 再冲一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}
