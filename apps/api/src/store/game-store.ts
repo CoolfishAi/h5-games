@@ -506,6 +506,7 @@ export class InMemoryGameStore implements GameStore {
     const scoreCheck = validateScoreSubmission({
       score: input.score,
       durationMs: input.durationMs,
+      serverElapsedMs: Math.max(0, nowMs - session.issuedAtMs),
     });
     if (!scoreCheck.ok) {
       return scoreCheck;

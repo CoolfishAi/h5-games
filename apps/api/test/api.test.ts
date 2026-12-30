@@ -329,8 +329,9 @@ describe("@h5-games/api HTTP behavior", () => {
   });
 
   it("enforces falling-catch score gate, anti-cheat checks, and leaderboard updates", async () => {
+    let currentNowMs = Date.parse("2026-06-01T12:00:00+08:00");
     const store = new InMemoryGameStore({
-      now: () => Date.parse("2026-06-01T12:00:00+08:00"),
+      now: () => currentNowMs,
       rng: () => 0.2,
     });
     const app = await createApiServer({ store });
@@ -382,6 +383,39 @@ describe("@h5-games/api HTTP behavior", () => {
       expect(ApiErrorSchema.parse(earlyDraw.json()).code).toBe(
         "SCORE_THRESHOLD_NOT_MET",
       );
+
+      // Anti-cheat rejects forged client durationMs when real server elapsed time is only 100ms
+      currentNowMs += 100;
+      const cheatServerFast = await app.inject({
+        method: "POST",
+        url: `/api/sessions/${sess1.sessionId}/finish`,
+        headers,
+        payload: {
+          playToken: sess1.playToken,
+          score: 180,
+          durationMs: 15000,
+        },
+      });
+      expect(cheatServerFast.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(cheatServerFast.json()).code).toBe("BAD_REQUEST");
+
+      // Anti-cheat rejects client durationMs wildly exceeding real server elapsed time (3s elapsed vs 15s claimed)
+      currentNowMs += 2900;
+      const cheatDrift = await app.inject({
+        method: "POST",
+        url: `/api/sessions/${sess1.sessionId}/finish`,
+        headers,
+        payload: {
+          playToken: sess1.playToken,
+          score: 180,
+          durationMs: 15000,
+        },
+      });
+      expect(cheatDrift.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(cheatDrift.json()).code).toBe("BAD_REQUEST");
+
+      // Advance server clock to realistic 15s gameplay
+      currentNowMs += 12_000;
 
       // Anti-cheat rejects impossible score/duration ratio (durationMs: 200)
       const cheatFast = await app.inject({
@@ -470,6 +504,8 @@ describe("@h5-games/api HTTP behavior", () => {
           })
         ).json(),
       );
+
+      currentNowMs += 15_000;
 
       const highFinish = FinishSessionResponseSchema.parse(
         (

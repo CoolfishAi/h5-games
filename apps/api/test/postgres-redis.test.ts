@@ -425,11 +425,13 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
       ],
     });
 
+    let currentNowMs = Date.parse("2026-06-01T12:00:00+08:00");
     const store = new PostgresRedisGameStore({
       databaseUrl: DATABASE_URL,
       redisUrl: REDIS_URL,
       keyPrefix,
       activities: [catchActivity],
+      now: () => currentNowMs,
     });
     await store.initialize();
     const app = await createApiServer({ store, ownStore: true });
@@ -451,6 +453,19 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
           })
         ).json(),
       );
+
+      // Anti-cheat rejects forged client duration when server elapsed time is only 100ms
+      currentNowMs += 100;
+      const forgedElapsedRes = await app.inject({
+        method: "POST",
+        url: `/api/sessions/${sess1.sessionId}/finish`,
+        headers,
+        payload: { playToken: sess1.playToken, score: 120, durationMs: 5000 },
+      });
+      expect(forgedElapsedRes.statusCode).toBe(400);
+
+      // Advance server clock to 5s
+      currentNowMs += 4900;
 
       // Anti-cheat rejects impossibly fast score
       const cheatRes = await app.inject({
@@ -500,6 +515,7 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
           })
         ).json(),
       );
+      currentNowMs += 12_000;
       const passRes = FinishSessionResponseSchema.parse(
         (
           await app.inject({

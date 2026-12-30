@@ -47,10 +47,12 @@ export type PlaySession =
 export const MIN_SCORING_DURATION_MS = 1500;
 export const MAX_PLAUSIBLE_SCORE = 2000;
 export const MAX_PLAUSIBLE_DURATION_MS = 3_600_000;
+export const MAX_CLIENT_DURATION_DRIFT_MS = 5000;
 
 export function validateScoreSubmission(input: {
   readonly score: number;
   readonly durationMs: number;
+  readonly serverElapsedMs: number;
 }): StoreResult<{ readonly acceptedScore: number }> {
   if (input.score > MAX_PLAUSIBLE_SCORE) {
     return fail({
@@ -73,6 +75,36 @@ export function validateScoreSubmission(input: {
         score: input.score,
         durationMs: input.durationMs,
         minDurationMs: MIN_SCORING_DURATION_MS,
+      },
+    });
+  }
+
+  if (input.score > 0 && input.serverElapsedMs < MIN_SCORING_DURATION_MS) {
+    return fail({
+      statusCode: 400,
+      code: "BAD_REQUEST",
+      message:
+        "Session finished too quickly for submitted score (server elapsed check)",
+      details: {
+        score: input.score,
+        serverElapsedMs: input.serverElapsedMs,
+        minDurationMs: MIN_SCORING_DURATION_MS,
+      },
+    });
+  }
+
+  if (
+    input.score > 0 &&
+    input.durationMs > input.serverElapsedMs + MAX_CLIENT_DURATION_DRIFT_MS
+  ) {
+    return fail({
+      statusCode: 400,
+      code: "BAD_REQUEST",
+      message: "Reported duration exceeds server-measured elapsed time",
+      details: {
+        durationMs: input.durationMs,
+        serverElapsedMs: input.serverElapsedMs,
+        maxDriftMs: MAX_CLIENT_DURATION_DRIFT_MS,
       },
     });
   }
