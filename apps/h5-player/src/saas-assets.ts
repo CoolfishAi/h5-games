@@ -1,4 +1,5 @@
 import type { ActivitySummary } from "@h5-games/contract";
+import { assetUrl } from "./asset-url.js";
 
 export type WorkbenchView =
   | "home"
@@ -19,7 +20,7 @@ export interface ActivityVisualMeta {
 
 const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
   "act-spring-wheel": {
-    coverUrl: "/assets/saas/cover-spring-wheel.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-spring-wheel.jpg"),
     category: "活动抽奖",
     engineTag: "大转盘引擎",
     heatLabel: "12.8w",
@@ -27,7 +28,7 @@ const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
     fallbackBg: "#9F1239",
   },
   "act-redpacket-rain": {
-    coverUrl: "/assets/saas/cover-redpacket-rain.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-redpacket-rain.jpg"),
     category: "红包活动",
     engineTag: "接物引擎",
     heatLabel: "9.6w",
@@ -35,7 +36,7 @@ const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
     fallbackBg: "#B91C1C",
   },
   "act-midautumn-mooncake": {
-    coverUrl: "/assets/saas/cover-midautumn-mooncake.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-midautumn-mooncake.jpg"),
     category: "节日",
     engineTag: "接物 · 换皮",
     heatLabel: "8.4w",
@@ -43,7 +44,7 @@ const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
     fallbackBg: "#1E1B4B",
   },
   "act-knowledge-quiz": {
-    coverUrl: "/assets/saas/cover-knowledge-quiz.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-knowledge-quiz.jpg"),
     category: "答题活动",
     engineTag: "答题引擎",
     heatLabel: "7.9w",
@@ -51,7 +52,7 @@ const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
     fallbackBg: "#1E3A8A",
   },
   "act-nine-grid": {
-    coverUrl: "/assets/saas/cover-nine-grid.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-nine-grid.jpg"),
     category: "活动抽奖",
     engineTag: "九宫格引擎",
     heatLabel: "10.2w",
@@ -59,7 +60,7 @@ const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
     fallbackBg: "#991B1B",
   },
   "act-mystery-blindbox": {
-    coverUrl: "/assets/saas/cover-mystery-blindbox.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-mystery-blindbox.jpg"),
     category: "商业促销",
     engineTag: "九宫格 · 盲盒",
     heatLabel: "11.4w",
@@ -67,7 +68,7 @@ const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
     fallbackBg: "#3B0764",
   },
   "act-lucky-scratch": {
-    coverUrl: "/assets/saas/cover-lucky-scratch.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-lucky-scratch.jpg"),
     category: "裂变引流",
     engineTag: "刮刮乐引擎",
     heatLabel: "9.1w",
@@ -75,7 +76,7 @@ const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
     fallbackBg: "#7C2D12",
   },
   "act-golden-egg": {
-    coverUrl: "/assets/saas/cover-golden-egg.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-golden-egg.jpg"),
     category: "活动抽奖",
     engineTag: "砸金蛋引擎",
     heatLabel: "13.6w",
@@ -83,7 +84,7 @@ const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
     fallbackBg: "#7F1D1D",
   },
   "act-flip-card": {
-    coverUrl: "/assets/saas/cover-flip-card.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-flip-card.jpg"),
     category: "商业促销",
     engineTag: "3D 翻牌引擎",
     heatLabel: "10.9w",
@@ -91,7 +92,7 @@ const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
     fallbackBg: "#0F3D3E",
   },
   "act-gashapon": {
-    coverUrl: "/assets/saas/cover-gashapon.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-gashapon.jpg"),
     category: "裂变引流",
     engineTag: "扭蛋机引擎",
     heatLabel: "11.8w",
@@ -112,7 +113,7 @@ const VISUAL_BY_ENGINE_ID: Readonly<Record<string, ActivityVisualMeta>> = {
 };
 
 const DEFAULT_VISUAL_META: ActivityVisualMeta = {
-  coverUrl: "/assets/saas/cover-flash-coupon.jpg",
+  coverUrl: assetUrl("/assets/saas/cover-flash-coupon.jpg"),
   category: "商业促销",
   engineTag: "互动引擎",
   heatLabel: "6.8w",
@@ -149,7 +150,7 @@ export const SHOWCASE_EXTENSION_CARDS: readonly ShowcaseExtensionCard[] = [
     category: "商业促销",
     meta: "4 项奖品 · 领券核销",
     heatLabel: "6.8w",
-    coverUrl: "/assets/saas/cover-flash-coupon.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-flash-coupon.jpg"),
     linkedActivityId: "act-lucky-scratch",
   },
   {
@@ -159,7 +160,7 @@ export const SHOWCASE_EXTENSION_CARDS: readonly ShowcaseExtensionCard[] = [
     category: "现场活动",
     meta: "5 项奖品 · 万人同屏",
     heatLabel: "5.9w",
-    coverUrl: "/assets/saas/cover-shake-live.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-shake-live.jpg"),
     linkedActivityId: "act-redpacket-rain",
   },
   {
@@ -169,7 +170,7 @@ export const SHOWCASE_EXTENSION_CARDS: readonly ShowcaseExtensionCard[] = [
     category: "企微活动",
     meta: "4 项奖品 · 连续签到",
     heatLabel: "7.3w",
-    coverUrl: "/assets/saas/cover-brand-checkin.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-brand-checkin.jpg"),
     linkedActivityId: "act-spring-wheel",
   },
 ];

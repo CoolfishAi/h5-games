@@ -159,7 +159,7 @@ export function App() {
     if (typeof window === "undefined") {
       return;
     }
-    const cEndUrl = `${window.location.origin}/?activity=${encodeURIComponent(selectedActivityId)}`;
+    const cEndUrl = `${window.location.origin}${import.meta.env.BASE_URL}?activity=${encodeURIComponent(selectedActivityId)}`;
     try {
       await navigator.clipboard.writeText(cEndUrl);
       setCopiedLink(true);

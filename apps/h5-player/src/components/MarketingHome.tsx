@@ -1,4 +1,5 @@
 import type { ActivityId, ActivitySummary } from "@h5-games/contract";
+import { assetUrl } from "../asset-url.js";
 import {
   resolveActivityVisualMeta,
   type WorkbenchView,
@@ -114,7 +115,7 @@ export function MarketingHome(props: MarketingHomeProps) {
 
           <div className="saas-hero-art-card">
             <img
-              src="/assets/saas/home-saas-hero.jpg"
+              src={assetUrl("/assets/saas/home-saas-hero.jpg")}
               alt="酷鱼互动 H5 营销引擎 3D 预览"
             />
           </div>

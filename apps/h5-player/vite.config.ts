@@ -124,6 +124,7 @@ const PROXY_CONFIG = {
 };
 
 export default defineConfig({
+  base: process.env.VITE_BASE || "/",
   plugins: [react(), autoGameRegistryPlugin()],
   build: {
     manifest: true,

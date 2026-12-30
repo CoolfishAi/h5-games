@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { parseActivityId, type ActivityId } from "@h5-games/contract";
+import { assetUrl } from "../asset-url.js";
 
 export interface CustomerCasesPageProps {
   readonly onSelectActivity: (activityId: ActivityId) => void;
@@ -41,7 +42,7 @@ const CASE_STUDIES: readonly CaseStudyItem[] = [
     metric2Val: "41.8%",
     metric2Key: "门店到店核销率",
     engine: "引擎：falling-catch",
-    coverUrl: "/assets/saas/cover-midautumn-mooncake.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-midautumn-mooncake.jpg"),
     activityId: parseActivityId("act-midautumn-mooncake"),
   },
   {
@@ -55,7 +56,7 @@ const CASE_STUDIES: readonly CaseStudyItem[] = [
     metric2Val: "28.4%",
     metric2Key: "商城加购转化",
     engine: "引擎：grid-lottery",
-    coverUrl: "/assets/saas/cover-mystery-blindbox.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-mystery-blindbox.jpg"),
     activityId: parseActivityId("act-mystery-blindbox"),
   },
   {
@@ -69,7 +70,7 @@ const CASE_STUDIES: readonly CaseStudyItem[] = [
     metric2Val: "83.5%",
     metric2Key: "5 题完答率",
     engine: "引擎：quiz-standard",
-    coverUrl: "/assets/saas/cover-knowledge-quiz.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-knowledge-quiz.jpg"),
     activityId: parseActivityId("act-knowledge-quiz"),
   },
   {
@@ -83,7 +84,7 @@ const CASE_STUDIES: readonly CaseStudyItem[] = [
     metric2Val: "0 误差",
     metric2Key: "高并发库存一致",
     engine: "引擎：falling-catch",
-    coverUrl: "/assets/saas/cover-redpacket-rain.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-redpacket-rain.jpg"),
     activityId: parseActivityId("act-redpacket-rain"),
   },
   {
@@ -97,7 +98,7 @@ const CASE_STUDIES: readonly CaseStudyItem[] = [
     metric2Val: "52.1%",
     metric2Key: "影院商圈核销率",
     engine: "引擎：scratch-card",
-    coverUrl: "/assets/saas/cover-lucky-scratch.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-lucky-scratch.jpg"),
     activityId: parseActivityId("act-lucky-scratch"),
   },
   {
@@ -111,7 +112,7 @@ const CASE_STUDIES: readonly CaseStudyItem[] = [
     metric2Val: "36,200+",
     metric2Key: "企微企客沉淀",
     engine: "方案：企微打卡",
-    coverUrl: "/assets/saas/cover-brand-checkin.jpg",
+    coverUrl: assetUrl("/assets/saas/cover-brand-checkin.jpg"),
     activityId: parseActivityId("act-spring-wheel"),
   },
 ];
@@ -163,7 +164,7 @@ export function CustomerCasesPage(props: CustomerCasesPageProps) {
           <article className="saas-spotlight-card">
             <div className="saas-spotlight-media">
               <img
-                src="/assets/saas/prize-giftbox-hero.jpg"
+                src={assetUrl("/assets/saas/prize-giftbox-hero.jpg")}
                 alt="连锁咖啡品牌春季大转盘案例"
               />
             </div>
