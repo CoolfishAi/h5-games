@@ -1,0 +1,90 @@
+{
+  "activityId": "act-pinball-drop",
+  "engineId": "pinball-drop",
+  "title": "幸运弹珠台 · 霓虹钉阵落好礼",
+  "subtitle": "发射幸运金珠穿越星光钉阵，精准落入底部奖池赢好礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#7C3AED",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#3B0764",
+    "themeBgBottom": "#0F0728",
+    "centerButtonText": "发射幸运弹珠",
+    "ballImage": "/assets/nano-banana/prop-pinball-orb.png",
+    "pegColor": "#FDE047",
+    "bgImage": "/assets/nano-banana/pinball-drop-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费发射幸运弹珠的机会。",
+      "2. 点击弹珠台或下方主按钮即可发射金球穿越钉阵。",
+      "3. 奖品结果由服务端权威结算，弹珠最终落入对应中奖槽位。"
+    ]
+  },
+  "share": {
+    "title": "幸运弹珠台 · 霓虹钉阵落好礼",
+    "description": "每日 5 次免费发球，潮玩手办、降噪耳机与咖啡券等你落袋！",
+    "imageUrl": "/assets/saas/cover-pinball-drop.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "pb-prize-figure",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "pb-prize-earbuds",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "pb-prize-voucher",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pb-prize-miss-1",
+      "kind": "none",
+      "name": "福气满满 · 再试一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "pb-prize-coffee",
+      "kind": "redeem_code",
+      "name": "四等奖 瑞幸咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作咖啡门店核销 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pb-prize-miss-2",
+      "kind": "none",
+      "name": "好运蓄力 · 下次必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "dropDurationMs": 2200,
+    "pegRows": 6
+  }
+}
