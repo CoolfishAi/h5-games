@@ -1,0 +1,85 @@
+{
+  "activityId": "act-cat-cafe",
+  "engineId": "cat-cafe",
+  "title": "喵星甜品屋 · 35秒萌猫配餐",
+  "subtitle": "看准萌猫点单气泡快速送上小鱼干与甜品，满 50 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EC4899",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#831843",
+    "themeBgBottom": "#2B0A22",
+    "catImage": "/assets/nano-banana/sprite-cafe-cat.png",
+    "bgImage": "/assets/nano-banana/cat-cafe-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，观察 4 只萌猫头顶的点单气泡与耐心条。",
+      "2. 点击底部对应餐盘（小鱼干/鲜牛奶/草莓糕/抹茶卷）优先投喂最着急的猫咪，每单 +15 分并叠加呼噜连击。",
+      "3. 单局满 50 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "喵星甜品屋 · 35秒萌猫配餐",
+    "description": "看准萌猫点单气泡快速送上小鱼干与甜品，满 50 分抽奖",
+    "imageUrl": "/assets/saas/cover-cat-cafe.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "cc2-prize-1",
+      "kind": "lead_capture",
+      "name": "猫咖头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "cc2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cc2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元甜品券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cc2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 鲜果茶免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换鲜果茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cc2-miss-1",
+      "kind": "none",
+      "name": "猫咪呼噜 · 再投喂一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

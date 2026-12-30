@@ -1,0 +1,85 @@
+{
+  "activityId": "act-skateboard-jump",
+  "engineId": "skateboard-jump",
+  "title": "街头滑板炫技 · 30秒极限跑酷",
+  "subtitle": "轻触起跳二段翻板越过路障，收集闪电罐满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#F97316",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#4C1D95",
+    "themeBgBottom": "#0F172A",
+    "bgImage": "/assets/nano-banana/skateboard-jump-stage-bg.jpg",
+    "skaterImage": "/assets/nano-banana/sprite-skater-mascot.png"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，轻触起跳支持二段翻板越障，收集闪电罐累计连击高分。",
+      "2. 单局满 60 分即可解锁赛后幸运抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "街头滑板炫技 · 30秒极限跑酷",
+    "description": "轻触起跳二段翻板越过路障，收集闪电罐满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-skateboard-jump.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "sk2-prize-1",
+      "kind": "lead_capture",
+      "name": "街头头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "sk2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "sk2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "sk2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 鲜果茶免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换鲜果茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "sk2-miss-1",
+      "kind": "none",
+      "name": "滑板状态在线 · 再冲一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

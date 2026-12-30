@@ -1,0 +1,84 @@
+{
+  "activityId": "act-color-flood",
+  "engineId": "color-flood",
+  "title": "色彩漫延领主 · 45秒百款压轴挑战",
+  "subtitle": "6×6 宝石染色策略，步数内统一全盘色块满 50 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EC4899",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#4C1D95",
+    "themeBgBottom": "#0F172A",
+    "bgImage": "/assets/nano-banana/color-flood-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 45,
+    "rulesText": [
+      "1. 每局限时 45 秒，点选底部宝石色块从左上角向外漫延同化 6×6 棋盘。",
+      "2. 每吸收 1 格得 2 分，14 步内统一全盘额外奖 55 分及余步加成，满 50 分解锁抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "色彩漫延领主 · 45秒百款压轴挑战",
+    "description": "6×6 宝石染色策略，步数内统一全盘色块满 50 分抽奖",
+    "imageUrl": "/assets/saas/cover-color-flood.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "cf2-prize-1",
+      "kind": "lead_capture",
+      "name": "高分头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "cf2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cf2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cf2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 瑞幸咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码在合作门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cf2-miss-1",
+      "kind": "none",
+      "name": "再接再厉 · 冲击高分",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

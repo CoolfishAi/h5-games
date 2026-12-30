@@ -1,0 +1,97 @@
+{
+  "activityId": "act-snow-globe",
+  "engineId": "prop-tap-lottery",
+  "title": "梦幻水晶雪球 · 星雪奇遇好礼",
+  "subtitle": "轻摇童话水晶雪球，漫天金雪旋舞点亮城堡揭晓惊喜",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#2563EB",
+    "accentColor": "#FEF08A",
+    "themeBgTop": "#1E3A8A",
+    "themeBgBottom": "#091332",
+    "centerButtonText": "摇动水晶雪球",
+    "propImage": "/assets/nano-banana/prop-snow-globe.png",
+    "bgImage": "/assets/nano-banana/snow-globe-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费摇动梦幻水晶雪球抽奖机会。",
+      "2. 轻触水晶雪球或点击下方主按钮即可唤起金雪纷飞并揭晓好礼。",
+      "3. 奖品结果由服务端权威结算，中奖记录实时保存至我的奖品。"
+    ]
+  },
+  "share": {
+    "title": "梦幻水晶雪球 · 星雪奇遇好礼",
+    "description": "轻摇童话水晶雪球，漫天金雪旋舞赢限量潮玩手办、耳机与奶茶代金券！",
+    "imageUrl": "/assets/saas/cover-snow-globe.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "sg-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "sg-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "sg-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "sg-miss-1",
+      "kind": "none",
+      "name": "星雪祝福 · 再摇一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "sg-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 招牌奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销指定奶茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "sg-miss-2",
+      "kind": "none",
+      "name": "冬夜蓄力 · 下摇必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "animPreset": "globe",
+    "revealDurationMs": 1400
+  }
+}

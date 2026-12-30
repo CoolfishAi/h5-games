@@ -73,7 +73,8 @@ interface BodyMeta {
 }
 
 const DEFAULT_FIXED_DT_MS = 1000 / 60;
-const MAX_STEP_MS = 1000 / 30;
+const MAX_SUBSTEP_MS = 1000 / 60;
+const MAX_FRAME_MS = 1000 / 20;
 
 export class PhysicsWorld2D {
   private readonly engine: Matter.Engine;
@@ -286,8 +287,13 @@ export class PhysicsWorld2D {
       return;
     }
     const rawMs = dtSec !== undefined ? dtSec * 1000 : this.fixedDtMs;
-    const clampedMs = Math.max(1, Math.min(MAX_STEP_MS, rawMs));
-    Matter.Engine.update(this.engine, clampedMs);
+    const clampedMs = Math.max(1, Math.min(MAX_FRAME_MS, rawMs));
+    let remaining = clampedMs;
+    while (remaining > 0.001) {
+      const slice = Math.min(MAX_SUBSTEP_MS, remaining);
+      Matter.Engine.update(this.engine, slice);
+      remaining -= slice;
+    }
   }
 
   clear(): void {

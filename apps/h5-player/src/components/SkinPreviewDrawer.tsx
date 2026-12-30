@@ -6,6 +6,7 @@ import {
   type GameEngineManifest,
 } from "@h5-games/contract";
 import { BATCH5_ENGINE_PRESETS } from "./skin-presets-batch5.js";
+import { BATCH6_ENGINE_PRESETS } from "./skin-presets-batch6.js";
 
 export interface SkinPreviewDrawerProps {
   readonly open: boolean;
@@ -1222,6 +1223,7 @@ const PRESETS_BY_ENGINE: Readonly<Record<string, readonly SkinPreset[]>> = {
   "math-blitz": MATH_BLITZ_PRESETS,
   "lucky-guess": LUCKY_GUESS_PRESETS,
   ...BATCH5_ENGINE_PRESETS,
+  ...BATCH6_ENGINE_PRESETS,
 };
 
 export function resolveSkinPresetsForEngine(

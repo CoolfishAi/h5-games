@@ -17,13 +17,14 @@ Set `REQUIRE_DOCKER_DB=1` so PostgreSQL and Redis integration tests fail instead
 
 | Rule | Enforcer |
 | --- | --- |
-| Strict TypeScript across all 12 workspace packages | `pnpm typecheck` (`tsconfig.base.json`) |
-| Game engines depend only on `@h5-games/contract` and `@h5-games/canvas-kit`, never `@h5-games/shell`, `@h5-games/host-bridge`, or `@h5-games/api` | `pnpm game-cli validate` (`FORBIDDEN_GAME_IMPORT`) |
+| Strict TypeScript across all workspace packages (currently 98 packages: 88 game engines / 100 activities) | `pnpm typecheck` (`tsconfig.base.json`) |
+| Game engines depend only on `@h5-games/contract`, `@h5-games/canvas-kit`, and `@h5-games/dom-kit` (plus `@h5-games/physics-2d` or `pixi.js` only when `manifest.tier === "heavy"`), never `@h5-games/shell`, `@h5-games/host-bridge`, or `@h5-games/api` | `pnpm game-cli validate` (`FORBIDDEN_GAME_IMPORT`, `UNAUTHORIZED_GAME_DEPENDENCY`) |
+| Every game engine implements a real non-noop `applySkin()` updating state and DOM/canvas visuals | `pnpm game-cli validate` (`NOOP_APPLY_SKIN`) |
 | Game engines never call `fetch`, `XMLHttpRequest`, or `WebSocket` directly | `pnpm game-cli validate` (`FORBIDDEN_GAME_NETWORK`) |
 | Canonical skin tokens (`themePrimary`, `accentColor`, `themeBgTop`, `themeBgBottom`) only, no legacy aliases (`primaryColor`, `themeSecondary`, `buttonLabel`, `SLOT_ALIASES`) | `pnpm game-cli validate` (`FORBIDDEN_LEGACY_SKIN_KEY`) |
 | Every engine under `packages/games/*` is wired in `apps/h5-player/package.json` | `pnpm game-cli validate` (`ENGINE_NOT_WIRED_IN_PLAYER`) |
 | Every `templates/*.json` matches its engine `skinSlots` and strict `engineParamsSchema` | `pnpm game-cli validate` (`INVALID_ENGINE_PARAMS`, `MISSING_REQUIRED_SKIN_SLOT`, `UNKNOWN_SKIN_KEY`) |
-| C-end `index.html` initial JS gzip stays under 150 KB and isolates workbench and lazy game chunks | `pnpm game-cli validate --check-budget` (`BUNDLE_BUDGET_EXCEEDED`) |
+| C-end `index.html` initial JS gzip stays under 150 KB, Workbench `workbench.html` initial JS gzip stays under 120 KB, and lazy engine chunks stay under 20 KB (`standard`) or 130 KB (`heavy`) | `pnpm game-cli validate --check-budget` (`BUNDLE_BUDGET_EXCEEDED`, `WORKBENCH_BUDGET_EXCEEDED`, `ENGINE_CHUNK_BUDGET_EXCEEDED`) |
 | Redis and PostgreSQL draw settlement converges under crash and concurrent retries without stock leaks | `apps/api/test/draw-protocol.model.test.ts` and `apps/api/test/postgres-redis.test.ts` |
 | Daily play quota resets at midnight `Asia/Shanghai`, not UTC | `apps/api/test/api.test.ts` and `apps/api/test/postgres-redis.test.ts` |
 | Admin redeem verification requires `ADMIN_API_KEY` and fails closed in production | `apps/api/test/api.test.ts` (`resolveAdminApiKeyFromEnv`, `requireAdmin`) |

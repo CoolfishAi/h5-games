@@ -1,0 +1,97 @@
+{
+  "activityId": "act-pearl-oyster",
+  "engineId": "prop-tap-lottery",
+  "title": "深海开贝寻珠 · 琉璃夜明珠礼",
+  "subtitle": "轻触深海珠光大贝壳，气泡涌动绽放夜明珠开启大奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0EA5E9",
+    "accentColor": "#FDE68A",
+    "themeBgTop": "#0E4D64",
+    "themeBgBottom": "#061E2B",
+    "centerButtonText": "轻启幸运珠贝",
+    "propImage": "/assets/nano-banana/prop-pearl-oyster.png",
+    "bgImage": "/assets/nano-banana/pearl-oyster-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费深海开贝寻珠机会。",
+      "2. 轻触舞台珠光大贝壳或下方主按钮即可开启夜明珠揭晓奖励。",
+      "3. 奖品结果由服务端权威结算，中奖记录实时发放至我的奖品。"
+    ]
+  },
+  "share": {
+    "title": "深海开贝寻珠 · 琉璃夜明珠礼",
+    "description": "轻启深海珠光大贝壳，赢取限量潮玩手办、蓝牙耳机、代金券与奶茶好礼！",
+    "imageUrl": "/assets/saas/cover-pearl-oyster.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "po-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "po-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "po-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "po-miss-1",
+      "kind": "none",
+      "name": "珠光微漾 · 再寻一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "po-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 招牌奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销指定奶茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "po-miss-2",
+      "kind": "none",
+      "name": "深海蓄力 · 下贝必出珠",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "animPreset": "oyster",
+    "revealDurationMs": 1400
+  }
+}

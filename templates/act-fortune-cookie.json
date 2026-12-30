@@ -1,0 +1,97 @@
+{
+  "activityId": "act-fortune-cookie",
+  "engineId": "prop-tap-lottery",
+  "title": "幸运饼干掰签 · 鎏金好运签",
+  "subtitle": "掰开香脆鎏金幸运饼干，抽出专属祝福签文赢惊喜好礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#D97706",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#7C2D12",
+    "themeBgBottom": "#270A04",
+    "centerButtonText": "掰开幸运饼干",
+    "propImage": "/assets/nano-banana/prop-fortune-cookie.png",
+    "bgImage": "/assets/nano-banana/fortune-cookie-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费掰开幸运饼干抽签机会。",
+      "2. 点击舞台鎏金饼干或下方主按钮即可掰开揭晓祝福签文与好礼。",
+      "3. 奖品结果由服务端权威结算，公平随机，实时发放至我的奖品。"
+    ]
+  },
+  "share": {
+    "title": "幸运饼干掰签 · 鎏金好运签",
+    "description": "掰开香脆鎏金幸运饼干，抽出今日上上签赢限量手办、代金券与饮品好礼！",
+    "imageUrl": "/assets/saas/cover-fortune-cookie.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "fc-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "fc-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "fc-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fc-miss-1",
+      "kind": "none",
+      "name": "吉星高照 · 再掰一枚",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "fc-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 招牌奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销指定奶茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fc-miss-2",
+      "kind": "none",
+      "name": "好运蓄力 · 下签必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "animPreset": "crack",
+    "revealDurationMs": 1350
+  }
+}

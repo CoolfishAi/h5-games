@@ -1,0 +1,85 @@
+{
+  "activityId": "act-coffee-latte",
+  "engineId": "coffee-latte",
+  "title": "咖啡拉花大师 · 35秒精品冲调",
+  "subtitle": "精准控奶停在黄金奶泡区并点亮拉花节点，满 50 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#B45309",
+    "accentColor": "#FDE68A",
+    "themeBgTop": "#451A03",
+    "themeBgBottom": "#180B04",
+    "cupImage": "/assets/nano-banana/prop-latte-cup.png",
+    "bgImage": "/assets/nano-banana/coffee-latte-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，第一步按住或轻点“注入奶泡”停在 65%–85% 黄金区得 25 分。",
+      "2. 第二步依次点亮杯面 3 颗拉花光点完成拉花出品，赢取 30 分及连击加成。",
+      "3. 单局满 50 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "咖啡拉花大师 · 35秒精品冲调",
+    "description": "精准控奶停在黄金奶泡区并点亮拉花节点，满 50 分抽奖",
+    "imageUrl": "/assets/saas/cover-coffee-latte.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "cl2-prize-1",
+      "kind": "lead_capture",
+      "name": "咖啡师头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "cl2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cl2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cl2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 精品咖啡免单券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码在合作门店核销现磨拿铁 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cl2-miss-1",
+      "kind": "none",
+      "name": "醇香满溢 · 再拉一杯",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

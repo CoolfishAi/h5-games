@@ -1,0 +1,85 @@
+{
+  "activityId": "act-melon-merge",
+  "engineId": "melon-merge",
+  "title": "合成大西瓜 · 45秒水果连爆",
+  "subtitle": "定位投放同级水果碰撞升级，合成大西瓜满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#16A34A",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#92400E",
+    "themeBgBottom": "#3B1A06",
+    "bgImage": "/assets/nano-banana/melon-merge-stage-bg.jpg",
+    "melonImage": "/assets/nano-banana/prop-golden-melon.png"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 45,
+    "rulesText": [
+      "1. 每局限时 45 秒，定位投放水果让同级水果碰撞合成升级，合成大西瓜赢巨额高分。",
+      "2. 单局满 60 分即可解锁赛后幸运抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "合成大西瓜 · 45秒水果连爆",
+    "description": "定位投放同级水果碰撞升级，合成大西瓜满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-melon-merge.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "ml2-prize-1",
+      "kind": "lead_capture",
+      "name": "瓜王头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "ml2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ml2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ml2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 鲜果茶免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换鲜果茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ml2-miss-1",
+      "kind": "none",
+      "name": "果香满溢 · 再合一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

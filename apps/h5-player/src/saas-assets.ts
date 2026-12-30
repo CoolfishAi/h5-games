@@ -4,6 +4,10 @@ import {
   BATCH5_VISUAL_BY_ACTIVITY_ID,
   BATCH5_VISUAL_BY_ENGINE_ID,
 } from "./saas-assets-batch5.js";
+import {
+  BATCH6_VISUAL_BY_ACTIVITY_ID,
+  BATCH6_VISUAL_BY_ENGINE_ID,
+} from "./saas-assets-batch6.js";
 
 export type WorkbenchView =
   | "home"
@@ -475,6 +479,7 @@ const VISUAL_BY_ENGINE_ID: Readonly<Record<string, ActivityVisualMeta>> = {
   "math-blitz": VISUAL_BY_ACTIVITY_ID["act-math-blitz"]!,
   "lucky-guess": VISUAL_BY_ACTIVITY_ID["act-lucky-guess"]!,
   ...BATCH5_VISUAL_BY_ENGINE_ID,
+  ...BATCH6_VISUAL_BY_ENGINE_ID,
 };
 
 const DEFAULT_VISUAL_META: ActivityVisualMeta = {
@@ -492,6 +497,7 @@ export function resolveActivityVisualMeta(
   return (
     VISUAL_BY_ACTIVITY_ID[activity.activityId] ??
     BATCH5_VISUAL_BY_ACTIVITY_ID[activity.activityId] ??
+    BATCH6_VISUAL_BY_ACTIVITY_ID[activity.activityId] ??
     VISUAL_BY_ENGINE_ID[activity.engineId] ??
     DEFAULT_VISUAL_META
   );
