@@ -1,0 +1,81 @@
+{
+  "activityId": "act-dice-bobing",
+  "engineId": "dice-bobing",
+  "title": "幸运博饼掷骰 · 状元好礼大乐透",
+  "subtitle": "六骰落瓷碗，博出状元、对堂、三红赢中秋与节庆礼盒",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#C81E1E",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#7F1D1D",
+    "themeBgBottom": "#240707",
+    "centerButtonText": "掷骰博状元",
+    "bgImage": "/assets/nano-banana/dice-bobing-stage-bg.jpg",
+    "bowlImage": "/assets/nano-banana/prop-bobing-bowl.png"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次传统六骰博饼机会。",
+      "2. 点击瓷碗或下方按钮掷出六枚红点骰子，按状元/对堂/三红/一秀兑奖。",
+      "3. 奖品由服务端权威判定并实时发放至「我的奖品」。"
+    ]
+  },
+  "share": {
+    "title": "幸运博饼掷骰 · 一掷夺状元",
+    "description": "传统六骰博饼大乐透，状元定制礼盒与中秋月饼礼盒等你博回家！",
+    "imageUrl": "/assets/saas/cover-dice-bobing.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "bobing-prize-zhuangyuan",
+      "kind": "lead_capture",
+      "name": "状元大奖 · 尊享定制礼盒",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 8,
+      "totalStock": 4,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "bobing-prize-duitang",
+      "kind": "lead_capture",
+      "name": "对堂好礼 · 广式月饼礼盒",
+      "imageUrl": "/assets/nano-banana/prize-mooncake-box.jpg",
+      "weight": 15,
+      "totalStock": 10,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "bobing-prize-sanhong",
+      "kind": "redeem_code",
+      "name": "三红福利 · 现磨咖啡通兑券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 26,
+      "totalStock": 50,
+      "instructions": "凭兑换码至合作门店核销现磨咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bobing-prize-yixiu",
+      "kind": "redeem_code",
+      "name": "一秀好礼 · 20 元无门槛券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 31,
+      "totalStock": 80,
+      "instructions": "商城下单直接抵扣 20 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bobing-prize-miss",
+      "kind": "none",
+      "name": "再接再厉 · 好运将至",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 20
+    }
+  ],
+  "engineParams": {
+    "rollDurationMs": 1350
+  }
+}
