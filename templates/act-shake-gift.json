@@ -1,0 +1,82 @@
+{
+  "activityId": "act-shake-gift",
+  "engineId": "shake-gift",
+  "title": "摇一摇送好礼 · 狂欢派对摇大奖",
+  "subtitle": "摇动手机或轻触派对礼盒，好礼与免单券惊喜掉落",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#E11D48",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#9D174D",
+    "themeBgBottom": "#3B0726",
+    "centerButtonText": "摇一摇抽好礼",
+    "bgImage": "/assets/nano-banana/shake-gift-stage-bg.jpg",
+    "giftBoxImage": "/assets/nano-banana/prop-shake-giftbox.png"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费摇一摇开礼盒机会。",
+      "2. 支持手机体感摇一摇触发，也可直接点击礼盒或下方主按钮开奖。",
+      "3. 奖品实时发放至「我的奖品」，兑换码支持门店一键核销。"
+    ]
+  },
+  "share": {
+    "title": "摇一摇送好礼 · 限时派对抽大奖",
+    "description": "摇出定制礼盒、双人电影通兑码与免单饮品券！",
+    "imageUrl": "/assets/saas/cover-shake-gift.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "shake-prize-giftbox",
+      "kind": "lead_capture",
+      "name": "派对锦鲤 定制礼盒",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "shake-prize-cinema",
+      "kind": "redeem_code",
+      "name": "VIP 双人电影通兑码",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 22,
+      "totalStock": 30,
+      "instructions": "在合作影院购票页输入通兑码即可兑换双人电影票",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "shake-prize-milktea",
+      "kind": "redeem_code",
+      "name": "人气鲜奶茶免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 28,
+      "totalStock": 60,
+      "instructions": "门店点单出示兑换码即可免单 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "shake-prize-voucher",
+      "kind": "redeem_code",
+      "name": "30 元狂欢立减券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 22,
+      "totalStock": 80,
+      "instructions": "商城下单立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "shake-prize-miss",
+      "kind": "none",
+      "name": "好运蓄力 · 下次必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {
+    "shakeDurationMs": 1100
+  }
+}
