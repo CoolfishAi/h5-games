@@ -1,0 +1,79 @@
+{
+  "activityId": "act-match-three",
+  "engineId": "match-three",
+  "title": "疯狂消消乐 · 萌宠糖果连消",
+  "subtitle": "交换萌兔、小鸡、熊猫、萌猫与星糖，40 秒满 75 分立即抽奖赢好礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EC4899",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#FBCFE8",
+    "themeBgBottom": "#A7F3D0",
+    "bgImage": "/assets/nano-banana/match-three-stage-bg.jpg",
+    "boardBg": "rgba(255, 255, 255, 0.88)",
+    "tile1Image": "/assets/nano-banana/tile-m3-1.jpg",
+    "tile2Image": "/assets/nano-banana/tile-m3-2.jpg",
+    "tile3Image": "/assets/nano-banana/tile-m3-3.jpg",
+    "tile4Image": "/assets/nano-banana/tile-m3-4.jpg",
+    "tile5Image": "/assets/nano-banana/tile-m3-5.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 75,
+    "gameDurationSec": 40,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费挑战机会（每日 00:00 北京时间重置）。",
+      "2. 在 40 秒内滑动或点选交换相邻萌宠方块，连成 3 个及以上即可消除得分，触发连锁额外加分。",
+      "3. 单局满 75 分解锁抽奖，香薰礼盒、电影票与茶饮券等你抱回家！"
+    ]
+  },
+  "share": {
+    "title": "疯狂消消乐 · 萌宠糖果连消抽大奖",
+    "description": "6×6 萌宠糖果三消连锁，40 秒满 75 分立即抽奖赢香薰礼盒与电影券！",
+    "imageUrl": "/assets/saas/cover-match-three.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "m3-prize-aroma",
+      "kind": "lead_capture",
+      "name": "梦幻糖果 轻奢香薰礼盒",
+      "imageUrl": "/assets/nano-banana/prize-aroma.jpg",
+      "weight": 12,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "m3-prize-cinema",
+      "kind": "redeem_code",
+      "name": "周末电影双人通兑券",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "合作影城兑换双人电影票",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "m3-prize-milktea",
+      "kind": "redeem_code",
+      "name": "甜蜜鲜果茶免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 32,
+      "totalStock": 90,
+      "instructions": "门店出示券码兑换鲜果茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "m3-prize-miss",
+      "kind": "none",
+      "name": "甜蜜再接再厉",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 30
+    }
+  ],
+  "engineParams": {
+    "gridSize": 6,
+    "matchPoints": 15
+  }
+}
