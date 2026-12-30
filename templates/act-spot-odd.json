@@ -1,0 +1,81 @@
+{
+  "activityId": "act-spot-odd",
+  "engineId": "spot-odd",
+  "title": "火眼金睛找不同 · 极速眼力挑战",
+  "subtitle": "25 秒由 3×3 递增至 5×5，一眼锁定唯一异类满 45 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EA580C",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#312E81",
+    "themeBgBottom": "#1E1B4B",
+    "bgImage": "/assets/nano-banana/spot-odd-stage-bg.jpg",
+    "boardBg": "#FFFBEB",
+    "oddHighlightColor": "#F97316",
+    "tile1Image": "/assets/nano-banana/tile-m3-1.jpg",
+    "tile2Image": "/assets/nano-banana/tile-m3-2.jpg",
+    "tile3Image": "/assets/nano-banana/tile-m3-3.jpg",
+    "tile4Image": "/assets/nano-banana/tile-m3-4.jpg",
+    "tile5Image": "/assets/nano-banana/tile-m3-5.jpg",
+    "tile6Image": "/assets/nano-banana/tile-m3-6.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 25,
+    "minScoreToDraw": 45,
+    "rulesText": [
+      "1. 在方阵中迅速找出唯一不同的萌宠图标并点击，闯关依次从 3×3 升级至 4×4 和 5×5。",
+      "2. 每次命中 +15 分，每达成 3 连击额外奖励 +5 分；点错扣 5 分（最低 0 分）但不会中断挑战。",
+      "3. 单局得分满 45 分即可解锁一次幸运抽奖机会。"
+    ]
+  },
+  "share": {
+    "title": "火眼金睛找不同 · 25秒眼力大考验",
+    "description": "方阵步步升级，你能一眼锁定唯一异类吗？满 45 分抽惊喜好礼！",
+    "imageUrl": "/assets/saas/cover-spot-odd.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "so-prize-aroma",
+      "kind": "lead_capture",
+      "name": "一等奖 睛彩护眼香薰礼盒",
+      "imageUrl": "/assets/nano-banana/prize-aroma.jpg",
+      "weight": 10,
+      "totalStock": 10,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "so-prize-cinema",
+      "kind": "redeem_code",
+      "name": "二等奖 IMAX 双人观影券",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 28,
+      "totalStock": 40,
+      "instructions": "凭核销码在合作购票平台兑换观影票",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "so-prize-coffee",
+      "kind": "redeem_code",
+      "name": "三等奖 冰美式提神券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 38,
+      "totalStock": 100,
+      "instructions": "凭券码到门店免费兑换冰美式 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "so-prize-miss",
+      "kind": "none",
+      "name": "眼力差之毫厘 · 再试一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 24
+    }
+  ],
+  "engineParams": {
+    "roundPoints": 15,
+    "wrongPenalty": 5
+  }
+}
