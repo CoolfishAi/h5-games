@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import { GameEngineManifestSchema } from "@h5-games/contract";
+import {
+  DEFAULT_CLAW_CRANE_SKIN,
+  clawCraneEngineParamsSchema,
+  clawCraneManifest,
+  createClawCraneConfig,
+  createInitialClawCraneState,
+  resolveClawCraneBackdropMode,
+  shouldAssignClawRelativePosition,
+  startClawCraneSimulation,
+  stepClawCraneSimulation,
+  triggerClawDrop,
+} from "../src/index.js";
+
+describe("@h5-games/game-claw-crane", () => {
+  it("exposes a valid manifest, strict engineParamsSchema, and Canvas2D backdrop/position helpers", () => {
+    expect(GameEngineManifestSchema.safeParse(clawCraneManifest).success).toBe(true);
+    expect(clawCraneManifest.engineId).toBe("claw-crane");
+    expect(clawCraneManifest.mode).toBe("score");
+    expect(clawCraneManifest.skinSlots.map((s) => s.key)).toEqual(
+      expect.arrayContaining([
+        "themePrimary",
+        "accentColor",
+        "themeBgTop",
+        "themeBgBottom",
+        "bgImage",
+        "plushBearImage",
+        "plushKoiImage",
+        "plushStarImage",
+        "clawImage",
+      ]),
+    );
+
+    expect(
+      clawCraneEngineParamsSchema.safeParse({
+        bearPoints: 15,
+        koiPoints: 30,
+        starPoints: 10,
+        trolleySpeed: 280,
+      }).success,
+    ).toBe(true);
+    expect(
+      clawCraneEngineParamsSchema.safeParse({ trolleySpeed: 9999 }).success,
+    ).toBe(false);
+    expect(
+      clawCraneEngineParamsSchema.safeParse({ extraField: 1 }).success,
+    ).toBe(false);
+
+    expect(
+      resolveClawCraneBackdropMode({
+        ...DEFAULT_CLAW_CRANE_SKIN,
+        bgImage: "/assets/nano-banana/claw-crane-stage-bg.jpg",
+      }),
+    ).toBe("transparent");
+    expect(
+      resolveClawCraneBackdropMode({
+        ...DEFAULT_CLAW_CRANE_SKIN,
+        bgImage: "",
+      }),
+    ).toBe("gradient");
+
+    expect(shouldAssignClawRelativePosition("absolute")).toBe(false);
+    expect(shouldAssignClawRelativePosition("relative")).toBe(false);
+    expect(shouldAssignClawRelativePosition("static")).toBe(true);
+    expect(shouldAssignClawRelativePosition(undefined)).toBe(true);
+  });
+
+  it("sweeps trolley, catches plushie on drop, awards clamped points, and handles empty miss cleanly", () => {
+    const config = createClawCraneConfig({
+      durationSec: 30,
+      bearPoints: 15,
+      koiPoints: 30,
+      starPoints: 10,
+      trolleySpeed: 280,
+    });
+    const state = createInitialClawCraneState(config);
+    startClawCraneSimulation(state);
+
+    const x0 = state.clawX;
+    stepClawCraneSimulation(state, 0.25);
+    expect(state.clawX).not.toBe(x0);
+
+    // Align claw directly above the first plushie and trigger drop
+    const target = state.plushies[0]!;
+    state.clawX = target.x;
+    expect(triggerClawDrop(state)).toBe(true);
+    expect(state.clawPhase).toBe("descending");
+    // Double drop ignored while descending
+    expect(triggerClawDrop(state)).toBe(false);
+
+    let caughtCount = 0;
+    for (let i = 0; i < 200; i += 1) {
+      const events = stepClawCraneSimulation(state, 0.05);
+      for (const ev of events) {
+        if (ev.kind === "caught") {
+          caughtCount += 1;
+        }
+      }
+      if (caughtCount > 0) break;
+    }
+    expect(caughtCount).toBe(1);
+    expect(state.score).toBeGreaterThan(0);
+    expect(state.clawPhase).toBe("sweeping");
+
+    // Empty miss when claw drops far away from all plushies
+    state.plushies.splice(0, state.plushies.length);
+    expect(triggerClawDrop(state)).toBe(true);
+    let missed = false;
+    for (let i = 0; i < 200; i += 1) {
+      const events = stepClawCraneSimulation(state, 0.05);
+      if (events.some((ev) => ev.kind === "missed")) {
+        missed = true;
+        break;
+      }
+    }
+    expect(missed).toBe(true);
+    expect(state.combo).toBe(0);
+    expect(state.clawPhase).toBe("sweeping");
+  });
+
+  it("clamps score at 2000 and finishes cleanly when countdown expires", () => {
+    const config = createClawCraneConfig({
+      durationSec: 5,
+      koiPoints: 80,
+    });
+    const state = createInitialClawCraneState(config);
+    startClawCraneSimulation(state);
+    state.score = 1980;
+    state.plushies[0] = {
+      id: 99,
+      kind: "koi",
+      x: state.clawX,
+      y: 720,
+      radius: 56,
+      bobPhase: 0,
+    };
+    triggerClawDrop(state);
+
+    let finishScore = -1;
+    let finishDuration = 0;
+    for (let i = 0; i < 120; i += 1) {
+      const events = stepClawCraneSimulation(state, 0.05);
+      for (const ev of events) {
+        if (ev.kind === "finished") {
+          finishScore = ev.score;
+          finishDuration = ev.durationMs;
+        }
+      }
+    }
+    expect(finishScore).toBe(2000);
+    expect(finishDuration).toBeGreaterThanOrEqual(1500);
+  });
+});
