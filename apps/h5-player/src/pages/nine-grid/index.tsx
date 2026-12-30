@@ -3,6 +3,7 @@ import {
   formatMainTitle,
   resolveStageBgUrl,
 } from "../GamePageFrame.js";
+import { UiIcon } from "../UiIcon.js";
 import type { GamePageProps } from "../types.js";
 import "./nine-grid.css";
 
@@ -66,7 +67,7 @@ export default function NineGridPage(props: GamePageProps) {
 
             <div className="gpf-marquee" aria-label="嘉年华中奖喜报">
               <span className="gpf-marquee-icon" aria-hidden="true">
-                🎡
+                <UiIcon name="ui-wheel-mini" size={16} />
               </span>
               <div className="gpf-marquee-viewport">
                 <div className="gpf-marquee-track">
@@ -88,7 +89,7 @@ export default function NineGridPage(props: GamePageProps) {
               aria-label={muted ? "开启音效" : "静音"}
               onClick={toggleMute}
             >
-              {muted ? "🔇" : "🔊"}
+              <UiIcon name={muted ? "ui-sound-off" : "ui-sound-on"} size={18} />
             </button>
 
             <button
@@ -201,14 +202,16 @@ export default function NineGridPage(props: GamePageProps) {
                 data-testid="my-prizes-btn"
                 onClick={() => setKitTab("prizes")}
               >
-                🎁 我的奖品
+                <UiIcon name="ui-gift-box" size={16} className="h5p-ui-icon-inline" />
+                <span>我的奖品</span>
               </button>
               <button
                 type="button"
                 className="gp-grid-dock-btn"
                 onClick={() => setKitTab("info")}
               >
-                📋 活动说明
+                <UiIcon name="ui-rules-scroll" size={16} className="h5p-ui-icon-inline" />
+                <span>活动说明</span>
               </button>
               <button
                 type="button"
@@ -216,7 +219,8 @@ export default function NineGridPage(props: GamePageProps) {
                 data-testid="leaderboard-btn"
                 onClick={() => setKitTab("leaderboard")}
               >
-                🏆 排行榜
+                <UiIcon name="ui-trophy-cup" size={16} className="h5p-ui-icon-inline" />
+                <span>排行榜</span>
               </button>
             </nav>
           </div>

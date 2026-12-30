@@ -7,6 +7,7 @@ import {
   type GameRegistry,
 } from "@h5-games/shell";
 import { GamePageFrame, resolveStageBgUrl } from "./GamePageFrame.js";
+import { UiIcon } from "./UiIcon.js";
 import {
   REGISTERED_GAME_PAGES,
   getLazyGamePage,
@@ -81,7 +82,7 @@ export function FallbackGamePage(props: GamePageProps) {
                 aria-label={muted ? "开启音效" : "静音"}
                 onClick={toggleMute}
               >
-                {muted ? "🔇" : "🔊"}
+                <UiIcon name={muted ? "ui-sound-off" : "ui-sound-on"} size={18} />
               </button>
               <button
                 type="button"
@@ -155,7 +156,8 @@ export function FallbackGamePage(props: GamePageProps) {
                 data-testid="my-prizes-btn"
                 onClick={() => setKitTab("prizes")}
               >
-                🎁 我的奖品
+                <UiIcon name="ui-gift-box" size={16} className="h5p-ui-icon-inline" />
+                <span>我的奖品</span>
               </button>
               <button
                 type="button"
@@ -163,7 +165,8 @@ export function FallbackGamePage(props: GamePageProps) {
                 data-testid="leaderboard-btn"
                 onClick={() => setKitTab("leaderboard")}
               >
-                🏆 排行榜
+                <UiIcon name="ui-trophy-cup" size={16} className="h5p-ui-icon-inline" />
+                <span>排行榜</span>
               </button>
             </div>
           </div>

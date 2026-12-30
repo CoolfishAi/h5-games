@@ -3,6 +3,7 @@ import {
   formatMainTitle,
   resolveStageBgUrl,
 } from "../GamePageFrame.js";
+import { UiIcon } from "../UiIcon.js";
 import type { GamePageProps } from "../types.js";
 import "./wheel.css";
 
@@ -62,7 +63,7 @@ export default function WheelGamePage(props: GamePageProps) {
 
             <div className="gpf-marquee" aria-label="中奖播报">
               <span className="gpf-marquee-icon" aria-hidden="true">
-                📣
+                <UiIcon name="ui-megaphone" size={16} />
               </span>
               <div className="gpf-marquee-viewport">
                 <div className="gpf-marquee-track">
@@ -84,7 +85,7 @@ export default function WheelGamePage(props: GamePageProps) {
               aria-label={muted ? "开启音效" : "静音"}
               onClick={toggleMute}
             >
-              {muted ? "🔇" : "🎵"}
+              <UiIcon name={muted ? "ui-sound-off" : "ui-sound-on"} size={18} />
             </button>
 
             <button
@@ -151,7 +152,7 @@ export default function WheelGamePage(props: GamePageProps) {
                 data-testid="my-prizes-btn"
                 onClick={() => setKitTab("prizes")}
               >
-                <span aria-hidden="true">🎁</span>
+                <UiIcon name="ui-gift-box" size={18} />
                 <span>我的奖品</span>
               </button>
               <button
@@ -159,7 +160,7 @@ export default function WheelGamePage(props: GamePageProps) {
                 className="gp-wheel-dock-btn"
                 onClick={() => setKitTab("info")}
               >
-                <span aria-hidden="true">📋</span>
+                <UiIcon name="ui-rules-scroll" size={18} />
                 <span>活动说明</span>
               </button>
               <button
@@ -168,7 +169,7 @@ export default function WheelGamePage(props: GamePageProps) {
                 data-testid="leaderboard-btn"
                 onClick={() => setKitTab("leaderboard")}
               >
-                <span aria-hidden="true">🏆</span>
+                <UiIcon name="ui-trophy-cup" size={18} />
                 <span>排行榜</span>
               </button>
             </nav>

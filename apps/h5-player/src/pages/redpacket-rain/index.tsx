@@ -4,6 +4,7 @@ import {
   formatMainTitle,
   resolveStageBgUrl,
 } from "../GamePageFrame.js";
+import { UiIcon } from "../UiIcon.js";
 import type { GamePageProps } from "../types.js";
 import "./redpacket-rain.css";
 
@@ -71,7 +72,7 @@ export default function RedPacketRainPage(props: GamePageProps) {
                     </button>
                   ) : null}
                   <span className="gp-rp-duration-pill">
-                    ⏱ {durationSec}秒手速挑战
+                    {durationSec}秒手速挑战
                   </span>
                 </div>
 
@@ -82,7 +83,8 @@ export default function RedPacketRainPage(props: GamePageProps) {
                     data-testid="kit-trigger"
                     onClick={() => setKitTab("info")}
                   >
-                    🧧 活动锦囊
+                    <UiIcon name="redpacket" size={15} className="h5p-ui-icon-inline" />
+                    <span>活动锦囊</span>
                   </button>
                   <button
                     type="button"
@@ -91,7 +93,7 @@ export default function RedPacketRainPage(props: GamePageProps) {
                     aria-label={muted ? "开启音效" : "静音"}
                     onClick={toggleMute}
                   >
-                    {muted ? "🔇" : "🔊"}
+                    <UiIcon name={muted ? "ui-sound-off" : "ui-sound-on"} size={18} />
                   </button>
                 </div>
               </div>
@@ -126,7 +128,16 @@ export default function RedPacketRainPage(props: GamePageProps) {
                   onClick={() => void startScoreGame()}
                 >
                   <span className="gp-rp-start-sheen" aria-hidden="true" />
-                  <span>{remaining > 0 ? "🧧 开始接红包" : "今日次数已用完"}</span>
+                  <span>
+                    {remaining > 0 ? (
+                      <>
+                        <UiIcon name="redpacket" size={20} className="h5p-ui-icon-inline" />
+                        <span>开始接红包</span>
+                      </>
+                    ) : (
+                      "今日次数已用完"
+                    )}
+                  </span>
                 </button>
 
                 <div className="gp-rp-mini-links">
@@ -136,7 +147,8 @@ export default function RedPacketRainPage(props: GamePageProps) {
                     data-testid="my-prizes-btn"
                     onClick={() => setKitTab("prizes")}
                   >
-                    🎁 我的奖品
+                    <UiIcon name="ui-gift-box" size={15} className="h5p-ui-icon-inline" />
+                    <span>我的奖品</span>
                   </button>
                   <button
                     type="button"
@@ -144,14 +156,16 @@ export default function RedPacketRainPage(props: GamePageProps) {
                     data-testid="leaderboard-btn"
                     onClick={() => setKitTab("leaderboard")}
                   >
-                    🏆 高分榜
+                    <UiIcon name="ui-trophy-cup" size={15} className="h5p-ui-icon-inline" />
+                    <span>高分榜</span>
                   </button>
                   <button
                     type="button"
                     className="gp-rp-mini-btn"
                     onClick={() => setKitTab("info")}
                   >
-                    📋 规则
+                    <UiIcon name="ui-rules-scroll" size={15} className="h5p-ui-icon-inline" />
+                    <span>规则</span>
                   </button>
                 </div>
               </div>
@@ -163,7 +177,7 @@ export default function RedPacketRainPage(props: GamePageProps) {
               <div className="gp-rp-hud-row">
                 <div className="gp-rp-player-chip">
                   <span className="gp-rp-avatar" aria-hidden="true">
-                    🧧
+                    <UiIcon name="redpacket" size={22} />
                   </span>
                   <div className="gp-rp-score-meta">
                     <span className="gp-rp-player-name">
@@ -179,7 +193,8 @@ export default function RedPacketRainPage(props: GamePageProps) {
                 <div className="gp-rp-hud-right">
                   {shellData.combo >= 2 ? (
                     <span className="gp-rp-combo-tag">
-                      🔥 {shellData.combo}连击
+                      <UiIcon name="ui-fire-combo" size={15} className="h5p-ui-icon-inline" />
+                      {shellData.combo}连击
                     </span>
                   ) : (
                     <span className="gp-rp-target-tag">目标 {minScore}分</span>
@@ -196,7 +211,7 @@ export default function RedPacketRainPage(props: GamePageProps) {
                     aria-label={muted ? "开启音效" : "静音"}
                     onClick={toggleMute}
                   >
-                    {muted ? "🔇" : "🔊"}
+                    <UiIcon name={muted ? "ui-sound-off" : "ui-sound-on"} size={18} />
                   </button>
                 </div>
               </div>

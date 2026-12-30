@@ -3,6 +3,7 @@ import {
   formatMainTitle,
   resolveStageBgUrl,
 } from "../GamePageFrame.js";
+import { UiIcon } from "../UiIcon.js";
 import type { GamePageProps } from "../types.js";
 import "./gashapon.css";
 
@@ -66,7 +67,7 @@ export default function GashaponPage(props: GamePageProps) {
               aria-label="扭蛋喜报"
             >
               <span className="gpf-marquee-icon" aria-hidden="true">
-                🎰
+                <UiIcon name="gashapon" size={16} />
               </span>
               <div className="gpf-marquee-viewport">
                 <div className="gpf-marquee-track">
@@ -88,7 +89,7 @@ export default function GashaponPage(props: GamePageProps) {
               aria-label={muted ? "开启音效" : "静音"}
               onClick={toggleMute}
             >
-              {muted ? "🔇" : "🔊"}
+              <UiIcon name={muted ? "ui-sound-off" : "ui-sound-on"} size={18} />
             </button>
 
             <button
@@ -97,7 +98,8 @@ export default function GashaponPage(props: GamePageProps) {
               data-testid="kit-trigger"
               onClick={() => setKitTab("info")}
             >
-              🍬 锦囊
+              <UiIcon name="gashapon" size={15} className="h5p-ui-icon-inline" />
+              <span>锦囊</span>
             </button>
           </div>
 
@@ -136,11 +138,16 @@ export default function GashaponPage(props: GamePageProps) {
               disabled={!canDraw}
               onClick={() => void startLotteryDraw()}
             >
-              {isDrawing
-                ? "扭蛋滚落中..."
-                : remaining > 0
-                  ? `🎰 ${ctaText}`
-                  : "今日扭蛋币已用完"}
+              {isDrawing ? (
+                "扭蛋滚落中..."
+              ) : remaining > 0 ? (
+                <>
+                  <UiIcon name="gashapon" size={20} className="h5p-ui-icon-inline" />
+                  <span>{ctaText}</span>
+                </>
+              ) : (
+                "今日扭蛋币已用完"
+              )}
             </button>
 
             <nav className="gp-gsh-dock" aria-label="活动功能导航">
@@ -150,14 +157,16 @@ export default function GashaponPage(props: GamePageProps) {
                 data-testid="my-prizes-btn"
                 onClick={() => setKitTab("prizes")}
               >
-                🎁 扭蛋柜
+                <UiIcon name="ui-gift-box" size={16} className="h5p-ui-icon-inline" />
+                <span>扭蛋柜</span>
               </button>
               <button
                 type="button"
                 className="gp-gsh-dock-btn"
                 onClick={() => setKitTab("info")}
               >
-                📋 规则
+                <UiIcon name="ui-rules-scroll" size={16} className="h5p-ui-icon-inline" />
+                <span>规则</span>
               </button>
               <button
                 type="button"
@@ -165,7 +174,8 @@ export default function GashaponPage(props: GamePageProps) {
                 data-testid="leaderboard-btn"
                 onClick={() => setKitTab("leaderboard")}
               >
-                🏆 榜单
+                <UiIcon name="ui-trophy-cup" size={16} className="h5p-ui-icon-inline" />
+                <span>榜单</span>
               </button>
             </nav>
           </div>

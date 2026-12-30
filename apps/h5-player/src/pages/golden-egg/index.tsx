@@ -3,6 +3,7 @@ import {
   formatMainTitle,
   resolveStageBgUrl,
 } from "../GamePageFrame.js";
+import { UiIcon } from "../UiIcon.js";
 import type { GamePageProps } from "../types.js";
 import "./golden-egg.css";
 
@@ -63,7 +64,7 @@ export default function GoldenEggPage(props: GamePageProps) {
 
             <div className="gpf-marquee" aria-label="砸蛋喜报">
               <span className="gpf-marquee-icon" aria-hidden="true">
-                🔨
+                <UiIcon name="hammer" size={16} />
               </span>
               <div className="gpf-marquee-viewport">
                 <div className="gpf-marquee-track">
@@ -85,7 +86,7 @@ export default function GoldenEggPage(props: GamePageProps) {
               aria-label={muted ? "开启音效" : "静音"}
               onClick={toggleMute}
             >
-              {muted ? "🔇" : "🔊"}
+              <UiIcon name={muted ? "ui-sound-off" : "ui-sound-on"} size={18} />
             </button>
 
             <button
@@ -138,11 +139,16 @@ export default function GoldenEggPage(props: GamePageProps) {
               disabled={!canDraw}
               onClick={() => void startLotteryDraw()}
             >
-              {isDrawing
-                ? "金锤破壳中..."
-                : remaining > 0
-                  ? `🔨 ${ctaText}`
-                  : "今日金锤已用完"}
+              {isDrawing ? (
+                "金锤破壳中..."
+              ) : remaining > 0 ? (
+                <>
+                  <UiIcon name="hammer" size={20} className="h5p-ui-icon-inline" />
+                  <span>{ctaText}</span>
+                </>
+              ) : (
+                "今日金锤已用完"
+              )}
             </button>
 
             <nav className="gp-egg-dock" aria-label="活动功能导航">
@@ -152,14 +158,16 @@ export default function GoldenEggPage(props: GamePageProps) {
                 data-testid="my-prizes-btn"
                 onClick={() => setKitTab("prizes")}
               >
-                🎁 我的奖品
+                <UiIcon name="ui-gift-box" size={16} className="h5p-ui-icon-inline" />
+                <span>我的奖品</span>
               </button>
               <button
                 type="button"
                 className="gp-egg-dock-btn"
                 onClick={() => setKitTab("info")}
               >
-                📋 活动说明
+                <UiIcon name="ui-rules-scroll" size={16} className="h5p-ui-icon-inline" />
+                <span>活动说明</span>
               </button>
               <button
                 type="button"
@@ -167,7 +175,8 @@ export default function GoldenEggPage(props: GamePageProps) {
                 data-testid="leaderboard-btn"
                 onClick={() => setKitTab("leaderboard")}
               >
-                🏆 排行榜
+                <UiIcon name="ui-trophy-cup" size={16} className="h5p-ui-icon-inline" />
+                <span>排行榜</span>
               </button>
             </nav>
           </div>
