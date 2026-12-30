@@ -1,0 +1,83 @@
+{
+  "activityId": "act-golden-egg",
+  "title": "幸运砸金蛋 · 金锤开鸿运",
+  "subtitle": "轻触金蛋挥锤破壳，定制家电与现金券惊喜掉落",
+  "engineId": "golden-egg",
+  "status": "active",
+  "startsAt": "2025-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#DC2626",
+    "accentColor": "#FBBF24",
+    "themeBgTop": "#7F1D1D",
+    "themeBgBottom": "#2A0708",
+    "centerButtonText": "挥锤砸金蛋",
+    "bgImage": "/assets/nano-banana/golden-egg-stage-bg.jpg",
+    "eggImage": "/assets/nano-banana/egg-golden-intact.png",
+    "eggCrackedImage": "/assets/nano-banana/egg-golden-cracked.png",
+    "hammerImage": "/assets/nano-banana/egg-golden-hammer.png"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "每人每日享有 5 次砸金蛋机会，点击任意金蛋或底部按钮即可挥锤开奖。",
+      "中奖结果由服务端实时计算，实物奖品请及时填写收货信息，兑换码支持门店一次性核销。"
+    ]
+  },
+  "share": {
+    "title": "幸运砸金蛋 · 金锤开鸿运",
+    "description": "金锤砸开幸运金蛋，赢定制礼盒、瑞幸咖啡券与50元代金券！",
+    "imageUrl": "/assets/saas/cover-golden-egg.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "prize-egg-grand",
+      "kind": "lead_capture",
+      "name": "一等奖 尊享定制礼盒",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 8,
+      "totalStock": 5,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "prize-egg-voucher50",
+      "kind": "redeem_code",
+      "name": "50元无门槛购物券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 24,
+      "totalStock": 25,
+      "instructions": "商城结算或线下核销台出示兑换码立减50元",
+      "expiresAt": "2027-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "prize-egg-coffee",
+      "kind": "redeem_code",
+      "name": "现磨美式咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 28,
+      "totalStock": 35,
+      "instructions": "凭兑换码到合作门店免费领取现磨咖啡一杯",
+      "expiresAt": "2027-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "prize-egg-vip",
+      "kind": "lead_capture",
+      "name": "黑金季度会员卡",
+      "imageUrl": "/assets/nano-banana/prize-vip.jpg",
+      "weight": 15,
+      "totalStock": 12,
+      "requiredFields": ["name", "phone", "wechatId"]
+    },
+    {
+      "prizeId": "prize-egg-miss",
+      "kind": "none",
+      "name": "鸿运当头",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 25
+    }
+  ],
+  "engineParams": {
+    "eggCount": 3,
+    "crackDurationMs": 1100
+  }
+}
