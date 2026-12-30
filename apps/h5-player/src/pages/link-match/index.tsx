@@ -188,7 +188,7 @@ export default function LinkMatchPage(props: GamePageProps) {
                   disabled={remaining <= 0}
                   onClick={() => void startScoreGame()}
                 >
-                  <UiIcon name="ui-star-sparkle" size={20} className="h5p-ui-icon-inline" />
+                  <UiIcon name="ui-sparkle-star" size={20} className="h5p-ui-icon-inline" />
                   <span>{remaining > 0 ? "开始萌宠连连看" : "今日次数已用完"}</span>
                 </button>
 

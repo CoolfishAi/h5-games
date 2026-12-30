@@ -4,26 +4,34 @@
 
 .gp-sp-screen {
   position: relative;
-  width: 100%;
-  height: 100%;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   overflow: hidden;
   color: #fffbeb;
 }
 
 .gp-sp-runtime-wrap {
-  position: absolute;
-  inset: 0;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
   z-index: 2;
 }
 
 .gp-sp-runtime-wrap.gp-sp-runtime-hidden {
+  position: absolute;
+  inset: 0;
   visibility: hidden;
   pointer-events: none;
 }
 
 .gp-sp-stage-host {
-  width: 100%;
-  height: 100%;
+  flex: 1;
+  min-height: 480px;
 }
 
 .gp-sp-hud {
@@ -125,9 +133,9 @@
 }
 
 .gp-sp-cover {
-  position: absolute;
-  inset: 0;
+  position: relative;
   z-index: 10;
+  flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: space-between;

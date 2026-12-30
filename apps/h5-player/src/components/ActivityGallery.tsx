@@ -1,13 +1,16 @@
 import { useMemo, useState } from "react";
 import {
+  ArrowUpRight,
   Banknote,
   Brain,
   Candy,
   CircleDot,
   Coins,
+  Copy,
   Dices,
   Disc,
   Egg,
+  Eye,
   Flame,
   Gamepad2,
   Gift,
@@ -15,7 +18,9 @@ import {
   Hammer,
   LayoutGrid,
   Layers,
+  Link2,
   Music,
+  Puzzle,
   ScrollText,
   Smartphone,
   Sparkles,
@@ -60,6 +65,11 @@ const CATEGORIES = [
 ] as const;
 
 const HOT_KEYWORDS = [
+  "跳一跳",
+  "翻翻乐",
+  "拼图",
+  "连连看",
+  "找不同",
   "大转盘",
   "弹珠台",
   "套圈圈",
@@ -83,6 +93,11 @@ const HOT_KEYWORDS = [
 
 const ENGINE_FILTERS = [
   { id: "all", label: "全部引擎", icon: null },
+  { id: "jump-hop", label: "云端跳一跳", icon: ArrowUpRight },
+  { id: "memory-match", label: "记忆翻翻乐", icon: Copy },
+  { id: "sliding-puzzle", label: "极速九宫拼图", icon: Puzzle },
+  { id: "link-match", label: "萌宠连连看", icon: Link2 },
+  { id: "spot-odd", label: "火眼金睛找不同", icon: Eye },
   { id: "pinball-drop", label: "幸运弹珠台", icon: CircleDot },
   { id: "ring-toss", label: "庙会套圈圈", icon: Disc },
   { id: "fruit-slice", label: "疯狂切水果", icon: Zap },

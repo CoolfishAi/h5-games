@@ -60,7 +60,7 @@ export default function SlidingPuzzlePage(props: GamePageProps) {
                 <div className="gp-sp-hud-right">
                   {shellData.combo >= 1 ? (
                     <span className="gp-sp-combo-pill">
-                      <UiIcon name="ui-star-sparkle" size={14} className="h5p-ui-icon-inline" />
+                      <UiIcon name="ui-sparkle-star" size={14} className="h5p-ui-icon-inline" />
                       <span>已拼 {shellData.combo} 幅</span>
                     </span>
                   ) : (
@@ -176,7 +176,7 @@ export default function SlidingPuzzlePage(props: GamePageProps) {
                   disabled={remaining <= 0}
                   onClick={() => void startScoreGame()}
                 >
-                  <UiIcon name="ui-star-sparkle" size={20} className="h5p-ui-icon-inline" />
+                  <UiIcon name="ui-sparkle-star" size={20} className="h5p-ui-icon-inline" />
                   <span>{remaining > 0 ? "开始极速拼图" : "今日次数已用完"}</span>
                 </button>
 

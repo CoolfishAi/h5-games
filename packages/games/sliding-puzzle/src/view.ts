@@ -187,10 +187,13 @@ const CSS_TEXT = `
 }
 .h5sp-hint {
   margin: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(41, 21, 10, 0.76);
+  border: 1px solid rgba(254, 243, 199, 0.34);
   font-size: 12px;
   font-weight: 700;
-  color: rgba(254, 243, 199, 0.92);
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  color: #fef3c7;
 }
 `;
 

@@ -122,10 +122,13 @@ const CSS_TEXT = `
 }
 .h5lm-hint {
   margin: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(15, 118, 110, 0.82);
+  border: 1px solid rgba(255, 247, 237, 0.35);
   font-size: 12px;
   font-weight: 700;
   color: #fff7ed;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }
 `;
 
@@ -230,6 +233,48 @@ export function createLinkMatchView(
       .join(" ");
   };
 
+  interface TileSlot {
+    readonly btn: HTMLButtonElement;
+    readonly img: HTMLImageElement;
+    readonly fb: HTMLSpanElement;
+    lastSrc: string;
+    lastType: number | null;
+  }
+
+  const slots: TileSlot[] = [];
+  const imgErrorCleanups: (() => void)[] = [];
+  for (let r = 0; r < 6; r += 1) {
+    for (let c = 0; c < 6; c += 1) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "h5lm-cell";
+      btn.dataset.lmR = String(r);
+      btn.dataset.lmC = String(c);
+
+      const img = document.createElement("img");
+      img.className = "h5lm-img";
+      img.alt = "";
+      img.draggable = false;
+
+      const fb = document.createElement("span");
+      fb.className = "h5lm-fb";
+      fb.style.display = "none";
+
+      const slot: TileSlot = { btn, img, fb, lastSrc: "", lastType: null };
+      const onImgErr = (): void => {
+        if (slot.lastSrc) brokenUrls.add(slot.lastSrc);
+        img.style.display = "none";
+        fb.style.display = "grid";
+      };
+      img.addEventListener("error", onImgErr);
+      imgErrorCleanups.push(() => img.removeEventListener("error", onImgErr));
+
+      btn.append(img, fb);
+      gridEl.appendChild(btn);
+      slots.push(slot);
+    }
+  }
+
   const render = (snapshot: LinkMatchSnapshot): void => {
     lastSnapshot = snapshot;
     const pairsLeft = Math.ceil(snapshot.remainingTiles / 2);
@@ -245,53 +290,53 @@ export function createLinkMatchView(
       polyline.style.display = "none";
     }
 
-    gridEl.innerHTML = "";
     for (let r = 0; r < 6; r += 1) {
       for (let c = 0; c < 6; c += 1) {
+        const slot = slots[r * 6 + c]!;
         const typeVal = snapshot.grid[r]?.[c] ?? null;
         if (typeVal === null) {
-          const empty = document.createElement("div");
-          empty.className = "h5lm-cell-empty";
-          empty.setAttribute("aria-hidden", "true");
-          gridEl.appendChild(empty);
+          slot.btn.style.visibility = "hidden";
+          slot.btn.style.pointerEvents = "none";
+          slot.btn.disabled = true;
+          slot.btn.classList.remove("h5lm-selected");
+          slot.btn.setAttribute("aria-hidden", "true");
+          slot.lastType = null;
           continue;
         }
 
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "h5lm-cell";
+        slot.btn.style.visibility = "visible";
+        slot.btn.style.pointerEvents = "auto";
+        slot.btn.disabled = false;
+        slot.btn.removeAttribute("aria-hidden");
+
         const isSel =
           snapshot.selected !== null &&
           snapshot.selected.r === r &&
           snapshot.selected.c === c;
-        if (isSel) btn.classList.add("h5lm-selected");
-        btn.dataset.lmR = String(r);
-        btn.dataset.lmC = String(c);
-        btn.setAttribute("aria-label", `第 ${r + 1} 行第 ${c + 1} 列萌宠 ${typeVal + 1}`);
-        btn.setAttribute("aria-pressed", isSel ? "true" : "false");
+        slot.btn.classList.toggle("h5lm-selected", isSel);
+        slot.btn.setAttribute(
+          "aria-label",
+          `第 ${r + 1} 行第 ${c + 1} 列萌宠 ${typeVal + 1}`,
+        );
+        slot.btn.setAttribute("aria-pressed", isSel ? "true" : "false");
 
         const url = tileUrls[typeVal] ?? "";
-        const fb = FALLBACK_TILES[typeVal % FALLBACK_TILES.length]!;
-        if (url && !brokenUrls.has(url)) {
-          const img = document.createElement("img");
-          img.className = "h5lm-img";
-          img.src = url;
-          img.alt = "";
-          img.draggable = false;
-          img.addEventListener("error", () => {
-            brokenUrls.add(url);
-            if (lastSnapshot) render(lastSnapshot);
-          });
-          btn.appendChild(img);
-        } else {
-          const span = document.createElement("span");
-          span.className = "h5lm-fb";
-          span.style.background = fb.bg;
-          span.textContent = fb.label;
-          btn.appendChild(span);
-        }
+        const fbMeta = FALLBACK_TILES[typeVal % FALLBACK_TILES.length]!;
+        slot.fb.style.background = fbMeta.bg;
+        slot.fb.textContent = fbMeta.label;
 
-        gridEl.appendChild(btn);
+        if (url && !brokenUrls.has(url)) {
+          if (slot.lastSrc !== url) {
+            slot.lastSrc = url;
+            slot.img.src = url;
+          }
+          slot.img.style.display = "block";
+          slot.fb.style.display = "none";
+        } else {
+          slot.img.style.display = "none";
+          slot.fb.style.display = "grid";
+        }
+        slot.lastType = typeVal;
       }
     }
   };
@@ -317,6 +362,7 @@ export function createLinkMatchView(
     applySkin,
     render,
     destroy(): void {
+      for (const cleanup of imgErrorCleanups) cleanup();
       gridEl.removeEventListener("click", onGridClick);
       root.remove();
     },

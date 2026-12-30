@@ -54,7 +54,9 @@ export const spotOddModule: GameModule = {
       onEvent: (ev) => {
         if (destroyed) return;
         const snap = controller.getSnapshot();
-        view?.render(snap);
+        if (ev.kind !== "tick") {
+          view?.render(snap);
+        }
         if (ev.kind === "hit") {
           focusIndex = Math.min(focusIndex, snap.cells.length - 1);
           if (ev.delta !== 0) {

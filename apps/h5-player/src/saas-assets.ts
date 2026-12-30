@@ -219,6 +219,46 @@ const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
     featureNote: "一箭十环",
     fallbackBg: "#14532D",
   },
+  "act-jump-hop": {
+    coverUrl: assetUrl("/assets/saas/cover-jump-hop.jpg"),
+    category: "裂变引流",
+    engineTag: "跳一跳 · 60fps",
+    heatLabel: "18.6w",
+    featureNote: "蓄力落心",
+    fallbackBg: "#0284C7",
+  },
+  "act-memory-match": {
+    coverUrl: assetUrl("/assets/saas/cover-memory-match.jpg"),
+    category: "答题活动",
+    engineTag: "翻翻乐引擎",
+    heatLabel: "16.5w",
+    featureNote: "4×4记忆",
+    fallbackBg: "#0F766E",
+  },
+  "act-sliding-puzzle": {
+    coverUrl: assetUrl("/assets/saas/cover-sliding-puzzle.jpg"),
+    category: "长期活动",
+    engineTag: "九宫拼图引擎",
+    heatLabel: "14.9w",
+    featureNote: "极速还原",
+    fallbackBg: "#78350F",
+  },
+  "act-link-match": {
+    coverUrl: assetUrl("/assets/saas/cover-link-match.jpg"),
+    category: "商业促销",
+    engineTag: "连连看引擎",
+    heatLabel: "17.2w",
+    featureNote: "两折快消",
+    fallbackBg: "#0D9488",
+  },
+  "act-spot-odd": {
+    coverUrl: assetUrl("/assets/saas/cover-spot-odd.jpg"),
+    category: "AR活动",
+    engineTag: "找不同引擎",
+    heatLabel: "16.8w",
+    featureNote: "5×5眼力",
+    fallbackBg: "#312E81",
+  },
 };
 
 const VISUAL_BY_ENGINE_ID: Readonly<Record<string, ActivityVisualMeta>> = {
@@ -245,6 +285,11 @@ const VISUAL_BY_ENGINE_ID: Readonly<Record<string, ActivityVisualMeta>> = {
   "fruit-slice": VISUAL_BY_ACTIVITY_ID["act-fruit-slice"]!,
   "basketball-shot": VISUAL_BY_ACTIVITY_ID["act-basketball-shot"]!,
   "archery-target": VISUAL_BY_ACTIVITY_ID["act-archery-target"]!,
+  "jump-hop": VISUAL_BY_ACTIVITY_ID["act-jump-hop"]!,
+  "memory-match": VISUAL_BY_ACTIVITY_ID["act-memory-match"]!,
+  "sliding-puzzle": VISUAL_BY_ACTIVITY_ID["act-sliding-puzzle"]!,
+  "link-match": VISUAL_BY_ACTIVITY_ID["act-link-match"]!,
+  "spot-odd": VISUAL_BY_ACTIVITY_ID["act-spot-odd"]!,
 };
 
 const DEFAULT_VISUAL_META: ActivityVisualMeta = {

@@ -55,7 +55,9 @@ export const linkMatchModule: GameModule = {
       onEvent: (ev) => {
         if (destroyed) return;
         const snap = controller.getSnapshot();
-        view?.render(snap);
+        if (ev.kind !== "tick") {
+          view?.render(snap);
+        }
         if (ev.kind === "match") {
           if (ev.delta !== 0) {
             context.emit({

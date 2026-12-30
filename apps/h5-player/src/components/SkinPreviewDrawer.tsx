@@ -884,6 +884,192 @@ const ARCHERY_TARGET_PRESETS: readonly SkinPreset[] = [
   },
 ];
 
+const JUMP_HOP_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "晴空云岛",
+    swatch: "#0284C7",
+    skin: {
+      themePrimary: "#0284C7",
+      accentColor: "#FACC15",
+      themeBgTop: "#38BDF8",
+      themeBgBottom: "#F9A8D4",
+      platformAccent: "#F472B6",
+    },
+  },
+  {
+    label: "蜜桃晚霞",
+    swatch: "#EC4899",
+    skin: {
+      themePrimary: "#EC4899",
+      accentColor: "#FDE047",
+      themeBgTop: "#FB7185",
+      themeBgBottom: "#7C3AED",
+      platformAccent: "#FBBF24",
+    },
+  },
+  {
+    label: "星梦浮城",
+    swatch: "#4F46E5",
+    skin: {
+      themePrimary: "#4F46E5",
+      accentColor: "#38BDF8",
+      themeBgTop: "#1E1B4B",
+      themeBgBottom: "#0F172A",
+      platformAccent: "#A78BFA",
+    },
+  },
+];
+
+const MEMORY_MATCH_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "国潮青金",
+    swatch: "#0F766E",
+    skin: {
+      themePrimary: "#0F766E",
+      accentColor: "#FACC15",
+      themeBgTop: "#115E59",
+      themeBgBottom: "#042F2E",
+      cardAccent: "#F59E0B",
+    },
+  },
+  {
+    label: "朱砂锦鲤",
+    swatch: "#B91C1C",
+    skin: {
+      themePrimary: "#B91C1C",
+      accentColor: "#FDE047",
+      themeBgTop: "#7F1D1D",
+      themeBgBottom: "#260808",
+      cardAccent: "#FBBF24",
+    },
+  },
+  {
+    label: "紫宸星阁",
+    swatch: "#6D28D9",
+    skin: {
+      themePrimary: "#6D28D9",
+      accentColor: "#F472B6",
+      themeBgTop: "#3B0764",
+      themeBgBottom: "#140626",
+      cardAccent: "#E879F9",
+    },
+  },
+];
+
+const SLIDING_PUZZLE_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "暖木工坊",
+    swatch: "#D97706",
+    skin: {
+      themePrimary: "#D97706",
+      accentColor: "#F59E0B",
+      themeBgTop: "#78350F",
+      themeBgBottom: "#29150A",
+      boardBg: "#FFFBEB",
+    },
+  },
+  {
+    label: "盛典红金",
+    swatch: "#DC2626",
+    skin: {
+      themePrimary: "#DC2626",
+      accentColor: "#FACC15",
+      themeBgTop: "#7F1D1D",
+      themeBgBottom: "#240707",
+      boardBg: "#FEF2F2",
+    },
+  },
+  {
+    label: "青瓷雅韵",
+    swatch: "#0D9488",
+    skin: {
+      themePrimary: "#0D9488",
+      accentColor: "#38BDF8",
+      themeBgTop: "#134E4A",
+      themeBgBottom: "#042F2E",
+      boardBg: "#F0FDFA",
+    },
+  },
+];
+
+const LINK_MATCH_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "薄荷糖果",
+    swatch: "#0D9488",
+    skin: {
+      themePrimary: "#0D9488",
+      accentColor: "#F472B6",
+      themeBgTop: "#0F766E",
+      themeBgBottom: "#134E4A",
+      boardBg: "#FFF7ED",
+      lineColor: "#F43F5E",
+    },
+  },
+  {
+    label: "蜜桃派对",
+    swatch: "#E11D48",
+    skin: {
+      themePrimary: "#E11D48",
+      accentColor: "#FBBF24",
+      themeBgTop: "#9D174D",
+      themeBgBottom: "#4C0519",
+      boardBg: "#FFF1F2",
+      lineColor: "#F59E0B",
+    },
+  },
+  {
+    label: "蓝莓气泡",
+    swatch: "#2563EB",
+    skin: {
+      themePrimary: "#2563EB",
+      accentColor: "#38BDF8",
+      themeBgTop: "#1E3A8A",
+      themeBgBottom: "#0F172A",
+      boardBg: "#EFF6FF",
+      lineColor: "#EC4899",
+    },
+  },
+];
+
+const SPOT_ODD_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "柑橘波普",
+    swatch: "#EA580C",
+    skin: {
+      themePrimary: "#EA580C",
+      accentColor: "#FACC15",
+      themeBgTop: "#312E81",
+      themeBgBottom: "#1E1B4B",
+      boardBg: "#FFFBEB",
+      oddHighlightColor: "#F97316",
+    },
+  },
+  {
+    label: "电光青柠",
+    swatch: "#16A34A",
+    skin: {
+      themePrimary: "#16A34A",
+      accentColor: "#A3E635",
+      themeBgTop: "#064E3B",
+      themeBgBottom: "#022C22",
+      boardBg: "#F7FEE7",
+      oddHighlightColor: "#22C55E",
+    },
+  },
+  {
+    label: "赛博霓虹",
+    swatch: "#7C3AED",
+    skin: {
+      themePrimary: "#7C3AED",
+      accentColor: "#F472B6",
+      themeBgTop: "#3B0764",
+      themeBgBottom: "#0F0728",
+      boardBg: "#FAF5FF",
+      oddHighlightColor: "#EC4899",
+    },
+  },
+];
+
 const PRESETS_BY_ENGINE: Readonly<Record<string, readonly SkinPreset[]>> = {
   "wheel-lottery": WHEEL_PRESETS,
   "falling-catch": FALLING_CATCH_PRESETS,
@@ -908,6 +1094,11 @@ const PRESETS_BY_ENGINE: Readonly<Record<string, readonly SkinPreset[]>> = {
   "fruit-slice": FRUIT_SLICE_PRESETS,
   "basketball-shot": BASKETBALL_SHOT_PRESETS,
   "archery-target": ARCHERY_TARGET_PRESETS,
+  "jump-hop": JUMP_HOP_PRESETS,
+  "memory-match": MEMORY_MATCH_PRESETS,
+  "sliding-puzzle": SLIDING_PUZZLE_PRESETS,
+  "link-match": LINK_MATCH_PRESETS,
+  "spot-odd": SPOT_ODD_PRESETS,
 };
 
 export function resolveSkinPresetsForEngine(

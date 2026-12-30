@@ -17,25 +17,34 @@ import { fortuneStickManifest } from "@h5-games/game-fortune-stick/manifest";
 import { fruitSliceManifest } from "@h5-games/game-fruit-slice/manifest";
 import { gashaponManifest } from "@h5-games/game-gashapon/manifest";
 import { goldenEggManifest } from "@h5-games/game-golden-egg/manifest";
+import { jumpHopManifest } from "@h5-games/game-jump-hop/manifest";
+import { linkMatchManifest } from "@h5-games/game-link-match/manifest";
 import { matchThreeManifest } from "@h5-games/game-match-three/manifest";
+import { memoryMatchManifest } from "@h5-games/game-memory-match/manifest";
 import { merge2048Manifest } from "@h5-games/game-merge-2048/manifest";
 import { moneyCountManifest } from "@h5-games/game-money-count/manifest";
 import { pianoTilesManifest } from "@h5-games/game-piano-tiles/manifest";
 import { pinballDropManifest } from "@h5-games/game-pinball-drop/manifest";
 import { ringTossManifest } from "@h5-games/game-ring-toss/manifest";
 import { shakeGiftManifest } from "@h5-games/game-shake-gift/manifest";
+import { slidingPuzzleManifest } from "@h5-games/game-sliding-puzzle/manifest";
 import { slotMachineManifest } from "@h5-games/game-slot-machine/manifest";
+import { spotOddManifest } from "@h5-games/game-spot-odd/manifest";
 import { whackMoleManifest } from "@h5-games/game-whack-mole/manifest";
 import { createHostBridge } from "@h5-games/host-bridge";
 import { createGameApiClient, type ActivityControllerHandle } from "@h5-games/shell";
 import { resolveSkinPresetsForEngine } from "../src/components/SkinPreviewDrawer.js";
 import { MarketingHome } from "../src/components/MarketingHome.js";
 import { FallbackGamePage } from "../src/pages/GamePageHost.js";
+import LinkMatchPage from "../src/pages/link-match/index.js";
 import MatchThreePage from "../src/pages/match-three/index.js";
+import MemoryMatchPage from "../src/pages/memory-match/index.js";
 import Merge2048Page from "../src/pages/merge-2048/index.js";
 import MoneyCountPage from "../src/pages/money-count/index.js";
 import PianoTilesPage from "../src/pages/piano-tiles/index.js";
 import QuizPage from "../src/pages/quiz/index.js";
+import SlidingPuzzlePage from "../src/pages/sliding-puzzle/index.js";
+import SpotOddPage from "../src/pages/spot-odd/index.js";
 import WhackMolePage from "../src/pages/whack-mole/index.js";
 
 function makeReadyController(
@@ -135,7 +144,7 @@ function makeReadyController(
 }
 
 describe("review fix regressions", () => {
-  it("provides dedicated valid presets for all 18 Wave 2–5 engines and empty list for unknown engines", () => {
+  it("provides dedicated valid presets for all 23 Wave 2–6 engines and empty list for unknown engines", () => {
     const cases = [
       { id: "golden-egg", manifest: goldenEggManifest },
       { id: "flip-card", manifest: flipCardManifest },
@@ -155,6 +164,11 @@ describe("review fix regressions", () => {
       { id: "fruit-slice", manifest: fruitSliceManifest },
       { id: "basketball-shot", manifest: basketballShotManifest },
       { id: "archery-target", manifest: archeryTargetManifest },
+      { id: "jump-hop", manifest: jumpHopManifest },
+      { id: "memory-match", manifest: memoryMatchManifest },
+      { id: "sliding-puzzle", manifest: slidingPuzzleManifest },
+      { id: "link-match", manifest: linkMatchManifest },
+      { id: "spot-odd", manifest: spotOddManifest },
     ] as const;
 
     for (const { id, manifest } of cases) {
@@ -228,6 +242,42 @@ describe("review fix regressions", () => {
         engineId: "match-three",
         title: "疯狂消消乐",
       },
+      {
+        cssPath: "src/pages/memory-match/memory-match.css",
+        hiddenSelector: /\.gp-mm-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-mm-runtime-wrap gp-mm-runtime-hidden"',
+        Component: MemoryMatchPage,
+        activityId: "act-memory-match",
+        engineId: "memory-match",
+        title: "记忆翻翻乐",
+      },
+      {
+        cssPath: "src/pages/sliding-puzzle/sliding-puzzle.css",
+        hiddenSelector: /\.gp-sp-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-sp-runtime-wrap gp-sp-runtime-hidden"',
+        Component: SlidingPuzzlePage,
+        activityId: "act-sliding-puzzle",
+        engineId: "sliding-puzzle",
+        title: "嘉年华拼图乐",
+      },
+      {
+        cssPath: "src/pages/link-match/link-match.css",
+        hiddenSelector: /\.gp-lm-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-lm-runtime-wrap gp-lm-runtime-hidden"',
+        Component: LinkMatchPage,
+        activityId: "act-link-match",
+        engineId: "link-match",
+        title: "萌宠连连看",
+      },
+      {
+        cssPath: "src/pages/spot-odd/spot-odd.css",
+        hiddenSelector: /\.gp-so-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-so-runtime-wrap gp-so-runtime-hidden"',
+        Component: SpotOddPage,
+        activityId: "act-spot-odd",
+        engineId: "spot-odd",
+        title: "火眼金睛找不同",
+      },
     ] as const;
 
     for (const entry of domScorePages) {
@@ -260,7 +310,7 @@ describe("review fix regressions", () => {
     expect(html).toContain('data-testid="leaderboard-btn"');
   });
 
-  it("renders dynamic 23-engine copy on MarketingHome without stale 5-engine text", () => {
+  it("renders dynamic 28-engine copy on MarketingHome without stale 5-engine text", () => {
     const html = renderToStaticMarkup(
       createElement(MarketingHome, {
         activities: [],
@@ -268,8 +318,8 @@ describe("review fix regressions", () => {
         onSelectActivity: () => {},
       }),
     );
-    expect(html).toContain("23 大自研互动游戏引擎");
-    expect(html).toContain("23 大引擎即选即用");
+    expect(html).toContain("28 大自研互动游戏引擎");
+    expect(html).toContain("28 大引擎即选即用");
     expect(html).not.toContain("5 大引擎");
   });
 });

@@ -90,9 +90,18 @@ importers:
       '@h5-games/game-grid-lottery':
         specifier: workspace:*
         version: link:../../packages/games/grid-lottery
+      '@h5-games/game-jump-hop':
+        specifier: workspace:*
+        version: link:../../packages/games/jump-hop
+      '@h5-games/game-link-match':
+        specifier: workspace:*
+        version: link:../../packages/games/link-match
       '@h5-games/game-match-three':
         specifier: workspace:*
         version: link:../../packages/games/match-three
+      '@h5-games/game-memory-match':
+        specifier: workspace:*
+        version: link:../../packages/games/memory-match
       '@h5-games/game-merge-2048':
         specifier: workspace:*
         version: link:../../packages/games/merge-2048
@@ -117,9 +126,15 @@ importers:
       '@h5-games/game-shake-gift':
         specifier: workspace:*
         version: link:../../packages/games/shake-gift
+      '@h5-games/game-sliding-puzzle':
+        specifier: workspace:*
+        version: link:../../packages/games/sliding-puzzle
       '@h5-games/game-slot-machine':
         specifier: workspace:*
         version: link:../../packages/games/slot-machine
+      '@h5-games/game-spot-odd':
+        specifier: workspace:*
+        version: link:../../packages/games/spot-odd
       '@h5-games/game-whack-mole':
         specifier: workspace:*
         version: link:../../packages/games/whack-mole
@@ -341,7 +356,49 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  packages/games/jump-hop:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/link-match:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   packages/games/match-three:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/memory-match:
     dependencies:
       '@h5-games/contract':
         specifier: workspace:*
@@ -464,7 +521,33 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  packages/games/sliding-puzzle:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   packages/games/slot-machine:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/spot-odd:
     dependencies:
       '@h5-games/contract':
         specifier: workspace:*
