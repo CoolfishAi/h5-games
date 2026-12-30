@@ -30,6 +30,7 @@ export {
 } from "./fs-utils.js";
 export type {
   BundleAssetSize,
+  EngineChunkBudget,
   GameMode,
   GameRenderer,
   NewGameErrorCode,

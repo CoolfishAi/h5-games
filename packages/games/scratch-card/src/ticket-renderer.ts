@@ -119,9 +119,9 @@ export function renderPrizeTicket(params: RenderPrizeTicketParams): void {
   ctx.shadowOffsetY = 10;
   traceNotchedTicket(ctx, cardX, cardY, cardW, cardH, 28, notchY, 18);
   const bodyGrad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
-  bodyGrad.addColorStop(0, mixHexColor(skin.primaryColor, skin.themeBgTop, 0.28));
-  bodyGrad.addColorStop(0.55, skin.primaryColor);
-  bodyGrad.addColorStop(1, mixHexColor(skin.primaryColor, skin.themeBgBottom, 0.45));
+  bodyGrad.addColorStop(0, mixHexColor(skin.themePrimary, skin.themeBgTop, 0.28));
+  bodyGrad.addColorStop(0.55, skin.themePrimary);
+  bodyGrad.addColorStop(1, mixHexColor(skin.themePrimary, skin.themeBgBottom, 0.45));
   ctx.fillStyle = bodyGrad;
   ctx.fill();
   ctx.restore();
@@ -198,7 +198,7 @@ function drawPrizeWell(
   if (state.kind === "scratching" || state.kind === "revealed") {
     const centerX = foilRect.x + foilRect.width / 2;
     traceRoundedRect(ctx, centerX - 74, foilRect.y + 26, 148, 38, 19);
-    ctx.fillStyle = state.isWin ? skin.primaryColor : "#92400E";
+    ctx.fillStyle = state.isWin ? skin.themePrimary : "#92400E";
     ctx.fill();
 
     ctx.fillStyle = "#FFFDF5";

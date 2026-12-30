@@ -30,6 +30,7 @@ type VerifyAttempt =
 export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
   const [codeInput, setCodeInput] = useState("");
   const [operatorId, setOperatorId] = useState("staff-01");
+  const [adminKey, setAdminKey] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [latestResult, setLatestResult] = useState<VerifyAttempt | null>(null);
   const [history, setHistory] = useState<readonly VerifyAttempt[]>([]);
@@ -69,12 +70,27 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
       return;
     }
 
+    const trimmedAdminKey = adminKey.trim();
+    if (trimmedAdminKey.length === 0) {
+      setLatestResult({
+        kind: "error",
+        id: `${Date.now()}`,
+        codeInput: parsedCode.data,
+        errorCode: "UNAUTHORIZED",
+        message: "请填写管理员核销密钥（ADMIN_API_KEY）",
+      });
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const response = await props.api.verifyRedeem({
-        code: parsedCode.data,
-        operatorId: trimmedOperator,
-      });
+      const response = await props.api.verifyRedeem(
+        {
+          code: parsedCode.data,
+          operatorId: trimmedOperator,
+        },
+        { adminKey: trimmedAdminKey },
+      );
       const attempt: VerifyAttempt = {
         kind: "success",
         id: `${Date.now()}-${response.record.recordId}`,
@@ -122,6 +138,7 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
             </label>
             <input
               id="redeem-code-input"
+              data-testid="redeem-code-input"
               type="text"
               className="app-field-input app-field-input-mono"
               placeholder="例如：CF-8X92-K4M1"
@@ -137,6 +154,7 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
             </label>
             <input
               id="operator-id-input"
+              data-testid="redeem-operator-input"
               type="text"
               className="app-field-input"
               placeholder="例如：staff-01"
@@ -146,8 +164,26 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
             />
           </div>
 
+          <div className="app-field">
+            <label className="app-field-label" htmlFor="admin-key-input">
+              管理员核销密钥
+            </label>
+            <input
+              id="admin-key-input"
+              data-testid="redeem-admin-key-input"
+              type="password"
+              autoComplete="off"
+              className="app-field-input app-field-input-mono"
+              placeholder="输入服务端 ADMIN_API_KEY"
+              value={adminKey}
+              disabled={submitting}
+              onChange={(e) => setAdminKey(e.target.value)}
+            />
+          </div>
+
           <button
             type="submit"
+            data-testid="redeem-submit-btn"
             className="app-btn app-btn-primary app-btn-full"
             disabled={submitting}
           >
@@ -157,7 +193,12 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
 
         {latestResult ? (
           latestResult.kind === "success" ? (
-            <div className="app-verify-banner app-verify-ok" role="status">
+            <div
+              className="app-verify-banner app-verify-ok"
+              role="status"
+              data-testid="redeem-result-banner"
+              data-verify-status="success"
+            >
               <div className="app-verify-banner-head">
                 <span className="app-verify-tag app-verify-tag-ok">
                   ✓ 核销成功
@@ -195,7 +236,13 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
               </div>
             </div>
           ) : (
-            <div className="app-verify-banner app-verify-fail" role="alert">
+            <div
+              className="app-verify-banner app-verify-fail"
+              role="alert"
+              data-testid="redeem-result-banner"
+              data-verify-status="error"
+              data-error-code={latestResult.errorCode}
+            >
               <div className="app-verify-banner-head">
                 <span className="app-verify-tag app-verify-tag-fail">
                   ✕ 核销未通过

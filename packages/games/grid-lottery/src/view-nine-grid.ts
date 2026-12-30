@@ -172,7 +172,7 @@ export function mountNineGridCells(options: {
         centerButton.disabled = busy;
         centerButton.style.cursor = busy ? "not-allowed" : "pointer";
         centerButton.style.opacity = busy ? "0.86" : "1";
-        centerButton.style.background = `linear-gradient(180deg, ${skin.primaryColor} 0%, ${skin.themeBgTop} 100%)`;
+        centerButton.style.background = `linear-gradient(180deg, ${skin.themePrimary} 0%, ${skin.themeBgTop} 100%)`;
         centerButton.style.borderColor = skin.accentColor;
         centerButton.style.boxShadow = busy
           ? "inset 0 2px 6px rgba(0, 0, 0, 0.35)"
@@ -199,8 +199,8 @@ export function mountNineGridCells(options: {
         tile.root.dataset["revealed"] = isWinner ? "true" : "false";
         if (tile.badge) {
           tile.badge.style.backgroundColor = isActive
-            ? skin.primaryColor
-            : withHexAlpha(skin.primaryColor, "CC");
+            ? skin.themePrimary
+            : withHexAlpha(skin.themePrimary, "CC");
         }
         if (isActive) {
           tile.root.style.backgroundColor = skin.activeGlowColor;

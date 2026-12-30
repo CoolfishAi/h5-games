@@ -24,7 +24,7 @@ const WHEEL_PRESETS: readonly SkinPreset[] = [
     label: "新春红金",
     swatch: "#E63946",
     skin: {
-      primaryColor: "#E63946",
+      themePrimary: "#E63946",
       accentColor: "#FFD166",
       rimColor: "#9B1C1C",
       pointerColor: "#FF9F1C",
@@ -37,7 +37,7 @@ const WHEEL_PRESETS: readonly SkinPreset[] = [
     label: "尊享星夜",
     swatch: "#312E81",
     skin: {
-      primaryColor: "#4338CA",
+      themePrimary: "#4338CA",
       accentColor: "#FCD34D",
       rimColor: "#1E1B4B",
       pointerColor: "#F59E0B",
@@ -50,7 +50,7 @@ const WHEEL_PRESETS: readonly SkinPreset[] = [
     label: "春日森语",
     swatch: "#059669",
     skin: {
-      primaryColor: "#059669",
+      themePrimary: "#059669",
       accentColor: "#FDE68A",
       rimColor: "#065F46",
       pointerColor: "#F97316",
@@ -109,7 +109,7 @@ const QUIZ_PRESETS: readonly SkinPreset[] = [
     swatch: "#2563EB",
     skin: {
       themePrimary: "#2563EB",
-      themeSecondary: "#F59E0B",
+      accentColor: "#F59E0B",
       themeBgTop: "#1E3A8A",
       themeBgBottom: "#0F172A",
       cardBg: "#FFFFFF",
@@ -121,7 +121,7 @@ const QUIZ_PRESETS: readonly SkinPreset[] = [
     swatch: "#B91C1C",
     skin: {
       themePrimary: "#B91C1C",
-      themeSecondary: "#FBBF24",
+      accentColor: "#FBBF24",
       themeBgTop: "#7F1D1D",
       themeBgBottom: "#2A0808",
       cardBg: "#FFFDF9",
@@ -133,7 +133,7 @@ const QUIZ_PRESETS: readonly SkinPreset[] = [
     swatch: "#059669",
     skin: {
       themePrimary: "#059669",
-      themeSecondary: "#FCD34D",
+      accentColor: "#FCD34D",
       themeBgTop: "#064E3B",
       themeBgBottom: "#022C22",
       cardBg: "#FFFFFF",
@@ -147,7 +147,7 @@ const GRID_PRESETS: readonly SkinPreset[] = [
     label: "喜庆九宫",
     swatch: "#DC2626",
     skin: {
-      primaryColor: "#DC2626",
+      themePrimary: "#DC2626",
       accentColor: "#FBBF24",
       cellBg: "#FFF7ED",
       activeGlowColor: "#F59E0B",
@@ -160,7 +160,7 @@ const GRID_PRESETS: readonly SkinPreset[] = [
     label: "暗夜盲盒",
     swatch: "#7C3AED",
     skin: {
-      primaryColor: "#7C3AED",
+      themePrimary: "#7C3AED",
       accentColor: "#F472B6",
       cellBg: "#2E1065",
       activeGlowColor: "#FACC15",
@@ -173,7 +173,7 @@ const GRID_PRESETS: readonly SkinPreset[] = [
     label: "海洋清凉",
     swatch: "#0284C7",
     skin: {
-      primaryColor: "#0284C7",
+      themePrimary: "#0284C7",
       accentColor: "#38BDF8",
       cellBg: "#F0F9FF",
       activeGlowColor: "#FDE047",
@@ -189,7 +189,7 @@ const SCRATCH_PRESETS: readonly SkinPreset[] = [
     label: "流金银箔",
     swatch: "#D97706",
     skin: {
-      primaryColor: "#D97706",
+      themePrimary: "#D97706",
       accentColor: "#FDE047",
       foilColor: "#94A3B8",
       foilText: "滑动刮开涂层赢大奖",
@@ -201,7 +201,7 @@ const SCRATCH_PRESETS: readonly SkinPreset[] = [
     label: "新春红卡",
     swatch: "#DC2626",
     skin: {
-      primaryColor: "#DC2626",
+      themePrimary: "#DC2626",
       accentColor: "#FCD34D",
       foilColor: "#CBD5E1",
       foilText: "刮开好运赢红包",
@@ -213,7 +213,7 @@ const SCRATCH_PRESETS: readonly SkinPreset[] = [
     label: "星曜黑金",
     swatch: "#4F46E5",
     skin: {
-      primaryColor: "#4F46E5",
+      themePrimary: "#4F46E5",
       accentColor: "#FACC15",
       foilColor: "#64748B",
       foilText: "轻刮涂层揭晓惊喜",
@@ -235,30 +235,13 @@ function isHexColor(value: string): boolean {
   return /^#[0-9a-fA-F]{6}$/.test(value);
 }
 
-const SLOT_ALIASES: Readonly<Record<string, string>> = {
-  primaryColor: "themePrimary",
-  accentColor: "themeSecondary",
-  rimColor: "themeBgTop",
-  centerButtonText: "buttonLabel",
-};
-
 function readInitialSlotValue(
   skin: Readonly<Record<string, string>>,
   key: string,
   defaultValue: string,
 ): string {
   const direct = skin[key]?.trim();
-  if (direct && direct.length > 0) {
-    return direct;
-  }
-  const alias = SLOT_ALIASES[key];
-  if (alias) {
-    const aliasVal = skin[alias]?.trim();
-    if (aliasVal && aliasVal.length > 0) {
-      return aliasVal;
-    }
-  }
-  return defaultValue;
+  return direct && direct.length > 0 ? direct : defaultValue;
 }
 
 export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {
@@ -331,7 +314,11 @@ export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {
       : undefined) ?? FALLING_CATCH_PRESETS;
 
   return (
-    <aside className="app-skin-drawer" aria-label="换皮实时预览">
+    <aside
+      className="app-skin-drawer"
+      aria-label="换皮实时预览"
+      data-testid="skin-drawer"
+    >
       <div className="app-drawer-header">
         <div>
           <h3 className="app-drawer-title">皮肤实时调试</h3>
@@ -352,10 +339,11 @@ export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {
       <div className="app-drawer-section">
         <div className="app-drawer-label">一键主题换皮预设</div>
         <div className="app-preset-grid">
-          {presets.map((preset) => (
+          {presets.map((preset, idx) => (
             <button
               type="button"
               key={preset.label}
+              data-testid={`skin-preset-${idx}`}
               className="app-preset-btn"
               onClick={() => handleApplyPreset(preset)}
             >
@@ -417,7 +405,7 @@ export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {
 
       <div className="app-drawer-footer">
         <div className="app-postmessage-status">
-          已发送热更新消息：<strong>{sentCount}</strong> 条
+          已发送热更新消息：<strong data-testid="skin-sent-count">{sentCount}</strong> 条
         </div>
         <div className="app-drawer-actions">
           <button

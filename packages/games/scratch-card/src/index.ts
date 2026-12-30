@@ -24,6 +24,7 @@ import {
 import {
   resolveScratchSkin,
   scratchCardManifest,
+  scratchEngineParamsSchema,
   type ScratchSkinConfig,
 } from "./manifest.js";
 import {
@@ -59,8 +60,16 @@ export const scratchCardModule: GameModule = {
     let lastTickAtMs = 0;
     const strokes: ScratchStroke[] = [];
 
+    const parsedParams = scratchEngineParamsSchema.safeParse(
+      context.snapshot.engineParams,
+    );
+    const engineParams = parsedParams.success ? parsedParams.data : {};
+
     const controller = new ScratchCardController({
       foilRect: DEFAULT_FOIL_RECT,
+      ...(engineParams.revealThreshold !== undefined
+        ? { revealThreshold: engineParams.revealThreshold }
+        : {}),
       onEmit: (event) => {
         if (!destroyed) {
           context.emit(event);

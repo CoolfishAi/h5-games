@@ -87,8 +87,10 @@ describe("wheel-lottery manifest and skin resolution", () => {
 
     const slotKeys = wheelLotteryManifest.skinSlots.map((slot) => slot.key);
     expect(slotKeys).toEqual([
-      "primaryColor",
+      "themePrimary",
       "accentColor",
+      "themeBgTop",
+      "themeBgBottom",
       "rimColor",
       "pointerColor",
       "centerButtonText",
@@ -96,28 +98,27 @@ describe("wheel-lottery manifest and skin resolution", () => {
     ]);
 
     const resolved = resolveWheelSkin({
-      primaryColor: "#1D4ED8",
+      themePrimary: "#1D4ED8",
+      themeBgTop: "#1E1B4B",
+      themeBgBottom: "#090D1F",
       centerButtonText: "马上赢礼",
     });
-    expect(resolved.primaryColor).toBe("#1D4ED8");
+    expect(resolved.themePrimary).toBe("#1D4ED8");
+    expect(resolved.themeBgTop).toBe("#1E1B4B");
+    expect(resolved.themeBgBottom).toBe("#090D1F");
     expect(resolved.centerButtonText).toBe("马上赢礼");
     expect(resolved.accentColor).toBe("#FFD166");
 
-    const fromSeedAliases = resolveWheelSkin({
-      themePrimary: "#e11d48",
-      themeSecondary: "#f59e0b",
-      themeBgTop: "#9f1239",
-      pointerColor: "#fbbf24",
-      buttonLabel: "开始抽奖",
+    // Legacy skin alias keys are no longer honored and fall back to defaults
+    const ignoringLegacyAliases = resolveWheelSkin({
+      primaryColor: "#111111",
+      themeSecondary: "#222222",
+      buttonLabel: "旧文案",
     });
-    expect(fromSeedAliases).toEqual({
-      primaryColor: "#e11d48",
-      accentColor: "#f59e0b",
-      rimColor: "#9f1239",
-      pointerColor: "#fbbf24",
-      centerButtonText: "开始抽奖",
-      bgImage: "",
-    });
+    expect(ignoringLegacyAliases.themePrimary).toBe("#E63946");
+    expect(ignoringLegacyAliases.accentColor).toBe("#FFD166");
+    expect(ignoringLegacyAliases.centerButtonText).toBe("立即抽奖");
+    expect(ignoringLegacyAliases.bgImage).toBe("");
   });
 });
 

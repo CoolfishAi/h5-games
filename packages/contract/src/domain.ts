@@ -214,6 +214,13 @@ export const SkinSlotSchema = z.object({
 });
 export type SkinSlot = z.infer<typeof SkinSlotSchema>;
 
+export const GameEngineDisplaySchema = z.object({
+  badgeLabel: z.string().trim().min(1).max(64).optional(),
+  icon: z.string().trim().min(1).max(16).optional(),
+  accent: z.string().trim().min(1).max(200).optional(),
+});
+export type GameEngineDisplay = z.infer<typeof GameEngineDisplaySchema>;
+
 export const GameEngineManifestSchema = z.object({
   engineId: EngineIdSchema,
   name: z.string().trim().min(1).max(64),
@@ -223,6 +230,7 @@ export const GameEngineManifestSchema = z.object({
   logicalWidth: z.number().int().positive(),
   logicalHeight: z.number().int().positive(),
   skinSlots: z.array(SkinSlotSchema),
+  display: GameEngineDisplaySchema.optional(),
 });
 export type GameEngineManifest = z.infer<typeof GameEngineManifestSchema>;
 

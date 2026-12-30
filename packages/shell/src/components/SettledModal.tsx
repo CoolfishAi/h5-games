@@ -14,7 +14,13 @@ export function SettledModal(props: SettledModalProps) {
   const threshold = props.minScoreToDraw ?? 0;
 
   return (
-    <div className="h5s-modal-backdrop" role="dialog" aria-modal="true">
+    <div
+      className="h5s-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      data-testid="settled-modal"
+      data-eligible={String(props.result.eligibleForDraw)}
+    >
       <div className="h5s-modal-card h5s-settled-modal">
         <button
           type="button"
@@ -33,7 +39,7 @@ export function SettledModal(props: SettledModalProps) {
           </div>
 
           <div className="h5s-score-hero">
-            <span className="h5s-score-hero-num">
+            <span className="h5s-score-hero-num" data-testid="settled-score">
               {props.result.acceptedScore}
             </span>
             <span className="h5s-score-hero-unit">分</span>
@@ -72,6 +78,7 @@ export function SettledModal(props: SettledModalProps) {
               <button
                 type="button"
                 className="h5s-btn h5s-btn-gold h5s-btn-block"
+                data-testid="settled-draw-btn"
                 disabled={props.drawing}
                 onClick={props.onDraw}
               >
@@ -83,6 +90,7 @@ export function SettledModal(props: SettledModalProps) {
               <button
                 type="button"
                 className={`h5s-btn ${props.result.eligibleForDraw ? "h5s-btn-ghost" : "h5s-btn-primary"} h5s-btn-block`}
+                data-testid="settled-replay-btn"
                 disabled={props.drawing}
                 onClick={props.onReplay}
               >

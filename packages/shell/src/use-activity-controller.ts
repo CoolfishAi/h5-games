@@ -102,6 +102,7 @@ export function useActivityController(
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [oauthRedirectUrl, setOauthRedirectUrl] = useState<string | null>(null);
   const [snapshotMountVersion, setSnapshotMountVersion] = useState(0);
+  const [resolvedModule, setResolvedModule] = useState<GameModule | null>(null);
 
   const stageContainerRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<GameRuntime | null>(null);
@@ -177,6 +178,8 @@ export function useActivityController(
       }
 
       const initResp = await api.initActivity(activityId);
+      const engineModule = await registry.resolve(initResp.activity.engineId);
+      setResolvedModule(engineModule ?? null);
       dispatch({ type: "init_success", init: initResp });
       onSkinChangeRef.current?.(initResp.activity.skin);
 
@@ -212,8 +215,29 @@ export function useActivityController(
   const muted = getShellMuted(state);
   const activeActivity = shellData?.activity ?? null;
   const activeEngineId = activeActivity?.engineId ?? null;
-  const activeModule = activeEngineId ? registry.get(activeEngineId) : undefined;
+  const activeModule =
+    activeEngineId !== null
+      ? (registry.get(activeEngineId) ??
+        (resolvedModule?.manifest.engineId === activeEngineId
+          ? resolvedModule
+          : undefined))
+      : undefined;
   const gameMode = activeModule?.manifest.mode ?? null;
+
+  useEffect(() => {
+    if (activeEngineId === null || activeModule !== undefined) {
+      return;
+    }
+    let cancelled = false;
+    void registry.resolve(activeEngineId).then((mod) => {
+      if (!cancelled) {
+        setResolvedModule(mod ?? null);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeEngineId, activeModule, registry]);
 
   const gameModeRef = useRef(gameMode);
   gameModeRef.current = gameMode;

@@ -41,8 +41,8 @@ import {
   type VerifyRedeemResponse,
 } from "@h5-games/contract";
 import {
-  createSeedActivities,
   createSeedLeaderboard,
+  loadTemplateActivities,
   type SeedLeaderboardRecord,
 } from "../data/seed-activities.js";
 import { fail, ok, type StoreResult } from "../domain/errors.js";
@@ -171,8 +171,30 @@ export function toIsoDateTime(ms: number): IsoDateTime {
   return IsoDateTimeSchema.parse(new Date(ms).toISOString());
 }
 
-export function toUtcDayKey(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10);
+export const BUSINESS_TIMEZONE = "Asia/Shanghai";
+
+const businessDayFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: BUSINESS_TIMEZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function toBusinessDayKey(ms: number): string {
+  const parts = businessDayFormatter.formatToParts(new Date(ms));
+  let year = "";
+  let month = "";
+  let day = "";
+  for (const part of parts) {
+    if (part.type === "year") {
+      year = part.value;
+    } else if (part.type === "month") {
+      month = part.value;
+    } else if (part.type === "day") {
+      day = part.value;
+    }
+  }
+  return `${year}-${month}-${day}`;
 }
 
 function inventoryKey(activityId: ActivityId, prizeId: PrizeId): string {
@@ -269,7 +291,7 @@ export class InMemoryGameStore implements GameStore {
     this.idGenerator = options.idGenerator ?? createDefaultIdGenerator();
     this.sessionTtlMs = options.sessionTtlMs ?? DEFAULT_SESSION_TTL_MS;
 
-    const initialActivities = options.activities ?? createSeedActivities();
+    const initialActivities = options.activities ?? loadTemplateActivities();
     for (const rawActivity of initialActivities) {
       const activity = ActivitySnapshotSchema.parse(rawActivity);
       this.activities.set(activity.activityId, activity);
@@ -357,7 +379,7 @@ export class InMemoryGameStore implements GameStore {
       });
     }
 
-    const dayKey = toUtcDayKey(nowMs);
+    const dayKey = toBusinessDayKey(nowMs);
     const dKey = dailyQuotaKey(
       activity.activityId,
       input.participant.participantId,
@@ -911,7 +933,7 @@ export class InMemoryGameStore implements GameStore {
     participantId: ParticipantId,
     nowMs: number,
   ): ActivityInitResponse["quota"] {
-    const dayKey = toUtcDayKey(nowMs);
+    const dayKey = toBusinessDayKey(nowMs);
     const usedToday =
       this.dailyPlays.get(
         dailyQuotaKey(activity.activityId, participantId, dayKey),

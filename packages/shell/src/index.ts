@@ -1,8 +1,10 @@
 export {
   ENGINE_REGISTRY,
   createGameRegistry,
+  createLazyGameRegistry,
   registerGameModule,
   type GameRegistry,
+  type LazyGameEntry,
   type MutableGameRegistry,
 } from "./registry.js";
 export {
@@ -13,6 +15,7 @@ export {
   type GameApiClient,
   type GameApiClientOptions,
   type VerifyRedeemInput,
+  type VerifyRedeemOptions,
 } from "./api-client.js";
 export {
   createFreshIdempotencyKey,

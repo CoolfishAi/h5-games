@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   ActivityInitResponseSchema,
@@ -13,6 +16,8 @@ import {
   VerifyRedeemResponseSchema,
 } from "@h5-games/contract";
 import { createApiServer } from "../src/app.js";
+import { loadTemplateActivities } from "../src/data/seed-activities.js";
+import { resolveAdminApiKeyFromEnv } from "../src/http/auth.js";
 import { InMemoryGameStore } from "../src/store/game-store.js";
 
 function createSeededRng(seed: number): () => number {
@@ -75,13 +80,13 @@ describe("@h5-games/api HTTP behavior", () => {
       expect(listRes.statusCode).toBe(200);
       const list = ActivityListResponseSchema.parse(listRes.json());
       expect(list.activities.map((a) => a.activityId)).toEqual([
-        "act-spring-wheel",
-        "act-redpacket-rain",
-        "act-midautumn-mooncake",
         "act-knowledge-quiz",
-        "act-nine-grid",
-        "act-mystery-blindbox",
         "act-lucky-scratch",
+        "act-midautumn-mooncake",
+        "act-mystery-blindbox",
+        "act-nine-grid",
+        "act-redpacket-rain",
+        "act-spring-wheel",
       ]);
 
       // Direct browser visit without auth headers falls back to guest_preview
@@ -660,20 +665,39 @@ describe("@h5-games/api HTTP behavior", () => {
     }
   });
 
-  it("verifies redeem codes once, rejects duplicates, unknown codes, and expired codes", async () => {
+  it("enforces admin credentials on redeem verification, verifies once, and rejects duplicates, unknown, and expired codes", async () => {
     let currentNowMs = Date.parse("2026-06-01T15:00:00+08:00");
+    const adminKey = "test-admin-secret-key-2026";
+    const adminHeaders = { "x-admin-key": adminKey };
     const store = new InMemoryGameStore({
       now: () => currentNowMs,
       // Total weight = 100; prize-giftbox is [0,8), prize-coffee is [8,30)
       rng: () => 0.15,
     });
-    const app = await createApiServer({ store });
+    const app = await createApiServer({ store, adminApiKey: adminKey });
     const headers = makeParticipantHeaders({
       id: "winner_coffee_1",
       name: "咖啡爱好者",
     });
 
     try {
+      // Production env MUST fail closed without a strong ADMIN_API_KEY
+      expect(() =>
+        resolveAdminApiKeyFromEnv({ NODE_ENV: "production" }),
+      ).toThrow(/ADMIN_API_KEY/);
+      expect(() =>
+        resolveAdminApiKeyFromEnv({
+          NODE_ENV: "production",
+          ADMIN_API_KEY: "too-short",
+        }),
+      ).toThrow(/ADMIN_API_KEY/);
+      expect(
+        resolveAdminApiKeyFromEnv({
+          NODE_ENV: "production",
+          ADMIN_API_KEY: "strong-prod-admin-key-2026",
+        }),
+      ).toBe("strong-prod-admin-key-2026");
+
       // Win 1: valid redeem code verification
       const sess1 = CreateSessionResponseSchema.parse(
         (
@@ -710,10 +734,40 @@ describe("@h5-games/api HTTP behavior", () => {
       const redeemCode = draw1.outcome.record.redeemCode;
       expect(redeemCode).toMatch(/^CF-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
 
-      // Verify with lowercase + spaces (normalized at boundary)
+      // Unauthenticated request -> 401 UNAUTHORIZED (code remains unredeemed)
+      const unauthVerify = await app.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        payload: {
+          code: redeemCode,
+          operatorId: "intruder",
+        },
+      });
+      expect(unauthVerify.statusCode).toBe(401);
+      expect(ApiErrorSchema.parse(unauthVerify.json()).code).toBe(
+        "UNAUTHORIZED",
+      );
+
+      // Wrong admin key -> 403 FORBIDDEN (code remains unredeemed)
+      const wrongKeyVerify = await app.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        headers: { "x-admin-key": "wrong-admin-secret" },
+        payload: {
+          code: redeemCode,
+          operatorId: "intruder",
+        },
+      });
+      expect(wrongKeyVerify.statusCode).toBe(403);
+      expect(ApiErrorSchema.parse(wrongKeyVerify.json()).code).toBe(
+        "FORBIDDEN",
+      );
+
+      // Verify with lowercase + spaces (normalized at boundary) and valid x-admin-key
       const verifyRes = await app.inject({
         method: "POST",
         url: "/api/admin/redeem/verify",
+        headers: adminHeaders,
         payload: {
           code: `  ${redeemCode.toLowerCase()}  `,
           operatorId: "barista-007",
@@ -726,10 +780,11 @@ describe("@h5-games/api HTTP behavior", () => {
       expect(verified.record.operatorId).toBe("barista-007");
       expect(verified.record.redeemCode).toBe(redeemCode);
 
-      // Second verify returns 409 REDEEM_CODE_ALREADY_REDEEMED
+      // Second verify using Authorization Bearer admin token returns 409 REDEEM_CODE_ALREADY_REDEEMED
       const doubleVerify = await app.inject({
         method: "POST",
         url: "/api/admin/redeem/verify",
+        headers: { authorization: `Bearer ${adminKey}` },
         payload: {
           code: redeemCode,
           operatorId: "barista-008",
@@ -744,6 +799,7 @@ describe("@h5-games/api HTTP behavior", () => {
       const unknownRes = await app.inject({
         method: "POST",
         url: "/api/admin/redeem/verify",
+        headers: adminHeaders,
         payload: {
           code: "CF-ZZZZ-9999",
           operatorId: "barista-007",
@@ -790,6 +846,7 @@ describe("@h5-games/api HTTP behavior", () => {
       const expiredRes = await app.inject({
         method: "POST",
         url: "/api/admin/redeem/verify",
+        headers: adminHeaders,
         payload: {
           code: draw2.outcome.record.redeemCode,
           operatorId: "barista-007",
@@ -944,6 +1001,131 @@ describe("@h5-games/api HTTP behavior", () => {
         { prizeId: "stress-lead-4", remainingStock: 0 },
         { prizeId: "stress-miss", remainingStock: null },
       ]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("loads activities strictly from templates/*.json and rejects duplicate activityIds or empty dirs", () => {
+    const tmpDir = mkdtempSync(path.join(os.tmpdir(), "h5-games-tpl-loader-"));
+    try {
+      expect(() => loadTemplateActivities(tmpDir)).toThrow(
+        /No activity template JSON files/,
+      );
+
+      const validSample = loadTemplateActivities()[0];
+      expect(validSample).toBeDefined();
+      if (!validSample) {
+        return;
+      }
+
+      writeFileSync(
+        path.join(tmpDir, "a.json"),
+        JSON.stringify(validSample, null, 2),
+        "utf8",
+      );
+      writeFileSync(
+        path.join(tmpDir, "b.json"),
+        JSON.stringify(validSample, null, 2),
+        "utf8",
+      );
+
+      expect(() => loadTemplateActivities(tmpDir)).toThrow(
+        /Duplicate activityId/,
+      );
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("resets daily play quota at Asia/Shanghai midnight (+08:00) and not at UTC midnight (08:00 +08:00)", async () => {
+    let currentNowMs = Date.parse("2026-06-01T23:55:00+08:00");
+    const store = new InMemoryGameStore({
+      now: () => currentNowMs,
+    });
+    const app = await createApiServer({ store });
+    const headers = makeParticipantHeaders({
+      id: "user_tz_midnight",
+      name: "零点测试玩家",
+    });
+
+    try {
+      // Exhaust all 5 plays just before Beijing midnight (still 15:55 UTC)
+      for (let i = 0; i < 5; i += 1) {
+        const res = await app.inject({
+          method: "POST",
+          url: "/api/activities/act-spring-wheel/sessions",
+          headers,
+          payload: {},
+        });
+        expect(res.statusCode).toBe(200);
+      }
+
+      const exhaustedRes = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers,
+        payload: {},
+      });
+      expect(exhaustedRes.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(exhaustedRes.json()).code).toBe(
+        "NO_PLAYS_LEFT",
+      );
+
+      // Cross Beijing midnight to 00:05 +08:00 (still 2026-06-01 16:05 UTC)
+      currentNowMs = Date.parse("2026-06-02T00:05:00+08:00");
+      const afterMidnightInit = ActivityInitResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/api/activities/act-spring-wheel/init",
+            headers,
+          })
+        ).json(),
+      );
+      expect(afterMidnightInit.quota).toEqual({
+        remainingPlaysToday: 5,
+        maxPlaysPerDay: 5,
+        totalPlaysUsed: 5,
+      });
+
+      const firstNewDayRes = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers,
+        payload: {},
+      });
+      expect(firstNewDayRes.statusCode).toBe(200);
+      expect(
+        CreateSessionResponseSchema.parse(firstNewDayRes.json())
+          .remainingPlaysToday,
+      ).toBe(4);
+
+      // Advance across UTC midnight (07:55 +08:00 -> 08:05 +08:00): must NOT reset
+      currentNowMs = Date.parse("2026-06-02T07:55:00+08:00");
+      const beforeUtcMidnightRes = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-spring-wheel/sessions",
+        headers,
+        payload: {},
+      });
+      expect(beforeUtcMidnightRes.statusCode).toBe(200);
+      expect(
+        CreateSessionResponseSchema.parse(beforeUtcMidnightRes.json())
+          .remainingPlaysToday,
+      ).toBe(3);
+
+      currentNowMs = Date.parse("2026-06-02T08:05:00+08:00");
+      const afterUtcMidnightInit = ActivityInitResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/api/activities/act-spring-wheel/init",
+            headers,
+          })
+        ).json(),
+      );
+      expect(afterUtcMidnightInit.quota.remainingPlaysToday).toBe(3);
     } finally {
       await app.close();
     }

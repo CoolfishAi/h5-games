@@ -63,7 +63,7 @@ describe("quiz-standard manifest and skin resolution", () => {
 
     expect(quizStandardManifest.skinSlots.map((slot) => slot.key)).toEqual([
       "themePrimary",
-      "themeSecondary",
+      "accentColor",
       "themeBgTop",
       "themeBgBottom",
       "cardBg",
@@ -80,7 +80,7 @@ describe("quiz-standard manifest and skin resolution", () => {
     }
   });
 
-  it("resolves non-empty overrides, aliases, and defaults cleanly", () => {
+  it("resolves canonical overrides, ignores legacy aliases, and falls back to defaults cleanly", () => {
     const resolved = resolveQuizSkin({
       themePrimary: "#0284C7",
       accentColor: "#38BDF8",
@@ -89,11 +89,18 @@ describe("quiz-standard manifest and skin resolution", () => {
     });
 
     expect(resolved.themePrimary).toBe("#0284C7");
-    expect(resolved.themeSecondary).toBe("#38BDF8");
+    expect(resolved.accentColor).toBe("#38BDF8");
     expect(resolved.cardBg).toBe("#F8FAFC");
     expect(resolved.themeBgTop).toBe(DEFAULT_QUIZ_SKIN.themeBgTop);
     expect(resolved.themeBgBottom).toBe(DEFAULT_QUIZ_SKIN.themeBgBottom);
     expect(resolved.badgeText).toBe(DEFAULT_QUIZ_SKIN.badgeText);
+
+    const ignoringAliases = resolveQuizSkin({
+      primaryColor: "#111111",
+      themeSecondary: "#222222",
+    });
+    expect(ignoringAliases.themePrimary).toBe(DEFAULT_QUIZ_SKIN.themePrimary);
+    expect(ignoringAliases.accentColor).toBe(DEFAULT_QUIZ_SKIN.accentColor);
   });
 });
 

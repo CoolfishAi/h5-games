@@ -87,19 +87,10 @@ type ThemeColorRole =
   | "pointer";
 
 const COLOR_SLOT_ROLE_MAP: Readonly<Record<string, ThemeColorRole>> = {
-  primaryColor: "primary",
   themePrimary: "primary",
   accentColor: "accent",
-  themeSecondary: "accent",
-  secondaryColor: "accent",
   themeBgTop: "bgTop",
-  bgTop: "bgTop",
-  bgTopColor: "bgTop",
-  backgroundTop: "bgTop",
   themeBgBottom: "bgBottom",
-  bgBottom: "bgBottom",
-  bgBottomColor: "bgBottom",
-  backgroundBottom: "bgBottom",
   rimColor: "rim",
   pointerColor: "pointer",
 };
@@ -212,18 +203,7 @@ export function buildActivityTemplateFromManifest(params: {
           ],
         };
 
-  const engineParams =
-    params.manifest.mode === "score"
-      ? {
-          goodPoints: 10,
-          bonusPoints: 25,
-          hazardPenalty: 15,
-          spawnIntervalMs: 360,
-        }
-      : {
-          spinDurationMs: 3600,
-          minSpins: 5,
-        };
+  const engineParams: Record<string, unknown> = {};
 
   const shareDescription =
     params.subtitle && params.subtitle.length > 0

@@ -178,7 +178,7 @@ export function renderWheelCanvas(params: RenderWheelParams): void {
   ctx.rotate(state.angleRad);
 
   const creamSlice = "#FFF8E7";
-  const richSlice = skin.primaryColor;
+  const richSlice = skin.themePrimary;
   const warmAltSlice = mixHexColor(skin.accentColor, "#FFF8E7", 0.68);
 
   for (let i = 0; i < sectorCount; i += 1) {
@@ -234,7 +234,7 @@ export function renderWheelCanvas(params: RenderWheelParams): void {
       prize,
       !isPrimarySlice,
       skin.accentColor,
-      skin.primaryColor,
+      skin.themePrimary,
     );
     ctx.restore();
   }
@@ -324,8 +324,8 @@ export function renderWheelCanvas(params: RenderWheelParams): void {
   const innerBtnGrad = ctx.createRadialGradient(-16, -24, 12, 0, 0, WHEEL_BUTTON_RADIUS);
   const baseBtnColor =
     state.kind === "idle"
-      ? skin.primaryColor
-      : mixHexColor(skin.primaryColor, "#333333", 0.28);
+      ? skin.themePrimary
+      : mixHexColor(skin.themePrimary, "#333333", 0.28);
   innerBtnGrad.addColorStop(0, mixHexColor(baseBtnColor, "#FFFFFF", 0.25));
   innerBtnGrad.addColorStop(1, mixHexColor(baseBtnColor, "#000000", 0.2));
   ctx.fillStyle = innerBtnGrad;

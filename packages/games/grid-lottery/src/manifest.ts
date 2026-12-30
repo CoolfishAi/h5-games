@@ -1,10 +1,20 @@
 import {
   GameEngineManifestSchema,
+  z,
   type GameEngineManifest,
 } from "@h5-games/contract";
 
+export const gridEngineParamsSchema = z
+  .object({
+    variant: z.enum(["nine_grid", "blind_box"]).optional(),
+  })
+  .strict();
+
+export type GridEngineParamsInput = z.infer<typeof gridEngineParamsSchema>;
+export const engineParamsSchema = gridEngineParamsSchema;
+
 export interface GridSkinConfig {
-  readonly primaryColor: string;
+  readonly themePrimary: string;
   readonly accentColor: string;
   readonly cellBg: string;
   readonly activeGlowColor: string;
@@ -16,7 +26,7 @@ export interface GridSkinConfig {
 }
 
 export const DEFAULT_GRID_SKIN: GridSkinConfig = {
-  primaryColor: "#E63946",
+  themePrimary: "#E63946",
   accentColor: "#FFD166",
   cellBg: "#FFF7ED",
   activeGlowColor: "#F59E0B",
@@ -37,13 +47,18 @@ export const gridLotteryManifest: GameEngineManifest =
     mode: "lottery",
     logicalWidth: 750,
     logicalHeight: 750,
+    display: {
+      badgeLabel: "九宫格 / 盲盒双态引擎",
+      icon: "🎁",
+      accent: "linear-gradient(135deg, #B91C1C 0%, #D97706 100%)",
+    },
     skinSlots: [
       {
-        key: "primaryColor",
+        key: "themePrimary",
         label: "主视觉色",
         type: "color",
         required: false,
-        defaultValue: DEFAULT_GRID_SKIN.primaryColor,
+        defaultValue: DEFAULT_GRID_SKIN.themePrimary,
         description: "中心抽奖按钮与盲盒主色调",
       },
       {
@@ -132,15 +147,15 @@ export function resolveGridSkin(
   skin: Readonly<Record<string, string>>,
 ): GridSkinConfig {
   return {
-    primaryColor: pickNonEmpty(
+    themePrimary: pickNonEmpty(
       skin,
-      "primaryColor",
-      pickNonEmpty(skin, "themePrimary", DEFAULT_GRID_SKIN.primaryColor),
+      "themePrimary",
+      DEFAULT_GRID_SKIN.themePrimary,
     ),
     accentColor: pickNonEmpty(
       skin,
       "accentColor",
-      pickNonEmpty(skin, "themeSecondary", DEFAULT_GRID_SKIN.accentColor),
+      DEFAULT_GRID_SKIN.accentColor,
     ),
     cellBg: pickNonEmpty(skin, "cellBg", DEFAULT_GRID_SKIN.cellBg),
     activeGlowColor: pickNonEmpty(
@@ -151,11 +166,7 @@ export function resolveGridSkin(
     centerButtonText: pickNonEmpty(
       skin,
       "centerButtonText",
-      pickNonEmpty(
-        skin,
-        "actionButtonText",
-        pickNonEmpty(skin, "buttonLabel", DEFAULT_GRID_SKIN.centerButtonText),
-      ),
+      DEFAULT_GRID_SKIN.centerButtonText,
     ),
     boxImage: pickNonEmpty(skin, "boxImage", DEFAULT_GRID_SKIN.boxImage),
     bgImage: pickNonEmpty(skin, "bgImage", DEFAULT_GRID_SKIN.bgImage),

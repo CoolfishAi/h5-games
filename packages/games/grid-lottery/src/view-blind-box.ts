@@ -181,13 +181,13 @@ export function mountBlindBoxCells(options: {
 
           box.emblem.textContent = won ? "奖" : "运";
           box.emblem.style.backgroundColor = won
-            ? skin.primaryColor
+            ? skin.themePrimary
             : skin.accentColor;
           box.emblem.style.color = won ? "#FFFFFF" : "#4A1515";
           box.title.textContent = getOutcomeLabel(state.outcome);
           box.title.style.color = "#4A1515";
           box.subtitle.textContent = won ? "中奖啦" : "谢谢参与";
-          box.subtitle.style.color = skin.primaryColor;
+          box.subtitle.style.color = skin.themePrimary;
         } else if (isSelected && busy) {
           box.button.style.opacity = "1";
           box.button.style.animation =
@@ -215,7 +215,7 @@ export function mountBlindBoxCells(options: {
           } else {
             box.button.className = "gl-btn";
             box.button.dataset["hasArt"] = "false";
-            box.button.style.background = `linear-gradient(150deg, ${skin.activeGlowColor} 0%, ${skin.primaryColor} 100%)`;
+            box.button.style.background = `linear-gradient(150deg, ${skin.activeGlowColor} 0%, ${skin.themePrimary} 100%)`;
             box.button.style.borderColor = "#FFFFFF";
             box.button.style.boxShadow = `0 0 0 3px ${skin.activeGlowColor}, 0 0 18px ${skin.activeGlowColor}`;
 
@@ -227,7 +227,7 @@ export function mountBlindBoxCells(options: {
 
             box.emblem.textContent = "开";
             box.emblem.style.backgroundColor = "#FFFFFF";
-            box.emblem.style.color = skin.primaryColor;
+            box.emblem.style.color = skin.themePrimary;
             box.title.textContent = "开启中...";
             box.title.style.color = "#FFFFFF";
             box.subtitle.textContent = `盲盒 #${box.boxIndex + 1}`;
@@ -269,7 +269,7 @@ export function mountBlindBoxCells(options: {
           } else {
             box.button.className = "gl-btn";
             box.button.dataset["hasArt"] = "false";
-            box.button.style.background = `linear-gradient(150deg, ${skin.primaryColor} 0%, ${skin.themeBgTop} 100%)`;
+            box.button.style.background = `linear-gradient(150deg, ${skin.themePrimary} 0%, ${skin.themeBgTop} 100%)`;
             box.button.style.borderColor = skin.accentColor;
             box.button.style.boxShadow = "0 3px 0 rgba(0, 0, 0, 0.28)";
 

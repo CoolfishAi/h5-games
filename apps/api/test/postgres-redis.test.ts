@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 import { Redis } from "ioredis";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -140,7 +141,10 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
   const wheelId = `act-pg-wheel-${runId}`;
   const catchId = `act-pg-catch-${runId}`;
   const stressId = `act-pg-stress-${runId}`;
-  const allActivityIds = [wheelId, catchId, stressId];
+  const tzId = `act-pg-tz-${runId}`;
+  const crashId = `act-pg-crash-${runId}`;
+  const stormId = `act-pg-storm-${runId}`;
+  const allActivityIds = [wheelId, catchId, stressId, tzId, crashId, stormId];
 
   beforeAll(async () => {
     await cleanupTestData(allActivityIds, keyPrefix);
@@ -309,7 +313,12 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
       activities: [wheelActivity],
     });
     await store2.initialize();
-    const app2 = await createApiServer({ store: store2, ownStore: true });
+    const adminKey = `pg-admin-secret-${runId}`;
+    const app2 = await createApiServer({
+      store: store2,
+      ownStore: true,
+      adminApiKey: adminKey,
+    });
 
     try {
       // Stock must still be decremented (1 each), NOT reset back to 2
@@ -352,10 +361,20 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
         "lead_submitted",
       );
 
-      // Redeem verification once succeeds, twice conflicts with 409
+      // Unauthenticated redeem verification is blocked with 401 before touching DB
+      const unauthVerify = await app2.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        payload: { code: issuedCode, operatorId: "intruder" },
+      });
+      expect(unauthVerify.statusCode).toBe(401);
+      expect(ApiErrorSchema.parse(unauthVerify.json()).code).toBe("UNAUTHORIZED");
+
+      // Redeem verification once succeeds with valid admin key, twice conflicts with 409
       const verify1 = await app2.inject({
         method: "POST",
         url: "/api/admin/redeem/verify",
+        headers: { "x-admin-key": adminKey },
         payload: { code: issuedCode, operatorId: "op_docker" },
       });
       expect(verify1.statusCode).toBe(200);
@@ -366,6 +385,7 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
       const verify2 = await app2.inject({
         method: "POST",
         url: "/api/admin/redeem/verify",
+        headers: { "x-admin-key": adminKey },
         payload: { code: issuedCode, operatorId: "op_docker" },
       });
       expect(verify2.statusCode).toBe(409);
@@ -627,4 +647,324 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
       await Promise.allSettled([verifyRedis.quit(), verifyPool.end(), app.close()]);
     }
   }, 30000);
+
+  it("resets daily quota at Asia/Shanghai midnight in Postgres chance_ledger and not at UTC midnight", async () => {
+    const tzActivity = makeTestActivity({
+      activityId: tzId,
+      engineId: "wheel-lottery",
+      prizes: [
+        {
+          prizeId: "tz-miss",
+          kind: "none",
+          name: "谢谢参与",
+          imageUrl: "/assets/miss.png",
+          weight: 100,
+        },
+      ],
+    });
+
+    let currentNowMs = Date.parse("2026-06-01T23:55:00+08:00");
+    const store = new PostgresRedisGameStore({
+      databaseUrl: DATABASE_URL,
+      redisUrl: REDIS_URL,
+      keyPrefix,
+      activities: [tzActivity],
+      now: () => currentNowMs,
+    });
+    await store.initialize();
+    const app = await createApiServer({ store, ownStore: true });
+
+    try {
+      const headers = {
+        "x-participant-id": `u_tz_${runId}`,
+        "x-participant-name": encodeURIComponent("时区测试用户"),
+        "x-host-env": "wechat",
+      };
+
+      for (let i = 0; i < 5; i += 1) {
+        const res = await app.inject({
+          method: "POST",
+          url: `/api/activities/${tzId}/sessions`,
+          headers,
+          payload: {},
+        });
+        expect(res.statusCode).toBe(200);
+      }
+
+      const exhausted = await app.inject({
+        method: "POST",
+        url: `/api/activities/${tzId}/sessions`,
+        headers,
+        payload: {},
+      });
+      expect(exhausted.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(exhausted.json()).code).toBe("NO_PLAYS_LEFT");
+
+      // Advance past Beijing midnight (still 2026-06-01 UTC)
+      currentNowMs = Date.parse("2026-06-02T00:05:00+08:00");
+      const nextDaySessionRes = await app.inject({
+        method: "POST",
+        url: `/api/activities/${tzId}/sessions`,
+        headers,
+        payload: {},
+      });
+      expect(nextDaySessionRes.statusCode).toBe(200);
+      expect(
+        CreateSessionResponseSchema.parse(nextDaySessionRes.json())
+          .remainingPlaysToday,
+      ).toBe(4);
+
+      // Advance past UTC midnight (08:05 +08:00) -> still 4 remaining, not reset to 5
+      currentNowMs = Date.parse("2026-06-02T08:05:00+08:00");
+      const initAfterUtcMidnight = ActivityInitResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: `/api/activities/${tzId}/init`,
+            headers,
+          })
+        ).json(),
+      );
+      expect(initAfterUtcMidnight.quota.remainingPlaysToday).toBe(4);
+      expect(initAfterUtcMidnight.quota.totalPlaysUsed).toBe(6);
+    } finally {
+      await app.close();
+    }
+  }, 20_000);
+
+  it("recovers cleanly when a prior worker crashes after Redis Lua eval before PostgreSQL commit", async () => {
+    const crashActivity = makeTestActivity({
+      activityId: crashId,
+      engineId: "wheel-lottery",
+      prizes: [
+        {
+          prizeId: "crash-code",
+          kind: "redeem_code",
+          name: "崩溃恢复咖啡券",
+          imageUrl: "/assets/coffee.png",
+          weight: 100,
+          totalStock: 1,
+          instructions: "核销测试",
+          expiresAt: "2028-12-31T23:59:59+08:00",
+        },
+      ],
+    });
+
+    const fixedNowMs = Date.parse("2026-06-02T12:00:00+08:00");
+    const store = new PostgresRedisGameStore({
+      databaseUrl: DATABASE_URL,
+      redisUrl: REDIS_URL,
+      keyPrefix,
+      activities: [crashActivity],
+      now: () => fixedNowMs,
+    });
+    await store.initialize();
+    const app = await createApiServer({ store, ownStore: true });
+
+    const verifyPool = new Pool({ connectionString: DATABASE_URL });
+    const verifyRedis = new Redis(REDIS_URL);
+
+    try {
+      const participantId = `u_crash_${runId}`;
+      const headers = {
+        "x-participant-id": participantId,
+        "x-participant-name": encodeURIComponent("崩溃恢复测试"),
+        "x-host-env": "wechat",
+      };
+
+      const sess = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/activities/${crashId}/sessions`,
+            headers,
+            payload: {},
+          })
+        ).json(),
+      );
+
+      // Simulate ProcessCrashAfterLua: execute draw_atomic.lua directly in Redis,
+      // leaving Redis stock=0 and idemp/sess_drawn written while PG has NOT committed.
+      const luaScript = await readFile(
+        new URL("../db/draw_atomic.lua", import.meta.url),
+        "utf8",
+      );
+      const idempotencyKey = `idemp_crash_${runId}`;
+      const crashedDrawId = `draw_crashed_${runId}`;
+      const luaRaw = await verifyRedis.eval(
+        luaScript,
+        4,
+        `${keyPrefix}:idemp:${crashId}:${participantId}:${idempotencyKey}`,
+        `${keyPrefix}:sess_drawn:${sess.sessionId}`,
+        `${keyPrefix}:quota:${crashId}:${participantId}:2026-06-02`,
+        `${keyPrefix}:stock:${crashId}`,
+        sess.sessionId,
+        idempotencyKey,
+        crashedDrawId,
+        "5",
+        "0",
+        "0.1",
+        "604800",
+        "172800",
+        JSON.stringify([
+          { prizeId: "crash-code", kind: "redeem_code", weight: 100 },
+        ]),
+      );
+      expect(typeof luaRaw === "string" && JSON.parse(luaRaw).status === "OK").toBe(true);
+      expect(Number(await verifyRedis.hget(`${keyPrefix}:stock:${crashId}`, "crash-code"))).toBe(0);
+
+      // Client retries with the exact same sessionId + playToken + idempotencyKey
+      const retryRes = await app.inject({
+        method: "POST",
+        url: `/api/activities/${crashId}/draws`,
+        headers,
+        payload: {
+          idempotencyKey,
+          sessionId: sess.sessionId,
+          playToken: sess.playToken,
+        },
+      });
+      expect(retryRes.statusCode).toBe(200);
+      const recovered = DrawResponseSchema.parse(retryRes.json());
+      expect(recovered.drawId).toBe(crashedDrawId);
+      expect(recovered.replayed).toBe(false);
+      expect(recovered.outcome.kind).toBe("win");
+      if (recovered.outcome.kind !== "win" || recovered.outcome.record.status !== "issued") {
+        throw new Error("Expected recovered issued redeem_code win");
+      }
+
+      // Both Postgres and Redis must agree on stock=0, and prize_records must hold the code
+      const pgInv = await verifyPool.query(
+        `SELECT remaining_stock FROM prize_inventory WHERE activity_id = $1 AND prize_id = 'crash-code'`,
+        [crashId],
+      );
+      expect(Number(pgInv.rows[0]?.remaining_stock)).toBe(0);
+      expect(Number(await verifyRedis.hget(`${keyPrefix}:stock:${crashId}`, "crash-code"))).toBe(0);
+
+      // Subsequent replay returns replayed: true with exact same code
+      const replayRes = await app.inject({
+        method: "POST",
+        url: `/api/activities/${crashId}/draws`,
+        headers,
+        payload: {
+          idempotencyKey,
+          sessionId: sess.sessionId,
+          playToken: sess.playToken,
+        },
+      });
+      expect(replayRes.statusCode).toBe(200);
+      const replayed = DrawResponseSchema.parse(replayRes.json());
+      expect(replayed.replayed).toBe(true);
+      expect(replayed.drawId).toBe(crashedDrawId);
+      expect(replayed.outcome).toEqual(recovered.outcome);
+
+      // Replay with forged playToken MUST be rejected with 401 instead of leaking cached outcome
+      const forgedRes = await app.inject({
+        method: "POST",
+        url: `/api/activities/${crashId}/draws`,
+        headers,
+        payload: {
+          idempotencyKey,
+          sessionId: sess.sessionId,
+          playToken: "pt_forged_invalid_token_99999",
+        },
+      });
+      expect(forgedRes.statusCode).toBe(401);
+      expect(ApiErrorSchema.parse(forgedRes.json()).code).toBe("INVALID_PLAY_TOKEN");
+    } finally {
+      await Promise.allSettled([verifyRedis.quit(), verifyPool.end(), app.close()]);
+    }
+  }, 20_000);
+
+  it("converges safely under 10 concurrent retries with the same idempotencyKey without 409 or double stock decrement", async () => {
+    const stormActivity = makeTestActivity({
+      activityId: stormId,
+      engineId: "wheel-lottery",
+      prizes: [
+        {
+          prizeId: "storm-code",
+          kind: "redeem_code",
+          name: "重试风暴礼券",
+          imageUrl: "/assets/coffee.png",
+          weight: 100,
+          totalStock: 2,
+          instructions: "核销测试",
+          expiresAt: "2028-12-31T23:59:59+08:00",
+        },
+      ],
+    });
+
+    const store = new PostgresRedisGameStore({
+      databaseUrl: DATABASE_URL,
+      redisUrl: REDIS_URL,
+      keyPrefix,
+      activities: [stormActivity],
+    });
+    await store.initialize();
+    const app = await createApiServer({ store, ownStore: true });
+
+    const verifyPool = new Pool({ connectionString: DATABASE_URL });
+    const verifyRedis = new Redis(REDIS_URL);
+
+    try {
+      const headers = {
+        "x-participant-id": `u_storm_${runId}`,
+        "x-participant-name": encodeURIComponent("并发重试玩家"),
+        "x-host-env": "wechat",
+      };
+
+      const sess = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/activities/${stormId}/sessions`,
+            headers,
+            payload: {},
+          })
+        ).json(),
+      );
+
+      const sharedKey = `idemp_storm_${runId}`;
+      const replies = await Promise.all(
+        Array.from({ length: 10 }, async () => {
+          const res = await app.inject({
+            method: "POST",
+            url: `/api/activities/${stormId}/draws`,
+            headers,
+            payload: {
+              idempotencyKey: sharedKey,
+              sessionId: sess.sessionId,
+              playToken: sess.playToken,
+            },
+          });
+          expect(res.statusCode).toBe(200);
+          return DrawResponseSchema.parse(res.json());
+        }),
+      );
+
+      const drawIds = new Set(replies.map((r) => r.drawId));
+      expect(drawIds.size).toBe(1);
+      const freshCount = replies.filter((r) => !r.replayed).length;
+      expect(freshCount).toBe(1);
+
+      const codes = new Set(
+        replies.map((r) =>
+          r.outcome.kind === "win" && r.outcome.record.status === "issued"
+            ? r.outcome.record.redeemCode
+            : "",
+        ),
+      );
+      expect(codes.size).toBe(1);
+      expect([...codes][0]).toMatch(/^CF-/);
+
+      const pgInv = await verifyPool.query(
+        `SELECT remaining_stock FROM prize_inventory WHERE activity_id = $1 AND prize_id = 'storm-code'`,
+        [stormId],
+      );
+      expect(Number(pgInv.rows[0]?.remaining_stock)).toBe(1);
+      expect(Number(await verifyRedis.hget(`${keyPrefix}:stock:${stormId}`, "storm-code"))).toBe(1);
+    } finally {
+      await Promise.allSettled([verifyRedis.quit(), verifyPool.end(), app.close()]);
+    }
+  }, 20_000);
 });

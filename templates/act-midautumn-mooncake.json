@@ -4,12 +4,12 @@
   "subtitle": "同一接物内核零代码换皮，满50分抽中秋礼盒",
   "engineId": "falling-catch",
   "status": "active",
-  "startsAt": "2026-01-01T00:00:00+08:00",
+  "startsAt": "2025-01-01T00:00:00+08:00",
   "endsAt": "2028-12-31T23:59:59+08:00",
   "skin": {
-    "themePrimary": "#F59E0B",
-    "themeBgTop": "#1E1B4B",
-    "themeBgBottom": "#0F172A",
+    "themePrimary": "#f59e0b",
+    "themeBgTop": "#1e1b4b",
+    "themeBgBottom": "#0f172a",
     "catcherLabel": "玉兔篮",
     "goodItemLabel": "月饼",
     "bonusItemLabel": "金桂",
@@ -21,24 +21,24 @@
     "minScoreToDraw": 50,
     "gameDurationSec": 15,
     "rulesText": [
-      "每局限时 15 秒，左右移动玉兔篮接住月饼与金桂，避开乌云。",
-      "单局得分达到 50 分及以上即可解锁一次中秋抽奖，每人每日限玩 5 次。",
-      "抽中实物礼盒请及时提交收货信息，抽中电子兑换码请在有效期内出示核销。"
+      "每局限时 15 秒，移动玉兔篮接住月饼与金桂，避开乌云。",
+      "单局达到 50 分即可解锁中秋抽奖，每人每日限玩 5 次。",
+      "本模板与天降红包雨共享 falling-catch 核心引擎，仅通过皮肤与规则配置完成主题切换。"
     ]
   },
   "share": {
-    "title": "中秋月饼雨 · 同内核换皮演示",
-    "description": "同一接物内核零代码换皮，满50分抽中秋礼盒",
-    "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23F59E0B%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23FDE68A%22%20opacity%3D%220.24%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E6%9C%88%3C%2Ftext%3E%3C%2Fsvg%3E"
+    "title": "中秋月饼雨 · 花好月圆",
+    "description": "移动玉兔篮接月饼赢取中秋定制礼盒！",
+    "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23312e81%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23f59e0b%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E6%9C%88%3C%2Ftext%3E%3C%2Fsvg%3E"
   },
   "prizes": [
     {
-      "prizeId": "act-midautumn-mooncake-giftbox",
-      "name": "一等奖 定制礼盒",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23F59E0B%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23FDE68A%22%20opacity%3D%220.24%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E7%A4%BC%3C%2Ftext%3E%3C%2Fsvg%3E",
-      "weight": 10,
+      "prizeId": "prize-ma-giftbox",
+      "name": "中秋定制月饼礼盒",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23b45309%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23fde68a%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E9%A5%BC%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 12,
       "kind": "lead_capture",
-      "totalStock": 10,
+      "totalStock": 6,
       "requiredFields": [
         "name",
         "phone",
@@ -46,30 +46,30 @@
       ]
     },
     {
-      "prizeId": "act-midautumn-mooncake-coffee",
-      "name": "二等奖 精品咖啡券",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23312E81%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23FDE68A%22%20opacity%3D%220.24%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E5%92%96%3C%2Ftext%3E%3C%2Fsvg%3E",
-      "weight": 25,
+      "prizeId": "prize-ma-oolong",
+      "name": "桂花乌龙品鉴券",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%230f766e%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%2399f6e4%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E6%A1%82%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 33,
       "kind": "redeem_code",
-      "totalStock": 50,
-      "instructions": "凭兑换码到指定核销台或合作门店出示领取",
-      "expiresAt": "2028-12-31T23:59:59+08:00"
+      "totalStock": 30,
+      "instructions": "凭兑换码到茶饮合作门店核销领取桂花乌龙一杯",
+      "expiresAt": "2027-12-31T23:59:59+08:00"
     },
     {
-      "prizeId": "act-midautumn-mooncake-voucher",
-      "name": "三等奖 30元满减券",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%231E1B4B%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23FBBF24%22%20opacity%3D%220.24%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E5%88%B8%3C%2Ftext%3E%3C%2Fsvg%3E",
-      "weight": 35,
-      "kind": "redeem_code",
-      "totalStock": 100,
-      "instructions": "下单结算时输入兑换码即可立减30元",
-      "expiresAt": "2028-12-31T23:59:59+08:00"
-    },
-    {
-      "prizeId": "act-midautumn-mooncake-thanks",
-      "name": "谢谢参与",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23475569%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23CBD5E1%22%20opacity%3D%220.24%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E8%B0%A2%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "prizeId": "prize-ma-coupon30",
+      "name": "中秋30元满减券",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%234338ca%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23c7d2fe%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E30%3C%2Ftext%3E%3C%2Fsvg%3E",
       "weight": 30,
+      "kind": "redeem_code",
+      "totalStock": 40,
+      "instructions": "商城下单满100元输入兑换码立减30元",
+      "expiresAt": "2027-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "prize-ma-miss",
+      "name": "花好月圆",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23334155%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%2394a3b8%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E5%9C%86%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 25,
       "kind": "none"
     }
   ],
@@ -77,6 +77,6 @@
     "goodPoints": 10,
     "bonusPoints": 25,
     "hazardPenalty": 15,
-    "spawnIntervalMs": 360
+    "spawnIntervalMs": 380
   }
 }

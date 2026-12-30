@@ -95,7 +95,7 @@ describe("grid-lottery manifest and skin resolution", () => {
 
     const slotKeys = gridLotteryManifest.skinSlots.map((slot) => slot.key);
     expect(slotKeys).toEqual([
-      "primaryColor",
+      "themePrimary",
       "accentColor",
       "cellBg",
       "activeGlowColor",
@@ -128,9 +128,9 @@ describe("grid-lottery manifest and skin resolution", () => {
     }
   });
 
-  it("resolves direct skin overrides, alias fallbacks, and ignores blank values", () => {
+  it("resolves canonical skin overrides, ignores legacy aliases, and skips blank values", () => {
     const resolved = resolveGridSkin({
-      primaryColor: "#1D4ED8",
+      themePrimary: "#1D4ED8",
       cellBg: "#EFF6FF",
       activeGlowColor: "#38BDF8",
       centerButtonText: "拆开好礼",
@@ -139,25 +139,29 @@ describe("grid-lottery manifest and skin resolution", () => {
     });
 
     expect(resolved).toEqual({
-      primaryColor: "#1D4ED8",
+      themePrimary: "#1D4ED8",
       accentColor: DEFAULT_GRID_SKIN.accentColor,
       cellBg: "#EFF6FF",
       activeGlowColor: "#38BDF8",
       centerButtonText: "拆开好礼",
       boxImage: "/assets/blind-box-3d.png",
+      bgImage: DEFAULT_GRID_SKIN.bgImage,
       themeBgTop: DEFAULT_GRID_SKIN.themeBgTop,
       themeBgBottom: DEFAULT_GRID_SKIN.themeBgBottom,
     });
 
-    const fromAliases = resolveGridSkin({
-      themePrimary: "#E11D48",
-      themeSecondary: "#F59E0B",
-      buttonLabel: "开始抽奖",
+    const ignoringAliases = resolveGridSkin({
+      primaryColor: "#111111",
+      themeSecondary: "#222222",
+      buttonLabel: "旧按钮",
     });
-    expect(fromAliases.primaryColor).toBe("#E11D48");
-    expect(fromAliases.accentColor).toBe("#F59E0B");
-    expect(fromAliases.centerButtonText).toBe("开始抽奖");
-    expect(fromAliases.boxImage).toBe("");
+    expect(ignoringAliases.themePrimary).toBe(DEFAULT_GRID_SKIN.themePrimary);
+    expect(ignoringAliases.accentColor).toBe(DEFAULT_GRID_SKIN.accentColor);
+    expect(ignoringAliases.centerButtonText).toBe(
+      DEFAULT_GRID_SKIN.centerButtonText,
+    );
+    expect(ignoringAliases.boxImage).toBe("");
+    expect(ignoringAliases.bgImage).toBe("");
   });
 });
 

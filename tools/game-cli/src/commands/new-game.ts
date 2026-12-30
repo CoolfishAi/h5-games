@@ -64,6 +64,10 @@ function buildPackageJson(params: {
         types: "./src/index.ts",
         default: "./src/index.ts",
       },
+      "./manifest": {
+        types: "./src/manifest.ts",
+        default: "./src/manifest.ts",
+      },
     },
     scripts: {
       typecheck: "tsc --noEmit",
@@ -106,8 +110,12 @@ function buildManifestTs(params: {
 
   return `import {
   GameEngineManifestSchema,
+  z,
   type GameEngineManifest,
 } from "@h5-games/contract";
+
+export const ${names.camel}EngineParamsSchema = z.object({}).strict();
+export const engineParamsSchema = ${names.camel}EngineParamsSchema;
 
 export interface ${names.pascal}SkinConfig {
   readonly themePrimary: string;
@@ -136,6 +144,11 @@ export const ${names.camel}Manifest: GameEngineManifest =
     mode: ${JSON.stringify(mode)},
     logicalWidth: ${logicalWidth},
     logicalHeight: ${logicalHeight},
+    display: {
+      badgeLabel: ${JSON.stringify(displayName)},
+      icon: ${JSON.stringify(mode === "lottery" ? "🎁" : "🎮")},
+      accent: "linear-gradient(135deg, #DC2626 0%, #F59E0B 100%)",
+    },
     skinSlots: [
       {
         key: "themePrimary",
@@ -1011,11 +1024,10 @@ export async function runNewGame(
   }
 
   const nextSteps = [
-    `Run \`pnpm install\` at the repository root to link ${packageName}.`,
     `Add "${packageName}": "workspace:*" to apps/h5-player/package.json dependencies.`,
-    `Import \`${names.camel}Module\` from "${packageName}" in apps/h5-player/src/App.tsx and register it in \`createGameRegistry([...])\` (ENGINE_REGISTRY).`,
+    `Run \`pnpm install\` at the repository root to link ${packageName} (Vite auto-discovers packages/games/* into both C-end player and workbench).`,
     `Generate a starter activity template: \`pnpm game-cli new-template --activity-id act-${engineId}-demo --engine-id ${engineId} --title ${JSON.stringify(displayName)}\``,
-    `Validate manifests & templates: \`pnpm game-cli validate\``,
+    `Validate manifests, templates & boundaries: \`pnpm game-cli validate --strict-warnings\``,
   ];
 
   return {

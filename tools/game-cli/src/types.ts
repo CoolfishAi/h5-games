@@ -107,6 +107,11 @@ export type ValidationErrorCode =
   | "MISSING_REQUIRED_SKIN_SLOT"
   | "INVALID_SKIN_COLOR"
   | "INVALID_SKIN_ASSET_URL"
+  | "INVALID_ENGINE_PARAMS"
+  | "FORBIDDEN_GAME_IMPORT"
+  | "FORBIDDEN_GAME_NETWORK"
+  | "FORBIDDEN_LEGACY_SKIN_KEY"
+  | "ENGINE_NOT_WIRED_IN_PLAYER"
   | "BUDGET_DIST_MISSING"
   | "BUNDLE_BUDGET_EXCEEDED";
 
@@ -128,14 +133,30 @@ export interface BundleAssetSize {
   readonly gzipKb: number;
 }
 
+export interface EngineChunkBudget {
+  readonly engineId: string;
+  readonly gzipBytes: number;
+  readonly gzipKb: number;
+  readonly files: readonly BundleAssetSize[];
+}
+
 export interface ValidationBudgetReport {
   readonly checked: boolean;
+  readonly mode: "vite-manifest" | "assets-scan";
   readonly distAssetsDir: string;
   readonly maxJsGzipKb: number;
   readonly totalGzipBytes: number;
   readonly totalGzipKb: number;
+  readonly entryCssGzipBytes: number;
+  readonly entryCssGzipKb: number;
+  readonly entryTotalGzipKb: number;
+  readonly workbenchJsGzipKb: number | null;
+  readonly maxEngineChunkGzipKb: number | null;
+  readonly lazyEngines: readonly EngineChunkBudget[];
+  readonly maxTemplateJsonKb: number | null;
   readonly withinBudget: boolean;
   readonly files: readonly BundleAssetSize[];
+  readonly cssFiles: readonly BundleAssetSize[];
 }
 
 export interface ValidateOptions {

@@ -12,6 +12,7 @@ import type {
 import { WheelLotteryController } from "./controller.js";
 import {
   resolveWheelSkin,
+  wheelEngineParamsSchema,
   wheelLotteryManifest,
   type WheelSkinConfig,
 } from "./manifest.js";
@@ -62,8 +63,18 @@ export const wheelLotteryModule: GameModule = {
     let buttonPressed = false;
     let destroyed = false;
 
+    const parsedParams = wheelEngineParamsSchema.safeParse(
+      context.snapshot.engineParams,
+    );
+    const engineParams = parsedParams.success ? parsedParams.data : {};
+
     const controller = new WheelLotteryController({
       prizes: context.snapshot.prizes,
+      spinDurationSec:
+        engineParams.spinDurationMs !== undefined
+          ? engineParams.spinDurationMs / 1000
+          : undefined,
+      extraFullTurns: engineParams.minSpins,
       onEmit: (event) => {
         if (!destroyed) {
           context.emit(event);

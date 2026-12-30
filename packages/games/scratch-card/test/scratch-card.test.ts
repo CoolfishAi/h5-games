@@ -60,7 +60,7 @@ describe("scratch-card manifest and skin resolution", () => {
 
     const slotKeys = scratchCardManifest.skinSlots.map((slot) => slot.key);
     expect(slotKeys).toEqual([
-      "primaryColor",
+      "themePrimary",
       "accentColor",
       "foilColor",
       "foilText",
@@ -89,29 +89,30 @@ describe("scratch-card manifest and skin resolution", () => {
     }
   });
 
-  it("applies non-empty skin overrides, resolves legacy aliases, and falls back to defaults", () => {
+  it("applies canonical skin overrides, ignores legacy aliases, and falls back to defaults", () => {
     const resolved = resolveScratchSkin({
-      primaryColor: "#0284C7",
+      themePrimary: "#0284C7",
       foilColor: "#D4D4D8",
       foilText: "刮开领大奖",
       foilImage: "  /assets/scratch-foil.png  ",
       themeBgTop: "   ",
     });
 
-    expect(resolved.primaryColor).toBe("#0284C7");
+    expect(resolved.themePrimary).toBe("#0284C7");
     expect(resolved.foilColor).toBe("#D4D4D8");
     expect(resolved.foilText).toBe("刮开领大奖");
     expect(resolved.foilImage).toBe("/assets/scratch-foil.png");
     expect(resolved.themeBgTop).toBe(DEFAULT_SCRATCH_SKIN.themeBgTop);
     expect(resolved.accentColor).toBe(DEFAULT_SCRATCH_SKIN.accentColor);
 
-    const fromAliases = resolveScratchSkin({
-      themePrimary: "#B91C1C",
-      themeSecondary: "#FBBF24",
+    const ignoringAliases = resolveScratchSkin({
+      primaryColor: "#111111",
+      themeSecondary: "#222222",
     });
-    expect(fromAliases.primaryColor).toBe("#B91C1C");
-    expect(fromAliases.accentColor).toBe("#FBBF24");
-    expect(fromAliases.foilImage).toBe("");
+    expect(ignoringAliases.themePrimary).toBe(DEFAULT_SCRATCH_SKIN.themePrimary);
+    expect(ignoringAliases.accentColor).toBe(DEFAULT_SCRATCH_SKIN.accentColor);
+    expect(ignoringAliases.foilImage).toBe("");
+    expect(ignoringAliases.bgImage).toBe("");
   });
 
   it("cover-fits foil textures symmetrically inside the scratch foil rect", () => {

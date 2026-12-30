@@ -1,10 +1,20 @@
 import {
   GameEngineManifestSchema,
+  z,
   type GameEngineManifest,
 } from "@h5-games/contract";
 
+export const scratchEngineParamsSchema = z
+  .object({
+    revealThreshold: z.number().min(0.1).max(0.95).optional(),
+  })
+  .strict();
+
+export type ScratchEngineParams = z.infer<typeof scratchEngineParamsSchema>;
+export const engineParamsSchema = scratchEngineParamsSchema;
+
 export interface ScratchSkinConfig {
-  readonly primaryColor: string;
+  readonly themePrimary: string;
   readonly accentColor: string;
   readonly foilColor: string;
   readonly foilText: string;
@@ -15,7 +25,7 @@ export interface ScratchSkinConfig {
 }
 
 export const DEFAULT_SCRATCH_SKIN: ScratchSkinConfig = {
-  primaryColor: "#D62828",
+  themePrimary: "#D62828",
   accentColor: "#FFD166",
   foilColor: "#C4CCD8",
   foilText: "刮开涂层赢好礼",
@@ -34,13 +44,18 @@ export const scratchCardManifest: GameEngineManifest =
     mode: "lottery",
     logicalWidth: 750,
     logicalHeight: 520,
+    display: {
+      badgeLabel: "Canvas 2D 刮刮乐引擎",
+      icon: "🎫",
+      accent: "linear-gradient(135deg, #B45309 0%, #CA8A04 100%)",
+    },
     skinSlots: [
       {
-        key: "primaryColor",
+        key: "themePrimary",
         label: "票面主视觉色",
         type: "color",
         required: false,
-        defaultValue: DEFAULT_SCRATCH_SKIN.primaryColor,
+        defaultValue: DEFAULT_SCRATCH_SKIN.themePrimary,
         description: "刮刮卡票面主色调与中奖徽章颜色",
       },
       {
@@ -115,15 +130,15 @@ export function resolveScratchSkin(
   skin: Readonly<Record<string, string>>,
 ): ScratchSkinConfig {
   return {
-    primaryColor: pickNonEmpty(
+    themePrimary: pickNonEmpty(
       skin,
-      "primaryColor",
-      pickNonEmpty(skin, "themePrimary", DEFAULT_SCRATCH_SKIN.primaryColor),
+      "themePrimary",
+      DEFAULT_SCRATCH_SKIN.themePrimary,
     ),
     accentColor: pickNonEmpty(
       skin,
       "accentColor",
-      pickNonEmpty(skin, "themeSecondary", DEFAULT_SCRATCH_SKIN.accentColor),
+      DEFAULT_SCRATCH_SKIN.accentColor,
     ),
     foilColor: pickNonEmpty(skin, "foilColor", DEFAULT_SCRATCH_SKIN.foilColor),
     foilText: pickNonEmpty(skin, "foilText", DEFAULT_SCRATCH_SKIN.foilText),

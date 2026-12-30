@@ -102,7 +102,7 @@ export function createQuizView(options: {
 
   const applySkin = (skin: QuizSkinConfig): void => {
     root.style.setProperty("--h5q-primary", skin.themePrimary);
-    root.style.setProperty("--h5q-secondary", skin.themeSecondary);
+    root.style.setProperty("--h5q-secondary", skin.accentColor);
     root.style.setProperty("--h5q-bg-top", skin.themeBgTop);
     root.style.setProperty("--h5q-bg-bottom", skin.themeBgBottom);
     root.style.setProperty("--h5q-card-bg", skin.cardBg);

@@ -1,11 +1,24 @@
 import {
   GameEngineManifestSchema,
+  z,
   type GameEngineManifest,
 } from "@h5-games/contract";
 
+export const wheelEngineParamsSchema = z
+  .object({
+    spinDurationMs: z.number().int().positive().max(15_000).optional(),
+    minSpins: z.number().int().positive().max(20).optional(),
+  })
+  .strict();
+
+export type WheelEngineParams = z.infer<typeof wheelEngineParamsSchema>;
+export const engineParamsSchema = wheelEngineParamsSchema;
+
 export interface WheelSkinConfig {
-  readonly primaryColor: string;
+  readonly themePrimary: string;
   readonly accentColor: string;
+  readonly themeBgTop: string;
+  readonly themeBgBottom: string;
   readonly rimColor: string;
   readonly pointerColor: string;
   readonly centerButtonText: string;
@@ -13,8 +26,10 @@ export interface WheelSkinConfig {
 }
 
 export const DEFAULT_WHEEL_SKIN: WheelSkinConfig = {
-  primaryColor: "#E63946",
+  themePrimary: "#E63946",
   accentColor: "#FFD166",
+  themeBgTop: "#7F1D1D",
+  themeBgBottom: "#2A0808",
   rimColor: "#9B1C1C",
   pointerColor: "#FF9F1C",
   centerButtonText: "立即抽奖",
@@ -30,14 +45,19 @@ export const wheelLotteryManifest: GameEngineManifest =
     mode: "lottery",
     logicalWidth: 750,
     logicalHeight: 750,
+    display: {
+      badgeLabel: "幸运大转盘引擎",
+      icon: "🎡",
+      accent: "linear-gradient(135deg, #DC2626 0%, #F59E0B 100%)",
+    },
     skinSlots: [
       {
-        key: "primaryColor",
+        key: "themePrimary",
         label: "主扇区色",
         type: "color",
         required: false,
-        defaultValue: DEFAULT_WHEEL_SKIN.primaryColor,
-        description: "转盘主视觉高亮扇区颜色",
+        defaultValue: DEFAULT_WHEEL_SKIN.themePrimary,
+        description: "转盘主视觉高亮扇区与主按钮颜色",
       },
       {
         key: "accentColor",
@@ -46,6 +66,22 @@ export const wheelLotteryManifest: GameEngineManifest =
         required: false,
         defaultValue: DEFAULT_WHEEL_SKIN.accentColor,
         description: "跑马灯、高亮边框与辅助扇区颜色",
+      },
+      {
+        key: "themeBgTop",
+        label: "背景顶部色",
+        type: "color",
+        required: false,
+        defaultValue: DEFAULT_WHEEL_SKIN.themeBgTop,
+        description: "活动舞台顶部背景渐变色",
+      },
+      {
+        key: "themeBgBottom",
+        label: "背景底部色",
+        type: "color",
+        required: false,
+        defaultValue: DEFAULT_WHEEL_SKIN.themeBgBottom,
+        description: "活动舞台底部背景渐变色",
       },
       {
         key: "rimColor",
@@ -95,21 +131,27 @@ export function resolveWheelSkin(
   skin: Readonly<Record<string, string>>,
 ): WheelSkinConfig {
   return {
-    primaryColor: pickNonEmpty(
+    themePrimary: pickNonEmpty(
       skin,
-      "primaryColor",
-      pickNonEmpty(skin, "themePrimary", DEFAULT_WHEEL_SKIN.primaryColor),
+      "themePrimary",
+      DEFAULT_WHEEL_SKIN.themePrimary,
     ),
     accentColor: pickNonEmpty(
       skin,
       "accentColor",
-      pickNonEmpty(skin, "themeSecondary", DEFAULT_WHEEL_SKIN.accentColor),
+      DEFAULT_WHEEL_SKIN.accentColor,
     ),
-    rimColor: pickNonEmpty(
+    themeBgTop: pickNonEmpty(
       skin,
-      "rimColor",
-      pickNonEmpty(skin, "themeBgTop", DEFAULT_WHEEL_SKIN.rimColor),
+      "themeBgTop",
+      DEFAULT_WHEEL_SKIN.themeBgTop,
     ),
+    themeBgBottom: pickNonEmpty(
+      skin,
+      "themeBgBottom",
+      DEFAULT_WHEEL_SKIN.themeBgBottom,
+    ),
+    rimColor: pickNonEmpty(skin, "rimColor", DEFAULT_WHEEL_SKIN.rimColor),
     pointerColor: pickNonEmpty(
       skin,
       "pointerColor",
@@ -118,7 +160,7 @@ export function resolveWheelSkin(
     centerButtonText: pickNonEmpty(
       skin,
       "centerButtonText",
-      pickNonEmpty(skin, "buttonLabel", DEFAULT_WHEEL_SKIN.centerButtonText),
+      DEFAULT_WHEEL_SKIN.centerButtonText,
     ),
     bgImage: pickNonEmpty(skin, "bgImage", DEFAULT_WHEEL_SKIN.bgImage),
   };

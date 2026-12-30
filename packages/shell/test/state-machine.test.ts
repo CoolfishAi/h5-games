@@ -22,6 +22,7 @@ import {
   buildParticipantHeaders,
   createGameApiClient,
   createGameRegistry,
+  createLazyGameRegistry,
   createInitialShellState,
   shellReducer,
   useActivityController,
@@ -43,8 +44,8 @@ function makeInitResponse(engineId: "wheel-lottery" | "falling-catch") {
       startsAt: ISO_START,
       endsAt: ISO_END,
       skin: {
-        primaryColor: "#E63946",
         themePrimary: "#D62828",
+        themeBgTop: "#780000",
       },
       rules: {
         maxPlaysPerDay: 3,
@@ -328,15 +329,15 @@ describe("shellReducer discriminated state machine", () => {
     // Live skin patch merges without altering state phase
     state = shellReducer(state, {
       type: "apply_skin_patch",
-      skin: { primaryColor: "#1E40AF", centerButtonText: "测试换皮" },
+      skin: { themePrimary: "#1E40AF", centerButtonText: "测试换皮" },
     });
     expect(state.kind).toBe("ready");
     if (state.kind !== "ready") {
       throw new Error("Expected ready state");
     }
-    expect(state.data.activity.skin.primaryColor).toBe("#1E40AF");
+    expect(state.data.activity.skin.themePrimary).toBe("#1E40AF");
     expect(state.data.activity.skin.centerButtonText).toBe("测试换皮");
-    expect(state.data.activity.skin.themePrimary).toBe("#D62828");
+    expect(state.data.activity.skin.themeBgTop).toBe("#780000");
 
     // Toggle mute
     state = shellReducer(state, { type: "toggle_mute" });
@@ -448,14 +449,18 @@ describe("API client headers, boundary validation, and registry", () => {
     expect(seenHeaders[0]?.["x-participant-id"]).toBe("guest-99");
 
     await expect(
-      client.verifyRedeem({
-        code: "cf-1234-abcd",
-        operatorId: "staff-01",
-      }),
+      client.verifyRedeem(
+        {
+          code: "cf-1234-abcd",
+          operatorId: "staff-01",
+        },
+        { adminKey: "test-admin-key-123" },
+      ),
     ).rejects.toMatchObject({
       status: 409,
       code: "REDEEM_CODE_ALREADY_REDEEMED",
     });
+    expect(seenHeaders[1]?.["x-admin-key"]).toBe("test-admin-key-123");
 
     try {
       await client.verifyRedeem({
@@ -496,7 +501,63 @@ describe("API client headers, boundary validation, and registry", () => {
     const registry = createGameRegistry([stubModule]);
     expect(registry.has(engineId)).toBe(true);
     expect(registry.get(engineId)).toBe(stubModule);
+    expect(registry.getManifest(engineId)).toBe(stubModule.manifest);
     expect(registry.list()).toHaveLength(1);
+    expect(registry.listManifests()).toEqual([stubModule.manifest]);
+  });
+
+  it("deduplicates concurrent lazy engine loads and caches resolved GameModule", async () => {
+    const engineId = parseEngineId("wheel-lottery");
+    let loadCalls = 0;
+    const stubManifest = {
+      engineId,
+      name: "Lazy Wheel",
+      version: "1.0.0",
+      mode: "lottery" as const,
+      logicalWidth: 750,
+      logicalHeight: 750,
+      skinSlots: [],
+    };
+    const stubModule: GameModule = {
+      manifest: stubManifest,
+      mount() {
+        return {
+          start() {},
+          pause() {},
+          resume() {},
+          reset() {},
+          setMuted() {},
+          applySkin() {},
+          dispatch() {},
+          destroy() {},
+        };
+      },
+    };
+
+    const lazyRegistry = createLazyGameRegistry([
+      {
+        engineId,
+        manifest: stubManifest,
+        load: async () => {
+          loadCalls += 1;
+          await Promise.resolve();
+          return stubModule;
+        },
+      },
+    ]);
+
+    expect(lazyRegistry.has(engineId)).toBe(true);
+    expect(lazyRegistry.get(engineId)).toBeUndefined();
+    expect(lazyRegistry.getManifest(engineId)).toBe(stubManifest);
+
+    const [first, second] = await Promise.all([
+      lazyRegistry.resolve(engineId),
+      lazyRegistry.resolve(engineId),
+    ]);
+    expect(first).toBe(stubModule);
+    expect(second).toBe(stubModule);
+    expect(loadCalls).toBe(1);
+    expect(lazyRegistry.get(engineId)).toBe(stubModule);
   });
 
   it("exports useActivityController and shared modal components for custom game routes", () => {

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
 import {
   HostEnvSchema,
@@ -126,6 +126,78 @@ export function resolveInitParticipant(
     participantId: GUEST_PREVIEW_PARTICIPANT_ID,
     displayName,
     hostEnv,
+  });
+}
+
+export const DEFAULT_DEV_ADMIN_API_KEY = "h5g-dev-admin-key";
+export const MIN_PROD_ADMIN_KEY_LENGTH = 16;
+
+export interface AdminAuthContext {
+  readonly authenticated: true;
+  readonly scheme: "x-admin-key" | "bearer";
+}
+
+export function resolveAdminApiKeyFromEnv(
+  rawEnv: Readonly<Record<string, string | undefined>> = process.env,
+): string {
+  const configured = rawEnv.ADMIN_API_KEY?.trim() ?? "";
+  const isProduction = rawEnv.NODE_ENV === "production";
+
+  if (isProduction) {
+    if (configured.length < MIN_PROD_ADMIN_KEY_LENGTH) {
+      throw new Error(
+        `ADMIN_API_KEY must be configured with at least ${MIN_PROD_ADMIN_KEY_LENGTH} characters in production`,
+      );
+    }
+    return configured;
+  }
+
+  return configured.length > 0 ? configured : DEFAULT_DEV_ADMIN_API_KEY;
+}
+
+function sha256Buffer(value: string): Buffer {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+
+export function requireAdmin(
+  headers: IncomingHttpHeaders,
+  expectedApiKey: string,
+): StoreResult<AdminAuthContext> {
+  const directKey = readHeaderValue(headers, "x-admin-key");
+  let providedKey: string | undefined = directKey;
+  let scheme: AdminAuthContext["scheme"] = "x-admin-key";
+
+  if (providedKey === undefined) {
+    const auth = readHeaderValue(headers, "authorization");
+    const match = auth !== undefined ? /^Bearer\s+(\S+)$/i.exec(auth) : null;
+    if (match?.[1] !== undefined) {
+      providedKey = match[1];
+      scheme = "bearer";
+    }
+  }
+
+  if (providedKey === undefined || providedKey.length === 0) {
+    return fail({
+      statusCode: 401,
+      code: "UNAUTHORIZED",
+      message:
+        "Missing admin credentials (provide x-admin-key header or Authorization Bearer token)",
+    });
+  }
+
+  const expectedDigest = sha256Buffer(expectedApiKey);
+  const providedDigest = sha256Buffer(providedKey);
+  if (!timingSafeEqual(expectedDigest, providedDigest)) {
+    return fail({
+      statusCode: 403,
+      code: "FORBIDDEN",
+      message: "Invalid admin credentials",
+    });
+  }
+
+  return ok({
+    authenticated: true,
+    scheme,
   });
 }
 

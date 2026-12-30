@@ -1,77 +1,81 @@
 {
   "activityId": "act-nine-grid",
-  "title": "幸运九宫格",
+  "title": "幸运九宫格 · 好礼连连抽",
+  "subtitle": "跑马灯精准落点，点击中间按钮即刻开抽",
   "engineId": "grid-lottery",
   "status": "active",
-  "startsAt": "2026-01-01T00:00:00+08:00",
+  "startsAt": "2025-01-01T00:00:00+08:00",
   "endsAt": "2028-12-31T23:59:59+08:00",
   "skin": {
-    "primaryColor": "#E11D48",
-    "accentColor": "#FFD166",
+    "themePrimary": "#DC2626",
+    "accentColor": "#FBBF24",
     "cellBg": "#FFF7ED",
     "activeGlowColor": "#F59E0B",
     "centerButtonText": "立即抽奖",
     "bgImage": "/assets/nano-banana/nine-grid-carnival-bg.jpg",
-    "themeBgTop": "#9F1239",
-    "themeBgBottom": "#4C0519"
+    "themeBgTop": "#991B1B",
+    "themeBgBottom": "#450A0A"
   },
   "rules": {
     "maxPlaysPerDay": 5,
     "rulesText": [
-      "每人每日可参与抽奖 5 次，次日零点自动重置次数。",
-      "抽中实物礼盒请及时填写领奖信息，工作人员将在3个工作日内联系发放。",
-      "抽中电子兑换码请在有效期内核销，每个兑换码仅限使用一次。"
+      "点击九宫格中央按钮启动跑马灯抽奖，中奖结果由服务端实时计算。",
+      "每日享有 5 次抽奖机会，中奖兑换码可于核销台一次性核销。"
     ]
   },
   "share": {
-    "title": "幸运九宫格",
-    "description": "幸运九宫格 · 每日5次互动机会，赢取定制礼盒与精选兑换券",
-    "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23E11D48%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23FFD166%22%20opacity%3D%220.24%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E7%A6%8F%3C%2Ftext%3E%3C%2Fsvg%3E"
+    "title": "幸运九宫格 · 好礼连连抽",
+    "description": "九宫格跑马灯开抽，蓝牙耳机、星巴克券等你赢！",
+    "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23dc2626%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23fde047%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E4%B9%9D%3C%2Ftext%3E%3C%2Fsvg%3E"
   },
   "prizes": [
     {
-      "prizeId": "act-nine-grid-giftbox",
-      "name": "一等奖 定制礼盒",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23E11D48%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23FFD166%22%20opacity%3D%220.24%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E7%A4%BC%3C%2Ftext%3E%3C%2Fsvg%3E",
-      "weight": 10,
+      "prizeId": "prize-grid-earbud",
       "kind": "lead_capture",
+      "name": "降噪蓝牙耳机",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23b91c1c%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23fde68a%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E8%80%B3%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 8,
+      "totalStock": 4,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "prize-grid-tea",
+      "kind": "redeem_code",
+      "name": "霸王茶姬券",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23047857%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23a7f3d0%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E8%8C%B6%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 28,
+      "totalStock": 25,
+      "instructions": "凭兑换码到门店或核销台领取饮品一杯",
+      "expiresAt": "2027-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "prize-grid-coupon",
+      "kind": "redeem_code",
+      "name": "20元立减券",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23d97706%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23fef08a%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E5%88%B8%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 32,
+      "totalStock": 40,
+      "instructions": "下单立减20元，核销台或商城通用",
+      "expiresAt": "2027-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "prize-grid-vip",
+      "kind": "lead_capture",
+      "name": "季度黑金会员",
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%236d28d9%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23ddd6fe%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E9%BB%91%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 12,
       "totalStock": 10,
-      "requiredFields": [
-        "name",
-        "phone",
-        "address"
-      ]
+      "requiredFields": ["name", "phone", "wechatId"]
     },
     {
-      "prizeId": "act-nine-grid-coffee",
-      "name": "二等奖 精品咖啡券",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%239B1C1C%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23FFD166%22%20opacity%3D%220.24%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E5%92%96%3C%2Ftext%3E%3C%2Fsvg%3E",
-      "weight": 25,
-      "kind": "redeem_code",
-      "totalStock": 50,
-      "instructions": "凭兑换码到指定核销台或合作门店出示领取",
-      "expiresAt": "2028-12-31T23:59:59+08:00"
-    },
-    {
-      "prizeId": "act-nine-grid-voucher",
-      "name": "三等奖 30元满减券",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%239F1239%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23FBBF24%22%20opacity%3D%220.24%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E5%88%B8%3C%2Ftext%3E%3C%2Fsvg%3E",
-      "weight": 35,
-      "kind": "redeem_code",
-      "totalStock": 100,
-      "instructions": "下单结算时输入兑换码即可立减30元",
-      "expiresAt": "2028-12-31T23:59:59+08:00"
-    },
-    {
-      "prizeId": "act-nine-grid-thanks",
+      "prizeId": "prize-grid-miss",
+      "kind": "none",
       "name": "谢谢参与",
-      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23475569%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23CBD5E1%22%20opacity%3D%220.24%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E8%B0%A2%3C%2Ftext%3E%3C%2Fsvg%3E",
-      "weight": 30,
-      "kind": "none"
+      "imageUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2224%22%20fill%3D%22%23475569%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2244%22%20fill%3D%22%23cbd5e1%22%20opacity%3D%220.22%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%2272%22%20text-anchor%3D%22middle%22%20font-size%3D%2238%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23ffffff%22%20font-weight%3D%22700%22%3E%E7%A6%8F%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "weight": 20
     }
   ],
   "engineParams": {
-    "spinDurationMs": 3600,
-    "minSpins": 5
+    "variant": "nine_grid"
   }
 }

@@ -1,11 +1,44 @@
 import {
   GameEngineManifestSchema,
+  z,
   type GameEngineManifest,
 } from "@h5-games/contract";
 
+const quizQuestionParamSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64).optional(),
+    prompt: z.string().trim().min(1).max(200),
+    options: z.tuple([
+      z.string().trim().min(1).max(120),
+      z.string().trim().min(1).max(120),
+      z.string().trim().min(1).max(120),
+      z.string().trim().min(1).max(120),
+    ]),
+    correctIndex: z.union([
+      z.literal(0),
+      z.literal(1),
+      z.literal(2),
+      z.literal(3),
+    ]),
+    explanation: z.string().trim().max(240).optional(),
+  })
+  .strict();
+
+export const quizEngineParamsSchema = z
+  .object({
+    questions: z.array(quizQuestionParamSchema).min(1).optional(),
+    pointsPerCorrect: z.number().int().min(1).max(500).optional(),
+    streakBonus: z.number().int().min(0).max(200).optional(),
+    feedbackDelayMs: z.number().int().min(0).max(5000).optional(),
+  })
+  .strict();
+
+export type QuizEngineParamsInput = z.infer<typeof quizEngineParamsSchema>;
+export const engineParamsSchema = quizEngineParamsSchema;
+
 export interface QuizSkinConfig {
   readonly themePrimary: string;
-  readonly themeSecondary: string;
+  readonly accentColor: string;
   readonly themeBgTop: string;
   readonly themeBgBottom: string;
   readonly cardBg: string;
@@ -15,7 +48,7 @@ export interface QuizSkinConfig {
 
 export const DEFAULT_QUIZ_SKIN: QuizSkinConfig = {
   themePrimary: "#E63946",
-  themeSecondary: "#FFD166",
+  accentColor: "#FFD166",
   themeBgTop: "#7F1D1D",
   themeBgBottom: "#1F0A0A",
   cardBg: "#FFFBF0",
@@ -32,6 +65,11 @@ export const quizStandardManifest: GameEngineManifest =
     mode: "score",
     logicalWidth: 750,
     logicalHeight: 1120,
+    display: {
+      badgeLabel: "DOM 常规答题引擎",
+      icon: "🧠",
+      accent: "linear-gradient(135deg, #1D4ED8 0%, #0284C7 100%)",
+    },
     skinSlots: [
       {
         key: "themePrimary",
@@ -42,11 +80,11 @@ export const quizStandardManifest: GameEngineManifest =
         description: "题号徽章、进度条与重点交互主色",
       },
       {
-        key: "themeSecondary",
+        key: "accentColor",
         label: "点缀高亮色",
         type: "color",
         required: false,
-        defaultValue: DEFAULT_QUIZ_SKIN.themeSecondary,
+        defaultValue: DEFAULT_QUIZ_SKIN.accentColor,
         description: "连对标识、装饰描边与高亮辅助色",
       },
       {
@@ -108,12 +146,12 @@ export function resolveQuizSkin(
     themePrimary: pickNonEmpty(
       skin,
       "themePrimary",
-      pickNonEmpty(skin, "primaryColor", DEFAULT_QUIZ_SKIN.themePrimary),
+      DEFAULT_QUIZ_SKIN.themePrimary,
     ),
-    themeSecondary: pickNonEmpty(
+    accentColor: pickNonEmpty(
       skin,
-      "themeSecondary",
-      pickNonEmpty(skin, "accentColor", DEFAULT_QUIZ_SKIN.themeSecondary),
+      "accentColor",
+      DEFAULT_QUIZ_SKIN.accentColor,
     ),
     themeBgTop: pickNonEmpty(
       skin,

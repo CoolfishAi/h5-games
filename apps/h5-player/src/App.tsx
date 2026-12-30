@@ -5,19 +5,14 @@ import {
   type ActivityId,
   type ActivitySummary,
 } from "@h5-games/contract";
-import { fallingCatchModule } from "@h5-games/game-falling-catch";
-import { gridLotteryModule } from "@h5-games/game-grid-lottery";
-import { quizStandardModule } from "@h5-games/game-quiz-standard";
-import { scratchCardModule } from "@h5-games/game-scratch-card";
-import { wheelLotteryModule } from "@h5-games/game-wheel-lottery";
 import { createHostBridge } from "@h5-games/host-bridge";
 import {
   ActivityShell,
   buildParticipantHeaders,
   createGameApiClient,
-  createGameRegistry,
   isGameApiError,
 } from "@h5-games/shell";
+import { workbenchEngineRegistry } from "virtual:h5-workbench-engines";
 import { ActivityGallery } from "./components/ActivityGallery.js";
 import { RedeemVerifyDesk } from "./components/RedeemVerifyDesk.js";
 import { SkinPreviewDrawer } from "./components/SkinPreviewDrawer.js";
@@ -37,17 +32,7 @@ function readInitialActivityIdFromUrl(): ActivityId | null {
 }
 
 export function App() {
-  const registry = useMemo(
-    () =>
-      createGameRegistry([
-        wheelLotteryModule,
-        fallingCatchModule,
-        quizStandardModule,
-        gridLotteryModule,
-        scratchCardModule,
-      ]),
-    [],
-  );
+  const registry = workbenchEngineRegistry;
   const hostBridge = useMemo(() => createHostBridge(), []);
 
   const initialActivityFromUrl = useMemo(() => readInitialActivityIdFromUrl(), []);
@@ -124,17 +109,8 @@ export function App() {
     (item) => item.activityId === selectedActivityId,
   );
   const activeManifest = activeSummary
-    ? registry.get(activeSummary.engineId)?.manifest
-    : selectedActivityId.includes("wheel")
-      ? wheelLotteryModule.manifest
-      : selectedActivityId.includes("quiz")
-        ? quizStandardModule.manifest
-        : selectedActivityId.includes("grid") ||
-            selectedActivityId.includes("blindbox")
-          ? gridLotteryModule.manifest
-          : selectedActivityId.includes("scratch")
-            ? scratchCardModule.manifest
-            : fallingCatchModule.manifest;
+    ? registry.getManifest(activeSummary.engineId)
+    : undefined;
 
   return (
     <div className="app-root">
@@ -147,12 +123,13 @@ export function App() {
           <span className="app-brand-mark" aria-hidden="true">
             ★
           </span>
-          <span className="app-brand-name">酷鱼互动 H5</span>
+          <span className="app-brand-name">酷鱼互动 H5 工作台</span>
         </button>
 
         <nav className="app-nav" aria-label="主导航">
           <button
             type="button"
+            data-testid="workbench-nav-gallery"
             className={`app-nav-item${view === "gallery" ? " app-nav-active" : ""}`}
             onClick={handleBackToGallery}
           >
@@ -160,6 +137,7 @@ export function App() {
           </button>
           <button
             type="button"
+            data-testid="workbench-nav-player"
             className={`app-nav-item${view === "player" ? " app-nav-active" : ""}`}
             onClick={() => setView("player")}
           >
@@ -167,6 +145,7 @@ export function App() {
           </button>
           <button
             type="button"
+            data-testid="workbench-nav-verify"
             className={`app-nav-item${view === "verify" ? " app-nav-active" : ""}`}
             onClick={() => {
               setSkinDrawerOpen(false);
@@ -181,10 +160,11 @@ export function App() {
           {view === "player" ? (
             <button
               type="button"
+              data-testid="workbench-skin-toggle"
               className={`app-skin-toggle${skinDrawerOpen ? " app-skin-toggle-on" : ""}`}
               onClick={() => setSkinDrawerOpen((prev) => !prev)}
             >
-              🎨 皮肤实时调试
+              皮肤实时调试
             </button>
           ) : null}
         </div>
@@ -194,6 +174,7 @@ export function App() {
         {view === "gallery" ? (
           <ActivityGallery
             activities={activities}
+            registry={registry}
             loading={loadingList}
             error={listError}
             onRetry={() => void fetchActivities()}
