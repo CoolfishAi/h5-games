@@ -1,0 +1,197 @@
+import { describe, expect, it } from "vitest";
+import {
+  parseActivityId,
+  parseParticipantId,
+  parsePrizeId,
+  parsePrizeRecordId,
+  parseRedeemCode,
+  type GameEvent,
+  type ShellCommand,
+} from "@h5-games/contract";
+import {
+  bindSkinCssVars,
+  createLotteryController,
+  createSafeImage,
+  createScoreTimer,
+  pickSkinToken,
+} from "../src/index.js";
+
+function makeRevealCommand(): ShellCommand {
+  const prizeId = parsePrizeId("prize-1");
+  return {
+    kind: "reveal_draw",
+    prizeId,
+    outcome: {
+      kind: "win",
+      record: {
+        recordId: parsePrizeRecordId("rec-1"),
+        activityId: parseActivityId("act-test"),
+        participantId: parseParticipantId("p-1"),
+        prizeId,
+        prizeName: "头等奖",
+        prizeImageUrl: "/assets/nano-banana/prize-coffee.jpg",
+        wonAt: "2026-06-01T10:00:00+08:00",
+        status: "issued",
+        kind: "redeem_code",
+        redeemCode: parseRedeemCode("CF-ABCD-1234"),
+        instructions: "门店核销",
+        expiresAt: "2028-12-31T23:59:59+08:00",
+      },
+    },
+  };
+}
+
+describe("DomLotteryController", () => {
+  it("debounces duplicate clicks, defers completion while paused, and completes reveal on resume", () => {
+    const events: GameEvent[] = [];
+    const phases: string[] = [];
+    const pendingTimers: Array<() => void> = [];
+
+    const ctrl = createLotteryController({
+      durationMs: 900,
+      onEmit: (e) => events.push(e),
+      onStateChange: (s) => phases.push(s.kind),
+      scheduleTimeout: (cb) => {
+        pendingTimers.push(cb);
+        return () => {
+          const idx = pendingTimers.indexOf(cb);
+          if (idx >= 0) {
+            pendingTimers.splice(idx, 1);
+          }
+        };
+      },
+    });
+
+    expect(ctrl.requestDraw(2)).toBe(true);
+    expect(ctrl.requestDraw(3)).toBe(false);
+    expect(events).toEqual([{ kind: "draw_request", source: "wheel_spin" }]);
+
+    ctrl.dispatch(makeRevealCommand());
+    expect(ctrl.getState().kind).toBe("animating");
+
+    ctrl.setPaused(true);
+    pendingTimers.shift()?.();
+    expect(ctrl.getState().kind).toBe("animating");
+    expect(events.length).toBe(1);
+
+    ctrl.setPaused(false);
+    expect(ctrl.getState().kind).toBe("revealed");
+    expect(events[1]).toEqual({
+      kind: "reveal_complete",
+      prizeId: parsePrizeId("prize-1"),
+    });
+    expect(phases).toEqual(["requesting", "animating", "revealed"]);
+
+    ctrl.reset();
+    expect(ctrl.getState().kind).toBe("idle");
+    ctrl.destroy();
+  });
+});
+
+describe("DomScoreTimer", () => {
+  it("throttles progress events, clamps scores to [0, 2000], and protects minimum finish duration", () => {
+    const events: GameEvent[] = [];
+    const timer = createScoreTimer({
+      durationSec: 10,
+      tickIntervalMs: 50,
+      progressEmitIntervalMs: 200,
+      onEmit: (e) => events.push(e),
+    });
+
+    timer.start();
+    timer.stop();
+    expect(timer.addScore(1500, 3)).toBe(1500);
+    expect(timer.addScore(900, 4)).toBe(500);
+    expect(timer.getSnapshot().score).toBe(2000);
+
+    timer.tick(50);
+    timer.tick(50);
+    timer.tick(50);
+    const progressBefore200 = events.filter((e) => e.kind === "progress").length;
+    expect(progressBefore200).toBe(1);
+
+    timer.tick(50);
+    expect(events.filter((e) => e.kind === "progress").length).toBe(2);
+
+    timer.finishEarly({ hits: 4 });
+    const finishEvent = events.find((e) => e.kind === "finish");
+    expect(finishEvent).toEqual({
+      kind: "finish",
+      score: 2000,
+      durationMs: 1600,
+      metrics: { hits: 4 },
+    });
+    timer.destroy();
+  });
+});
+
+describe("skin-dom helpers", () => {
+  it("binds CSS custom properties, data attributes, and toggles safe image fallback", () => {
+    const cssProps = new Map<string, string>();
+    const attrs = new Map<string, string>();
+    const fakeEl = {
+      style: {
+        setProperty(k: string, v: string) {
+          cssProps.set(k, v);
+        },
+      },
+      setAttribute(k: string, v: string) {
+        attrs.set(k, v);
+      },
+    } as unknown as HTMLElement;
+
+    bindSkinCssVars(fakeEl, {
+      themePrimary: "#E11D48",
+      accentColor: "#FACC15",
+      themeBgTop: "#881337",
+    });
+
+    expect(cssProps.get("--h5-theme-primary")).toBe("#E11D48");
+    expect(cssProps.get("--h5-accent-color")).toBe("#FACC15");
+    expect(cssProps.get("--h5-theme-bg-top")).toBe("#881337");
+    expect(attrs.get("data-skin-primary")).toBe("#E11D48");
+    expect(attrs.get("data-skin-accent")).toBe("#FACC15");
+    expect(pickSkinToken({ themePrimary: "  " }, "themePrimary", "#000000")).toBe(
+      "#000000",
+    );
+
+    const imgEl = {
+      alt: "",
+      draggable: true,
+      src: "",
+      style: { cssText: "", display: "" },
+      onerror: null as (() => void) | null,
+      onload: null as (() => void) | null,
+      getAttribute(name: string) {
+        return name === "src" ? this.src : null;
+      },
+    };
+    const fallbackEl = {
+      textContent: "",
+      style: { cssText: "", display: "", background: "", borderColor: "", color: "" },
+    };
+    const fakeDoc = {
+      createElement(tag: string) {
+        return tag === "img" ? imgEl : fallbackEl;
+      },
+    } as unknown as Document;
+
+    const handle = createSafeImage(fakeDoc, {
+      alt: "礼盒",
+      fallbackText: "幸运礼盒",
+    });
+    handle.setSrc("/assets/box.png");
+    expect(imgEl.src).toBe("/assets/box.png");
+    expect(imgEl.style.display).toBe("block");
+    expect(fallbackEl.style.display).toBe("none");
+
+    imgEl.onerror?.();
+    expect(imgEl.style.display).toBe("none");
+    expect(fallbackEl.style.display).toBe("flex");
+
+    handle.setSrc("");
+    expect(fallbackEl.style.display).toBe("flex");
+    handle.destroy();
+    expect(imgEl.onerror).toBeNull();
+  });
+});
