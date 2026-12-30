@@ -1,0 +1,328 @@
+.gp-mc-screen {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.gp-mc-runtime-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gp-mc-runtime-hidden {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.gp-mc-runtime-active {
+  position: relative;
+  z-index: 3;
+}
+
+.gp-mc-runtime-host {
+  width: 100%;
+  height: 100%;
+}
+
+.gp-mc-cover {
+  position: relative;
+  z-index: 4;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 14px 16px;
+}
+
+.gp-mc-cover-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gp-mc-top-left,
+.gp-mc-top-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gp-mc-badge-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(127, 29, 29, 0.88);
+  border: 1px solid rgba(254, 240, 138, 0.65);
+  color: #fef3c7;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.gp-mc-kit-btn {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1.5px solid #fde047;
+  background: linear-gradient(135deg, var(--gp-primary, #dc2626) 0%, #991b1b 100%);
+  color: #fef9c3;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.gp-mc-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(254, 240, 138, 0.72);
+  background: rgba(127, 29, 29, 0.88);
+  color: #fef08a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.gp-mc-hero {
+  text-align: center;
+  padding: 10px 6px 0;
+}
+
+.gp-mc-kicker {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(127, 29, 29, 0.84);
+  border: 1px solid rgba(254, 240, 138, 0.72);
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.gp-mc-title {
+  margin: 6px 0 0;
+  font-size: 36px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  background: linear-gradient(180deg, #b91c1c 0%, #dc2626 55%, #7f1d1d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 #fef08a) drop-shadow(0 6px 14px rgba(127, 29, 29, 0.28));
+}
+
+.gp-mc-sub {
+  margin: 8px auto 0;
+  max-width: 312px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(127, 29, 29, 0.86);
+  border: 1px solid rgba(254, 240, 138, 0.5);
+  color: #fef9c3;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.gp-mc-preview-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 180px;
+}
+
+.gp-mc-preview-bill {
+  width: 144px;
+  height: 230px;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 24px rgba(127, 29, 29, 0.35));
+}
+
+.gp-mc-preview-tag {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(127, 29, 29, 0.86);
+  border: 1px solid rgba(254, 240, 138, 0.6);
+  color: #fde047;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.gp-mc-cover-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gp-mc-quota-pill {
+  align-self: center;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(127, 29, 29, 0.9);
+  border: 1px solid rgba(254, 240, 138, 0.56);
+  color: #fef9c3;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.gp-mc-quota-pill strong {
+  color: #fde047;
+  font-weight: 900;
+}
+
+.gp-mc-start-btn {
+  width: 100%;
+  height: 50px;
+  border-radius: 999px;
+  border: 2px solid #fef08a;
+  background: linear-gradient(180deg, #ef4444 0%, #dc2626 60%, #991b1b 100%);
+  color: #fef9c3;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow:
+    0 5px 0 #450a0a,
+    0 12px 24px rgba(69, 10, 10, 0.42);
+}
+
+.gp-mc-start-btn:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.gp-mc-dock {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.gp-mc-dock-btn {
+  height: 36px;
+  border-radius: 12px;
+  border: 1px solid rgba(254, 240, 138, 0.42);
+  background: rgba(69, 10, 10, 0.88);
+  color: #fef9c3;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.gp-mc-hud {
+  position: relative;
+  z-index: 5;
+  padding: 10px 12px 8px;
+  background: linear-gradient(180deg, rgba(127, 29, 29, 0.94) 0%, rgba(127, 29, 29, 0.56) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.gp-mc-hud-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gp-mc-score-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(69, 10, 10, 0.92);
+  border: 1px solid rgba(254, 240, 138, 0.55);
+}
+
+.gp-mc-score-label {
+  font-size: 11px;
+  color: #fecaca;
+  font-weight: 700;
+}
+
+.gp-mc-score-val {
+  font-size: 19px;
+  font-weight: 900;
+  color: #fde047;
+  font-variant-numeric: tabular-nums;
+}
+
+.gp-mc-hud-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gp-mc-combo-pill,
+.gp-mc-target-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gp-mc-combo-pill {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #451a03;
+}
+
+.gp-mc-target-pill {
+  background: rgba(69, 10, 10, 0.86);
+  border: 1px solid rgba(254, 240, 138, 0.4);
+  color: #fef9c3;
+}
+
+.gp-mc-timer-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(69, 10, 10, 0.92);
+  border: 1px solid rgba(254, 240, 138, 0.52);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.gp-mc-timer-urgent {
+  background: #dc2626;
+  border-color: #fef08a;
+}
+
+.gp-mc-timer-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(69, 10, 10, 0.72);
+  overflow: hidden;
+}
+
+.gp-mc-timer-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fde047 0%, #f97316 100%);
+  transition: width 0.1s linear;
+}
