@@ -50,7 +50,7 @@ const MERGE_2048_CSS = `
   font-weight: 800;
 }
 .m2-chip-milestone {
-  background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+  background: linear-gradient(135deg, var(--m2-accent, #fde047) 0%, var(--m2-tile-accent, #f59e0b) 100%);
   color: #451a03;
   border-color: #ffffff;
 }
@@ -65,7 +65,7 @@ const MERGE_2048_CSS = `
   padding: 10px;
   border-radius: 22px;
   background: var(--m2-board, #fef3c7);
-  border: 3px solid rgba(255, 255, 255, 0.85);
+  border: 3px solid var(--m2-primary, rgba(255, 255, 255, 0.85));
   box-shadow: 0 14px 28px rgba(15, 23, 42, 0.28);
   box-sizing: border-box;
 }
@@ -112,10 +112,19 @@ export interface Merge2048View {
   destroy(): void;
 }
 
+function isEditableTarget(target: unknown): boolean {
+  if (!target || typeof target !== "object") return false;
+  const el = target as { tagName?: string; isContentEditable?: boolean };
+  if (el.isContentEditable) return true;
+  const tag = (el.tagName ?? "").toUpperCase();
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
+
 export function createMerge2048View(options: {
   readonly container: HTMLElement;
   readonly initialSkin: Merge2048SkinConfig;
   readonly initialState: Merge2048State;
+  readonly isActive?: () => boolean;
   readonly onMove: (direction: SlideDirection) => void;
 }): Merge2048View {
   const doc = options.container.ownerDocument;
@@ -190,7 +199,17 @@ export function createMerge2048View(options: {
       options.onMove(dy > 0 ? "down" : "up");
     }
   };
+  const onPointerCancel = (): void => {
+    startX = null;
+    startY = null;
+  };
   const onKeyDown = (event: KeyboardEvent): void => {
+    const active = options.isActive
+      ? options.isActive()
+      : state.kind === "running";
+    if (!active || isEditableTarget(event.target)) {
+      return;
+    }
     if (event.code === "ArrowLeft" || event.code === "KeyA") {
       event.preventDefault();
       options.onMove("left");
@@ -208,6 +227,9 @@ export function createMerge2048View(options: {
 
   board.addEventListener("pointerdown", onPointerDown);
   board.addEventListener("pointerup", onPointerUp);
+  board.addEventListener("pointercancel", onPointerCancel);
+  win?.addEventListener("pointerup", onPointerUp);
+  win?.addEventListener("pointercancel", onPointerCancel);
   win?.addEventListener("keydown", onKeyDown);
 
   stage.append(metaBar, board, dpad);
@@ -220,6 +242,9 @@ export function createMerge2048View(options: {
       ? "transparent"
       : `linear-gradient(180deg, ${skin.themeBgTop} 0%, ${skin.themeBgBottom} 100%)`;
     stage.style.setProperty("--m2-board", skin.boardBg);
+    stage.style.setProperty("--m2-primary", skin.themePrimary);
+    stage.style.setProperty("--m2-accent", skin.accentColor);
+    stage.style.setProperty("--m2-tile-accent", skin.tileAccent);
 
     maxChip.textContent = `最大方块 ${state.maxTile}`;
     targetChip.className = state.milestoneReached
@@ -259,6 +284,9 @@ export function createMerge2048View(options: {
     destroy(): void {
       board.removeEventListener("pointerdown", onPointerDown);
       board.removeEventListener("pointerup", onPointerUp);
+      board.removeEventListener("pointercancel", onPointerCancel);
+      win?.removeEventListener("pointerup", onPointerUp);
+      win?.removeEventListener("pointercancel", onPointerCancel);
       win?.removeEventListener("keydown", onKeyDown);
       for (const item of dirButtons) {
         item.btn.removeEventListener("click", item.handler);

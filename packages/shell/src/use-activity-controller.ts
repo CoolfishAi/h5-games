@@ -155,6 +155,7 @@ export interface MountStageRuntimeParams {
   readonly hostEnv: HostBridge["env"];
   readonly getMuted: () => boolean;
   readonly getLatestSkin: () => Readonly<Record<string, string>> | undefined;
+  readonly getPaused?: () => boolean;
   readonly emit: (event: GameEvent) => void;
   readonly onRuntimeMounted: (runtime: GameRuntime) => void;
   readonly onRuntimeCleared: () => void;
@@ -193,6 +194,9 @@ export function mountStageRuntime(params: MountStageRuntimeParams): () => void {
       runtime.applySkin(latestSkin);
     }
     runtime.setMuted(params.getMuted());
+    if (params.getPaused?.()) {
+      runtime.pause();
+    }
   });
 
   return () => {
@@ -787,6 +791,8 @@ export function useActivityController(
       hostEnv: hostBridge.env,
       getMuted: () => getShellMuted(stateRef.current),
       getLatestSkin: () => getShellData(stateRef.current)?.activity.skin,
+      getPaused: () =>
+        shouldPauseRuntimeForShell(stateRef.current.kind, kitTabRef.current),
       emit: (event) => gameEventHandlerRef.current(event),
       onRuntimeMounted: (runtime) => {
         runtimeRef.current = runtime;

@@ -170,11 +170,20 @@ export interface MoneyCountView {
   destroy(): void;
 }
 
+function isEditableTarget(target: unknown): boolean {
+  if (!target || typeof target !== "object") return false;
+  const el = target as { tagName?: string; isContentEditable?: boolean };
+  if (el.isContentEditable) return true;
+  const tag = (el.tagName ?? "").toUpperCase();
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
+
 export function createMoneyCountView(options: {
   readonly container: HTMLElement;
   readonly initialSkin: MoneyCountSkinConfig;
   readonly initialState: MoneyCountState;
   readonly minSwipePx: number;
+  readonly isActive?: () => boolean;
   readonly onCountNote: () => void;
 }): MoneyCountView {
   const doc = options.container.ownerDocument;
@@ -294,7 +303,18 @@ export function createMoneyCountView(options: {
     swipeTriggered = false;
   };
 
+  const onPointerCancel = (): void => {
+    dragStartY = null;
+    swipeTriggered = false;
+  };
+
   const onKeyDown = (event: KeyboardEvent): void => {
+    const active = options.isActive
+      ? options.isActive()
+      : state.kind === "running";
+    if (!active || isEditableTarget(event.target)) {
+      return;
+    }
     if (event.code === "ArrowUp" || event.code === "Space") {
       event.preventDefault();
       options.onCountNote();
@@ -304,7 +324,9 @@ export function createMoneyCountView(options: {
   deckZone.addEventListener("pointerdown", onPointerDown);
   deckZone.addEventListener("pointermove", onPointerMove);
   deckZone.addEventListener("pointerup", onPointerUp);
-  deckZone.addEventListener("pointercancel", onPointerUp);
+  deckZone.addEventListener("pointercancel", onPointerCancel);
+  win?.addEventListener("pointerup", onPointerUp);
+  win?.addEventListener("pointercancel", onPointerCancel);
   win?.addEventListener("keydown", onKeyDown);
 
   stage.append(cashPanel, deckZone, hint);
@@ -360,7 +382,9 @@ export function createMoneyCountView(options: {
       deckZone.removeEventListener("pointerdown", onPointerDown);
       deckZone.removeEventListener("pointermove", onPointerMove);
       deckZone.removeEventListener("pointerup", onPointerUp);
-      deckZone.removeEventListener("pointercancel", onPointerUp);
+      deckZone.removeEventListener("pointercancel", onPointerCancel);
+      win?.removeEventListener("pointerup", onPointerUp);
+      win?.removeEventListener("pointercancel", onPointerCancel);
       win?.removeEventListener("keydown", onKeyDown);
       if (stage.parentElement === options.container) {
         options.container.removeChild(stage);

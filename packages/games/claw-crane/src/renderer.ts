@@ -44,6 +44,28 @@ export function computeContainRect(
   return { x: -width / 2, y: -height / 2, width, height };
 }
 
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
 function isDrawableImage(
   image: AssetImageLike | undefined,
 ): image is HTMLImageElement {
@@ -133,8 +155,7 @@ function drawPlush(
   // Value pill tag under high-value koi
   if (plush.kind === "koi" && bob) {
     ctx.fillStyle = "rgba(220, 38, 38, 0.9)";
-    ctx.beginPath();
-    ctx.roundRect(-30, plush.radius * 0.56, 60, 22, 11);
+    drawRoundedRectPath(ctx, -30, plush.radius * 0.56, 60, 22, 11);
     ctx.fill();
     ctx.fillStyle = "#FEF08A";
     ctx.font = '800 13px "PingFang SC", "Microsoft YaHei", sans-serif';
@@ -163,14 +184,12 @@ function drawClawAssembly(
   railGrad.addColorStop(0.5, "#94A3B8");
   railGrad.addColorStop(1, "#475569");
   ctx.fillStyle = railGrad;
-  ctx.beginPath();
-  ctx.roundRect(minX - 65, railY - 20, maxX - minX + 130, 14, 7);
+  drawRoundedRectPath(ctx, minX - 65, railY - 20, maxX - minX + 130, 14, 7);
   ctx.fill();
 
   // Trolley carriage
   ctx.fillStyle = skin.themePrimary;
-  ctx.beginPath();
-  ctx.roundRect(cx - 34, railY - 26, 68, 28, 10);
+  drawRoundedRectPath(ctx, cx - 34, railY - 26, 68, 28, 10);
   ctx.fill();
   ctx.lineWidth = 3;
   ctx.strokeStyle = skin.accentColor;
@@ -291,8 +310,7 @@ export function renderClawCraneCanvas(params: RenderClawCraneParams): void {
   // Fallback cabinet glass frame only when bgImage is empty
   if (backdropMode === "gradient") {
     ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
-    ctx.beginPath();
-    ctx.roundRect(76, 178, logicalWidth - 152, 640, 26);
+    drawRoundedRectPath(ctx, 76, 178, logicalWidth - 152, 640, 26);
     ctx.fill();
     ctx.lineWidth = 6;
     ctx.strokeStyle = skin.accentColor;

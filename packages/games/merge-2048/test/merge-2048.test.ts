@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { GameEngineManifestSchema, type GameEvent } from "@h5-games/contract";
 import {
+  DEFAULT_MERGE_2048_SKIN,
   Merge2048Controller,
   merge2048EngineParamsSchema,
   merge2048Manifest,
   slideBoard,
 } from "../src/index.js";
+import { createMerge2048View } from "../src/view.js";
 
 describe("@h5-games/game-merge-2048", () => {
   it("exposes a valid manifest and strict engineParamsSchema without roundDurationSec", () => {
@@ -145,5 +147,132 @@ describe("@h5-games/game-merge-2048", () => {
 
     controller.destroy();
     vi.useRealTimers();
+  });
+
+  it("guards WASD/Arrow keydown on inputs & inactive state, tracks off-board pointerup/pointercancel, and applies skin accent CSS vars", () => {
+    type AnyListener = (ev?: unknown) => void;
+    const winListeners = new Map<string, Set<AnyListener>>();
+    const win = {
+      addEventListener(type: string, fn: AnyListener) {
+        let s = winListeners.get(type);
+        if (!s) { s = new Set(); winListeners.set(type, s); }
+        s.add(fn);
+      },
+      removeEventListener(type: string, fn: AnyListener) {
+        winListeners.get(type)?.delete(fn);
+      },
+      dispatch(type: string, ev: unknown) {
+        for (const fn of winListeners.get(type) ?? []) fn(ev);
+      },
+    };
+    interface MiniEl {
+      tagName: string;
+      className: string;
+      textContent: string;
+      style: Record<string, string> & { setProperty(k: string, v: string): void };
+      dataset: Record<string, string>;
+      children: MiniEl[];
+      parentElement: MiniEl | null;
+      ownerDocument?: unknown;
+      listeners: Map<string, Set<AnyListener>>;
+      appendChild(c: MiniEl): MiniEl;
+      append(...n: MiniEl[]): void;
+      removeChild(c: MiniEl): MiniEl;
+      addEventListener(t: string, fn: AnyListener): void;
+      removeEventListener(t: string, fn: AnyListener): void;
+      dispatch(t: string, ev?: unknown): void;
+    }
+    const mk = (tag: string): MiniEl => {
+      const listeners = new Map<string, Set<AnyListener>>();
+      const styleMap: Record<string, string> = {};
+      const style = Object.assign(styleMap, {
+        setProperty(k: string, v: string) { styleMap[k] = v; },
+      });
+      const el: MiniEl = {
+        tagName: tag.toUpperCase(),
+        className: "",
+        textContent: "",
+        style,
+        dataset: {},
+        children: [],
+        parentElement: null,
+        listeners,
+        appendChild(c) { c.parentElement = el; el.children.push(c); return c; },
+        append(...n) { for (const x of n) el.appendChild(x); },
+        removeChild(c) { el.children = el.children.filter((x) => x !== c); c.parentElement = null; return c; },
+        addEventListener(t, fn) { let s = listeners.get(t); if (!s) { s = new Set(); listeners.set(t, s); } s.add(fn); },
+        removeEventListener(t, fn) { listeners.get(t)?.delete(fn); },
+        dispatch(t, ev) { for (const fn of listeners.get(t) ?? []) fn(ev); },
+      };
+      return el;
+    };
+    const doc = { createElement: (t: string) => mk(t), defaultView: win };
+    const container = Object.assign(mk("div"), { ownerDocument: doc });
+
+    const moves: string[] = [];
+    let active = false;
+    const view = createMerge2048View({
+      container: container as unknown as HTMLElement,
+      initialSkin: {
+        ...DEFAULT_MERGE_2048_SKIN,
+        themePrimary: "#10B981",
+        accentColor: "#FACC15",
+        tileAccent: "#059669",
+      },
+      initialState: {
+        kind: "idle",
+        grid: new Array<number>(16).fill(0),
+        score: 0,
+        combo: 0,
+        maxTile: 2,
+        targetTile: 256,
+        milestoneReached: false,
+        moves: 0,
+        remainingMs: 45000,
+        totalMs: 45000,
+      },
+      isActive: () => active,
+      onMove: (dir) => moves.push(dir),
+    });
+
+    // Skin tokens applied as CSS vars
+    const stage = container.children[0]!;
+    expect(stage.style["--m2-primary"]).toBe("#10B981");
+    expect(stage.style["--m2-accent"]).toBe("#FACC15");
+    expect(stage.style["--m2-tile-accent"]).toBe("#059669");
+
+    // KeyW while inactive MUST NOT preventDefault or move
+    let prevented = false;
+    win.dispatch("keydown", {
+      code: "KeyW",
+      target: { tagName: "DIV" },
+      preventDefault: () => { prevented = true; },
+    });
+    expect(prevented).toBe(false);
+    expect(moves).toEqual([]);
+
+    // KeyA inside INPUT while active MUST NOT preventDefault or move
+    active = true;
+    win.dispatch("keydown", {
+      code: "KeyA",
+      target: { tagName: "INPUT" },
+      preventDefault: () => { prevented = true; },
+    });
+    expect(prevented).toBe(false);
+    expect(moves).toEqual([]);
+
+    // Swipe starting on board and ending outside (on window pointerup) MUST trigger move
+    const board = stage.children.find((c) => c.className === "m2-board")!;
+    board.dispatch("pointerdown", { clientX: 100, clientY: 100, pointerId: 1 });
+    win.dispatch("pointerup", { clientX: 180, clientY: 105, pointerId: 1 });
+    expect(moves).toEqual(["right"]);
+
+    // pointercancel clears swipe cleanly
+    board.dispatch("pointerdown", { clientX: 100, clientY: 100, pointerId: 2 });
+    win.dispatch("pointercancel", { pointerId: 2 });
+    win.dispatch("pointerup", { clientX: 20, clientY: 100, pointerId: 2 });
+    expect(moves).toEqual(["right"]);
+
+    view.destroy();
   });
 });

@@ -87,6 +87,12 @@ const FORTUNE_CSS = `
   min-width: 152px;
   animation: fs-pop-up 0.4s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
 }
+.fs-stick-img {
+  width: 34px;
+  height: 54px;
+  object-fit: contain;
+  display: none;
+}
 .fs-stick-tier {
   padding: 2px 12px;
   border-radius: 999px;
@@ -157,6 +163,8 @@ export function createFortuneStickView(options: {
   const doc = options.container.ownerDocument;
   let skin = options.initialSkin;
   let state = options.initialState;
+  const brokenPrizeUrls = new Set<string>();
+  const brokenStickUrls = new Set<string>();
 
   const stage = doc.createElement("div");
   stage.className = "fs-stage";
@@ -193,6 +201,19 @@ export function createFortuneStickView(options: {
 
   const stickPop = doc.createElement("div");
   stickPop.className = "fs-stick-pop";
+  const stickImg = doc.createElement("img");
+  stickImg.className = "fs-stick-img";
+  stickImg.alt = "";
+  stickImg.draggable = false;
+  const onStickImgError = (): void => {
+    const failedUrl = stickImg.getAttribute("src") ?? stickImg.src;
+    if (failedUrl) {
+      brokenStickUrls.add(failedUrl);
+    }
+    stickImg.style.display = "none";
+  };
+  stickImg.addEventListener("error", onStickImgError);
+
   const stickTier = doc.createElement("span");
   stickTier.className = "fs-stick-tier";
   const stickBlessing = doc.createElement("span");
@@ -206,12 +227,16 @@ export function createFortuneStickView(options: {
   prizeName.className = "fs-prize-name";
 
   const onPrizeThumbError = (): void => {
+    const failedUrl = prizeThumb.getAttribute("src") ?? prizeThumb.src;
+    if (failedUrl) {
+      brokenPrizeUrls.add(failedUrl);
+    }
     prizeThumb.style.display = "none";
   };
   prizeThumb.addEventListener("error", onPrizeThumbError);
 
   prizeRow.append(prizeThumb, prizeName);
-  stickPop.append(stickTier, stickBlessing, prizeRow);
+  stickPop.append(stickImg, stickTier, stickBlessing, prizeRow);
 
   const hint = doc.createElement("div");
   hint.className = "fs-hint";
@@ -252,15 +277,27 @@ export function createFortuneStickView(options: {
       cylFallback.style.display = "flex";
     }
 
+    if (skin.stickImage && !brokenStickUrls.has(skin.stickImage)) {
+      if (stickImg.getAttribute("src") !== skin.stickImage) {
+        stickImg.style.display = "block";
+        stickImg.src = skin.stickImage;
+      }
+    } else {
+      stickImg.style.display = "none";
+    }
+
     if (state.kind === "revealed") {
       const blessing = resolveFortuneBlessing(state.outcome);
       stickTier.textContent = blessing.tier;
       stickBlessing.textContent = blessing.blessing;
       if (state.outcome.kind === "win") {
         prizeName.textContent = state.outcome.record.prizeName;
-        if (state.outcome.record.prizeImageUrl) {
-          prizeThumb.style.display = "block";
-          prizeThumb.src = state.outcome.record.prizeImageUrl;
+        const url = state.outcome.record.prizeImageUrl?.trim() ?? "";
+        if (url && !brokenPrizeUrls.has(url)) {
+          if (prizeThumb.getAttribute("src") !== url) {
+            prizeThumb.style.display = "block";
+            prizeThumb.src = url;
+          }
         } else {
           prizeThumb.style.display = "none";
         }
@@ -293,6 +330,7 @@ export function createFortuneStickView(options: {
     destroy(): void {
       cylBtn.removeEventListener("click", onCylClick);
       cylImg.removeEventListener("error", onCylError);
+      stickImg.removeEventListener("error", onStickImgError);
       prizeThumb.removeEventListener("error", onPrizeThumbError);
       if (stage.parentElement === options.container) {
         options.container.removeChild(stage);

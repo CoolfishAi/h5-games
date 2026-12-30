@@ -230,13 +230,26 @@ interface ReelRef {
 export function createSlotMachineView(options: {
   readonly container: HTMLElement;
   readonly prizes: readonly PrizeConfig[];
+  readonly spinDurationMs?: number;
   readonly initialSkin: SlotMachineSkinConfig;
   readonly initialState: SlotMachineState;
   readonly onPullLever: () => void;
 }): SlotMachineView {
   const doc = options.container.ownerDocument;
+  const spinDurationMs = options.spinDurationMs ?? 2200;
   let skin = options.initialSkin;
   let state = options.initialState;
+  let spinTimer: ReturnType<typeof setInterval> | null = null;
+  let spinTick = 0;
+  let spinElapsedMs = 0;
+  let displayedSpinReels: [number, number, number] = [0, 1, 2];
+
+  const stopSpinCycle = (): void => {
+    if (spinTimer !== null) {
+      clearInterval(spinTimer);
+      spinTimer = null;
+    }
+  };
 
   const stage = doc.createElement("div");
   stage.className = "sm-stage";
@@ -354,7 +367,7 @@ export function createSlotMachineView(options: {
     wrap.className = wrapClasses.join(" ");
 
     const indices =
-      state.kind === "spinning" ? state.targetReels : state.reels;
+      state.kind === "spinning" ? displayedSpinReels : state.reels;
     for (let i = 0; i < reels.length; i += 1) {
       const reelRef = reels[i]!;
       const prizeIdx = indices[i] ?? 0;
@@ -389,6 +402,58 @@ export function createSlotMachineView(options: {
     }
   };
 
+  const syncSpinCycle = (): void => {
+    if (state.kind !== "spinning") {
+      stopSpinCycle();
+      return;
+    }
+    const prizeCount = Math.max(1, options.prizes.length);
+    const target = state.targetReels;
+    const stepDisplay = (): void => {
+      const lockTimes = [
+        Math.round(spinDurationMs * 0.55),
+        Math.round(spinDurationMs * 0.78),
+        Math.round(spinDurationMs * 0.96),
+      ];
+      displayedSpinReels = [
+        spinElapsedMs >= lockTimes[0]!
+          ? target[0]
+          : (spinTick + 1) % prizeCount,
+        spinElapsedMs >= lockTimes[1]!
+          ? target[1]
+          : (spinTick + 2) % prizeCount,
+        spinElapsedMs >= lockTimes[2]!
+          ? target[2]
+          : (spinTick + 3) % prizeCount,
+      ];
+      // Guarantee frame-0 diversity when 2+ prizes exist so target isn't spoiled upfront
+      if (
+        spinElapsedMs === 0 &&
+        prizeCount >= 2 &&
+        displayedSpinReels[0] === displayedSpinReels[1] &&
+        displayedSpinReels[1] === displayedSpinReels[2]
+      ) {
+        displayedSpinReels[1] = (displayedSpinReels[0] + 1) % prizeCount;
+      }
+    };
+
+    stopSpinCycle();
+    spinTick = 0;
+    spinElapsedMs = 0;
+    stepDisplay();
+    spinTimer = setInterval(() => {
+      if (state.kind !== "spinning") {
+        stopSpinCycle();
+        return;
+      }
+      spinTick += 1;
+      spinElapsedMs += 80;
+      stepDisplay();
+      paint();
+    }, 80);
+  };
+
+  syncSpinCycle();
   paint();
 
   return {
@@ -397,10 +462,17 @@ export function createSlotMachineView(options: {
       paint();
     },
     renderState(nextState: SlotMachineState): void {
+      const prevKind = state.kind;
       state = nextState;
+      if (state.kind === "spinning" && prevKind !== "spinning") {
+        syncSpinCycle();
+      } else if (state.kind !== "spinning") {
+        stopSpinCycle();
+      }
       paint();
     },
     destroy(): void {
+      stopSpinCycle();
       leverBtn.removeEventListener("click", onLeverClick);
       for (const reel of reels) {
         reel.img.removeEventListener("error", reel.onImgError);

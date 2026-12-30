@@ -247,6 +247,20 @@ describe("createFortuneStickView broken image resilience", () => {
     prizeThumb.dispatch("error");
     expect(prizeThumb.style["display"]).toBe("none");
 
+    // applySkin must not re-show broken prizeThumb and must wire stickImage cleanly
+    view.applySkin(
+      resolveFortuneStickSkin({
+        cylinderImage: "/broken-cyl.png",
+        stickImage: "/custom-stick.png",
+      }),
+    );
+    expect(prizeThumb.style["display"]).toBe("none");
+    const stickImg = findAll((el) => el.className === "fs-stick-img")[0];
+    expect(stickImg).toBeDefined();
+    expect(stickImg!.src).toBe("/custom-stick.png");
+    stickImg!.dispatch("error");
+    expect(stickImg!.style["display"]).toBe("none");
+
     view.destroy();
   });
 });

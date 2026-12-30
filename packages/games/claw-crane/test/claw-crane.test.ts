@@ -12,6 +12,7 @@ import {
   stepClawCraneSimulation,
   triggerClawDrop,
 } from "../src/index.js";
+import { renderClawCraneCanvas } from "../src/renderer.js";
 
 describe("@h5-games/game-claw-crane", () => {
   it("exposes a valid manifest, strict engineParamsSchema, and Canvas2D backdrop/position helpers", () => {
@@ -150,5 +151,69 @@ describe("@h5-games/game-claw-crane", () => {
     }
     expect(finishScore).toBe(2000);
     expect(finishDuration).toBeGreaterThanOrEqual(1500);
+  });
+
+  it("renders without ctx.roundRect for legacy WeChat WebView compatibility", () => {
+    const config = createClawCraneConfig({ durationSec: 30 });
+    const state = createInitialClawCraneState(config);
+    startClawCraneSimulation(state);
+
+    const noop = () => {};
+    const grad = { addColorStop: noop };
+    const ctxWithoutRoundRect = {
+      canvas: { width: 750, height: 1000 },
+      save: noop,
+      restore: noop,
+      setTransform: noop,
+      clearRect: noop,
+      createLinearGradient: () => grad,
+      fillRect: noop,
+      beginPath: noop,
+      rect: noop,
+      clip: noop,
+      moveTo: noop,
+      lineTo: noop,
+      quadraticCurveTo: noop,
+      closePath: noop,
+      arc: noop,
+      ellipse: noop,
+      fill: noop,
+      stroke: noop,
+      translate: noop,
+      rotate: noop,
+      setLineDash: noop,
+      fillText: noop,
+      strokeText: noop,
+      fillStyle: "",
+      strokeStyle: "",
+      lineWidth: 1,
+      lineCap: "butt",
+      lineJoin: "miter",
+      font: "",
+      textAlign: "center",
+      textBaseline: "middle",
+      globalAlpha: 1,
+      // Deliberately NO roundRect method!
+    } as unknown as CanvasRenderingContext2D;
+
+    expect(() =>
+      renderClawCraneCanvas({
+        ctx: ctxWithoutRoundRect,
+        state,
+        skin: { ...DEFAULT_CLAW_CRANE_SKIN, bgImage: "" },
+        popups: [],
+        images: new Map(),
+        clockSec: 0.5,
+      }),
+    ).not.toThrow();
+  });
+
+  it("ignores drops when paused or when Space is pressed inside an INPUT", async () => {
+    const { shouldAcceptClawDropTrigger } = await import("../src/index.js");
+    expect(shouldAcceptClawDropTrigger("running", false, { tagName: "DIV" })).toBe(true);
+    expect(shouldAcceptClawDropTrigger("running", true, { tagName: "DIV" })).toBe(false);
+    expect(shouldAcceptClawDropTrigger("idle", false, { tagName: "DIV" })).toBe(false);
+    expect(shouldAcceptClawDropTrigger("running", false, { tagName: "INPUT" })).toBe(false);
+    expect(shouldAcceptClawDropTrigger("running", false, { tagName: "TEXTAREA" })).toBe(false);
   });
 });

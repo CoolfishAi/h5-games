@@ -45,6 +45,7 @@ export const moneyCountModule: GameModule = {
       initialSkin: resolveMoneyCountSkin(context.snapshot.skin),
       initialState: controller.getState(),
       minSwipePx,
+      isActive: () => controller.isActive(),
       onCountNote: () => {
         if (controller.countNote()) {
           view?.triggerFlyEffect();

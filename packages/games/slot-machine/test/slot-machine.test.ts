@@ -294,4 +294,35 @@ describe("createSlotMachineView broken image resilience", () => {
 
     view.destroy();
   });
+
+  it("cycles reel symbols and locks reels sequentially during spin rather than revealing all 3 target reels immediately", () => {
+    vi.useFakeTimers();
+    const { container, findAll } = createFakeDom();
+    const view = createSlotMachineView({
+      container: container as unknown as HTMLElement,
+      prizes: SAMPLE_PRIZES,
+      spinDurationMs: 2000,
+      initialSkin: resolveSlotMachineSkin({}),
+      initialState: { kind: "idle", reels: [0, 1, 2] },
+      onPullLever: () => {},
+    });
+
+    view.renderState({
+      kind: "spinning",
+      targetReels: [0, 0, 0],
+      prizeId: parsePrizeId("prize-1"),
+      outcome: makeWinOutcome("prize-1", "特等奖 定制礼盒"),
+    });
+
+    const labels = findAll((el) => el.className === "sm-reel-label");
+    // On frame 0 of spinning, reels must NOT already all show the winning prize simultaneously
+    const frame0Texts = labels.map((l) => l.textContent);
+    expect(new Set(frame0Texts).size).toBeGreaterThan(1);
+
+    // After reel 0 lock (~55% = 1100ms), reel 0 is locked to target while reel 2 still cycles
+    vi.advanceTimersByTime(1150);
+    expect(labels[0]!.textContent).toBe("特等奖 定制礼盒");
+
+    view.destroy();
+  });
 });

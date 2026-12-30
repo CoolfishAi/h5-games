@@ -70,7 +70,7 @@ const SOLUTIONS = [
 export function MarketingHome(props: MarketingHomeProps) {
   const featured = props.activities.slice(0, 5);
   const engineCount =
-    new Set(props.activities.map((item) => item.engineId)).size || 13;
+    new Set(props.activities.map((item) => item.engineId)).size || 18;
 
   return (
     <div className="saas-page-wrap">
@@ -247,7 +247,7 @@ export function MarketingHome(props: MarketingHomeProps) {
               准备好打造下一场刷屏级 H5 互动营销活动了吗？
             </h2>
             <p style={{ margin: 0, fontSize: 14, opacity: 0.9 }}>
-              无需研发排期 · 5 大引擎即选即用 · 首屏 JS 包体 &lt; 150KB 极速秒开
+              无需研发排期 · {engineCount} 大引擎即选即用 · 首屏 JS 包体 &lt; 150KB 极速秒开
             </p>
           </div>
           <button

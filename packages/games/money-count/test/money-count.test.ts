@@ -223,4 +223,123 @@ describe("@h5-games/game-money-count", () => {
 
     view.destroy();
   });
+
+  it("ignores Space/ArrowUp when inactive or typing in inputs, and does not count pointercancel as a note", () => {
+    type AnyListener = (ev?: unknown) => void;
+    const winListeners = new Map<string, Set<AnyListener>>();
+    const win = {
+      addEventListener(type: string, fn: AnyListener) {
+        let s = winListeners.get(type);
+        if (!s) { s = new Set(); winListeners.set(type, s); }
+        s.add(fn);
+      },
+      removeEventListener(type: string, fn: AnyListener) {
+        winListeners.get(type)?.delete(fn);
+      },
+      dispatch(type: string, ev: unknown) {
+        for (const fn of winListeners.get(type) ?? []) fn(ev);
+      },
+    };
+    interface MiniEl {
+      tagName: string;
+      className: string;
+      textContent: string;
+      style: Record<string, unknown> & { setProperty(k: string, v: string): void };
+      dataset: Record<string, string>;
+      children: MiniEl[];
+      parentElement: MiniEl | null;
+      src: string;
+      alt: string;
+      draggable: boolean;
+      ownerDocument?: unknown;
+      listeners: Map<string, Set<AnyListener>>;
+      setAttribute(): void;
+      getAttribute(): string | null;
+      appendChild(c: MiniEl): MiniEl;
+      append(...n: MiniEl[]): void;
+      removeChild(c: MiniEl): MiniEl;
+      addEventListener(t: string, fn: AnyListener): void;
+      removeEventListener(t: string, fn: AnyListener): void;
+      dispatch(t: string, ev?: unknown): void;
+    }
+    const mk = (tag: string): MiniEl => {
+      const listeners = new Map<string, Set<AnyListener>>();
+      const el: MiniEl = {
+        tagName: tag.toUpperCase(),
+        className: "",
+        textContent: "",
+        style: { setProperty(k: string, v: string) { (this as Record<string, unknown>)[k] = v; } },
+        dataset: {},
+        children: [],
+        parentElement: null,
+        src: "",
+        alt: "",
+        draggable: false,
+        listeners,
+        setAttribute() {},
+        getAttribute() { return null; },
+        appendChild(c) { c.parentElement = el; el.children.push(c); return c; },
+        append(...n) { for (const x of n) el.appendChild(x); },
+        removeChild(c) { el.children = el.children.filter((x) => x !== c); c.parentElement = null; return c; },
+        addEventListener(t, fn) { let s = listeners.get(t); if (!s) { s = new Set(); listeners.set(t, s); } s.add(fn); },
+        removeEventListener(t, fn) { listeners.get(t)?.delete(fn); },
+        dispatch(t, ev) { for (const fn of listeners.get(t) ?? []) fn(ev); },
+      };
+      return el;
+    };
+    const doc = { createElement: (t: string) => mk(t), defaultView: win };
+    const container = Object.assign(mk("div"), { ownerDocument: doc });
+
+    let counts = 0;
+    let active = false;
+    const view = createMoneyCountView({
+      container: container as unknown as HTMLElement,
+      initialSkin: DEFAULT_MONEY_COUNT_SKIN,
+      initialState: {
+        kind: "idle",
+        notesCount: 0,
+        cashAmount: 0,
+        score: 0,
+        combo: 0,
+        remainingMs: 15000,
+        totalMs: 15000,
+      },
+      minSwipePx: 28,
+      isActive: () => active,
+      onCountNote: () => { counts += 1; },
+    });
+
+    // While idle/inactive, Space MUST NOT call preventDefault or count
+    let prevented = false;
+    win.dispatch("keydown", {
+      code: "Space",
+      target: { tagName: "BUTTON" },
+      preventDefault: () => { prevented = true; },
+    });
+    expect(prevented).toBe(false);
+    expect(counts).toBe(0);
+
+    // While active, typing in an INPUT MUST NOT call preventDefault or count
+    active = true;
+    win.dispatch("keydown", {
+      code: "Space",
+      target: { tagName: "INPUT" },
+      preventDefault: () => { prevented = true; },
+    });
+    expect(prevented).toBe(false);
+    expect(counts).toBe(0);
+
+    // Pointercancel on deckZone MUST NOT count a note
+    const findDeck = (node: MiniEl): MiniEl | null => {
+      if (node.className === "mc-deck-zone") return node;
+      for (const c of node.children) { const h = findDeck(c); if (h) return h; }
+      return null;
+    };
+    const deck = findDeck(container)!;
+    deck.dispatch("pointerdown", { clientY: 200, pointerId: 1 });
+    deck.dispatch("pointercancel", { clientY: 200, pointerId: 1 });
+    expect(counts).toBe(0);
+
+    view.destroy();
+  });
 });

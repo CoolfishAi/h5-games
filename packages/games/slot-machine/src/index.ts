@@ -43,6 +43,7 @@ export const slotMachineModule: GameModule = {
     view = createSlotMachineView({
       container: context.container,
       prizes: context.snapshot.prizes,
+      spinDurationMs,
       initialSkin: resolveSlotMachineSkin(context.snapshot.skin),
       initialState: controller.getState(),
       onPullLever: () => {

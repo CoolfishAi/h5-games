@@ -251,6 +251,14 @@ describe("createWhackMoleView broken image resilience", () => {
     expect(imgs[0]!.style["display"]).toBe("none");
     expect(fallbacks[0]!.style["display"]).toBe("inline-flex");
 
+    // Custom malletImage skin slot must wire into view and hide cleanly on error
+    view.applySkin(resolveWhackMoleSkin({ malletImage: "/custom-mallet.png" }));
+    const malletImg = findAll((el) => el.className === "wm-mallet-img")[0];
+    expect(malletImg).toBeDefined();
+    expect(malletImg!.src).toBe("/custom-mallet.png");
+    malletImg!.dispatch("error");
+    expect(malletImg!.style["display"]).toBe("none");
+
     view.destroy();
   });
 });

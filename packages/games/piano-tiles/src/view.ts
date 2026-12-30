@@ -106,10 +106,19 @@ export interface PianoTilesView {
   destroy(): void;
 }
 
+function isEditableTarget(target: unknown): boolean {
+  if (!target || typeof target !== "object") return false;
+  const el = target as { tagName?: string; isContentEditable?: boolean };
+  if (el.isContentEditable) return true;
+  const tag = (el.tagName ?? "").toUpperCase();
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
+
 export function createPianoTilesView(options: {
   readonly container: HTMLElement;
   readonly initialSkin: PianoTilesSkinConfig;
   readonly initialState: PianoTilesState;
+  readonly isActive?: () => boolean;
   readonly onTapLane: (lane: number) => void;
 }): PianoTilesView {
   const doc = options.container.ownerDocument;
@@ -147,11 +156,15 @@ export function createPianoTilesView(options: {
       btn.dataset["row"] = String(r);
       btn.dataset["lane"] = String(c);
       btn.setAttribute("aria-label", `轨道 ${c + 1}`);
-      const onDown = (): void => {
-        options.onTapLane(c);
-      };
-      btn.addEventListener("pointerdown", onDown);
-      cleanupListeners.push(() => btn.removeEventListener("pointerdown", onDown));
+      if (r === 4) {
+        const onDown = (): void => {
+          options.onTapLane(c);
+        };
+        btn.addEventListener("pointerdown", onDown);
+        cleanupListeners.push(() => btn.removeEventListener("pointerdown", onDown));
+      } else {
+        btn.style.cursor = "default";
+      }
       rowEl.appendChild(btn);
       rowCells.push(btn);
     }
@@ -165,6 +178,12 @@ export function createPianoTilesView(options: {
   tip.textContent = "点击最底行亮起音块（支持键盘 D / F / J / K），每 5 连击 +5 分";
 
   const onKeyDown = (event: KeyboardEvent): void => {
+    const active = options.isActive
+      ? options.isActive()
+      : state.kind === "running";
+    if (!active || isEditableTarget(event.target)) {
+      return;
+    }
     const code = event.code;
     const laneIdx =
       code === "KeyD"

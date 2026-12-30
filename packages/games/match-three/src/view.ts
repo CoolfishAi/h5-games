@@ -58,7 +58,7 @@ const MATCH_THREE_CSS = `
 }
 .m3-cell-selected {
   border-color: var(--m3-primary, #ec4899);
-  box-shadow: 0 0 0 2px #fde047, 0 4px 12px rgba(236, 72, 153, 0.45);
+  box-shadow: 0 0 0 2px var(--m3-accent, #fde047), 0 4px 12px rgba(236, 72, 153, 0.45);
   transform: scale(1.06);
   z-index: 2;
 }
@@ -110,6 +110,7 @@ export function createMatchThreeView(options: {
   readonly onSwap: (a: number, b: number) => "matched" | "invalid" | "ignored";
 }): MatchThreeView {
   const doc = options.container.ownerDocument;
+  const win = doc.defaultView;
   let skin = options.initialSkin;
   let state = options.initialState;
   let selectedIdx: number | null = null;
@@ -169,48 +170,15 @@ export function createMatchThreeView(options: {
       dragStartY = event.clientY;
     };
 
-    const onPointerUp = (event: PointerEvent): void => {
-      if (dragCellIdx === i) {
-        const dx = event.clientX - dragStartX;
-        const dy = event.clientY - dragStartY;
-        dragCellIdx = null;
-        if (Math.max(Math.abs(dx), Math.abs(dy)) >= 20) {
-          const r = Math.floor(i / state.gridSize);
-          const c = i % state.gridSize;
-          let target = -1;
-          if (Math.abs(dx) > Math.abs(dy)) {
-            const nc = c + (dx > 0 ? 1 : -1);
-            if (nc >= 0 && nc < state.gridSize) target = r * state.gridSize + nc;
-          } else {
-            const nr = r + (dy > 0 ? 1 : -1);
-            if (nr >= 0 && nr < state.gridSize) target = nr * state.gridSize + c;
-          }
-          if (target >= 0) {
-            selectedIdx = null;
-            options.onSwap(i, target);
-            paint();
-            return;
-          }
-        }
+    const onCellPointerUp = (event: PointerEvent): void => {
+      if (dragCellIdx === null) {
+        return;
       }
-      dragCellIdx = null;
-
-      if (selectedIdx === null) {
-        selectedIdx = i;
-      } else if (selectedIdx === i) {
-        selectedIdx = null;
-      } else if (areAdjacentCells(selectedIdx, i, state.gridSize)) {
-        const prev = selectedIdx;
-        selectedIdx = null;
-        options.onSwap(prev, i);
-      } else {
-        selectedIdx = i;
-      }
-      paint();
+      resolvePointerRelease(event, i);
     };
 
     btn.addEventListener("pointerdown", onPointerDown);
-    btn.addEventListener("pointerup", onPointerUp);
+    btn.addEventListener("pointerup", onCellPointerUp);
 
     btn.append(img, fallback);
     board.appendChild(btn);
@@ -221,10 +189,62 @@ export function createMatchThreeView(options: {
       cleanup: () => {
         img.removeEventListener("error", onImgError);
         btn.removeEventListener("pointerdown", onPointerDown);
-        btn.removeEventListener("pointerup", onPointerUp);
+        btn.removeEventListener("pointerup", onCellPointerUp);
       },
     });
   }
+
+  const resolvePointerRelease = (event: PointerEvent, fallbackTapCell?: number): void => {
+    const startCell = dragCellIdx;
+    if (startCell === null) {
+      return;
+    }
+    dragCellIdx = null;
+    const dx = event.clientX - dragStartX;
+    const dy = event.clientY - dragStartY;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) >= 20) {
+      const r = Math.floor(startCell / state.gridSize);
+      const c = startCell % state.gridSize;
+      let target = -1;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        const nc = c + (dx > 0 ? 1 : -1);
+        if (nc >= 0 && nc < state.gridSize) target = r * state.gridSize + nc;
+      } else {
+        const nr = r + (dy > 0 ? 1 : -1);
+        if (nr >= 0 && nr < state.gridSize) target = nr * state.gridSize + c;
+      }
+      if (target >= 0) {
+        selectedIdx = null;
+        options.onSwap(startCell, target);
+        paint();
+        return;
+      }
+    }
+
+    const tapCell = fallbackTapCell ?? startCell;
+    if (selectedIdx === null) {
+      selectedIdx = tapCell;
+    } else if (selectedIdx === tapCell) {
+      selectedIdx = null;
+    } else if (areAdjacentCells(selectedIdx, tapCell, state.gridSize)) {
+      const prev = selectedIdx;
+      selectedIdx = null;
+      options.onSwap(prev, tapCell);
+    } else {
+      selectedIdx = tapCell;
+    }
+    paint();
+  };
+
+  const onWindowPointerUp = (event: PointerEvent): void => {
+    resolvePointerRelease(event);
+  };
+  const onPointerCancel = (): void => {
+    dragCellIdx = null;
+  };
+  win?.addEventListener("pointerup", onWindowPointerUp);
+  win?.addEventListener("pointercancel", onPointerCancel);
+  board.addEventListener("pointercancel", onPointerCancel);
 
   const tip = doc.createElement("div");
   tip.className = "m3-tip";
@@ -240,6 +260,7 @@ export function createMatchThreeView(options: {
       ? "transparent"
       : `linear-gradient(180deg, ${skin.themeBgTop} 0%, ${skin.themeBgBottom} 100%)`;
     stage.style.setProperty("--m3-primary", skin.themePrimary);
+    stage.style.setProperty("--m3-accent", skin.accentColor);
     stage.style.setProperty("--m3-board", skin.boardBg);
 
     for (let i = 0; i < cells.length; i += 1) {
@@ -279,6 +300,9 @@ export function createMatchThreeView(options: {
       paint();
     },
     destroy(): void {
+      win?.removeEventListener("pointerup", onWindowPointerUp);
+      win?.removeEventListener("pointercancel", onPointerCancel);
+      board.removeEventListener("pointercancel", onPointerCancel);
       for (const c of cells) {
         c.cleanup();
       }

@@ -115,6 +115,12 @@ const WHACK_MOLE_CSS = `
   background: rgba(153, 27, 27, 0.92);
   border-color: #f87171;
 }
+.wm-mallet-img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  display: none;
+}
 .wm-legend {
   margin-top: 12px;
   display: flex;
@@ -172,6 +178,7 @@ export function createWhackMoleView(options: {
   const doc = options.container.ownerDocument;
   let skin = options.initialSkin;
   let state = options.initialState;
+  const brokenMalletUrls = new Set<string>();
 
   const stage = doc.createElement("div");
   stage.className = "wm-stage";
@@ -235,6 +242,19 @@ export function createWhackMoleView(options: {
 
   const legend = doc.createElement("div");
   legend.className = "wm-legend";
+  const malletImg = doc.createElement("img");
+  malletImg.className = "wm-mallet-img";
+  malletImg.alt = "";
+  malletImg.draggable = false;
+  const onMalletError = (): void => {
+    const failedUrl = malletImg.getAttribute("src") ?? malletImg.src;
+    if (failedUrl) {
+      brokenMalletUrls.add(failedUrl);
+    }
+    malletImg.style.display = "none";
+  };
+  malletImg.addEventListener("error", onMalletError);
+  legend.appendChild(malletImg);
   for (const text of ["萌鼠 +10", "皇冠金鼠 +25", "尖刺头盔 -15"]) {
     const pill = doc.createElement("span");
     pill.className = "wm-legend-pill";
@@ -254,6 +274,15 @@ export function createWhackMoleView(options: {
       : `linear-gradient(180deg, ${skin.themeBgTop} 0%, ${skin.themeBgBottom} 100%)`;
     stage.style.setProperty("--wm-primary", skin.themePrimary);
     stage.style.setProperty("--wm-accent", skin.accentColor);
+
+    if (skin.malletImage && !brokenMalletUrls.has(skin.malletImage)) {
+      if (malletImg.getAttribute("src") !== skin.malletImage) {
+        malletImg.style.display = "inline-block";
+        malletImg.src = skin.malletImage;
+      }
+    } else {
+      malletImg.style.display = "none";
+    }
 
     for (const ref of holes) {
       const hole = state.holes[ref.index];
@@ -304,6 +333,7 @@ export function createWhackMoleView(options: {
       paint();
     },
     destroy(): void {
+      malletImg.removeEventListener("error", onMalletError);
       for (const ref of holes) {
         ref.btn.removeEventListener("click", ref.onClick);
         ref.img.removeEventListener("error", ref.onImgError);

@@ -29,12 +29,32 @@ import {
   startClawCraneSimulation,
   stepClawCraneSimulation,
   triggerClawDrop,
+  type ClawSimulationStatus,
 } from "./simulation.js";
 
 export function shouldAssignClawRelativePosition(
   computedPosition: string | undefined,
 ): boolean {
   return !computedPosition || computedPosition === "static";
+}
+
+export function shouldAcceptClawDropTrigger(
+  status: ClawSimulationStatus,
+  paused: boolean,
+  target?: unknown,
+): boolean {
+  if (status !== "running" || paused) {
+    return false;
+  }
+  if (target && typeof target === "object") {
+    const el = target as { tagName?: string; isContentEditable?: boolean };
+    if (el.isContentEditable) return false;
+    const tag = (el.tagName ?? "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+      return false;
+    }
+  }
+  return true;
 }
 
 function collectSkinImages(
@@ -103,6 +123,8 @@ export const clawCraneModule: GameModule = {
     const activePopups: ClawScorePopup[] = [];
     let clockSec = 0;
     let lastProgressEmitSec = -1;
+    let paused = false;
+    let loadSeq = 0;
     let destroyed = false;
 
     let lastMeasuredWidth = 0;
@@ -123,13 +145,14 @@ export const clawCraneModule: GameModule = {
     };
 
     const loadSkinImages = (targetSkin: ClawCraneSkinConfig): void => {
+      const seq = ++loadSeq;
       const manifest = collectSkinImages(targetSkin);
       if (Object.keys(manifest).length === 0) {
         loadedImages = new Map();
         return;
       }
       void assetLoader.load(manifest).then((report) => {
-        if (!destroyed) {
+        if (!destroyed && seq === loadSeq) {
           loadedImages = report.images;
           renderFrame();
         }
@@ -141,10 +164,8 @@ export const clawCraneModule: GameModule = {
       const rect = context.container.getBoundingClientRect();
       const width = Math.round(rect.width > 0 ? rect.width : 375);
       const height = Math.round(rect.height > 0 ? rect.height : 560);
-      const dpr =
-        typeof window !== "undefined" && Number.isFinite(window.devicePixelRatio)
-          ? window.devicePixelRatio
-          : 1;
+      const rawDpr = win?.devicePixelRatio ?? (typeof window !== "undefined" ? window.devicePixelRatio : 1);
+      const dpr = Number.isFinite(rawDpr) ? rawDpr : 1;
       if (
         width === lastMeasuredWidth &&
         height === lastMeasuredHeight &&
@@ -239,7 +260,10 @@ export const clawCraneModule: GameModule = {
       },
     });
 
-    const fireDrop = (): void => {
+    const fireDrop = (target?: unknown): void => {
+      if (!shouldAcceptClawDropTrigger(simState.status, paused, target)) {
+        return;
+      }
       void audio.unlock();
       if (triggerClawDrop(simState)) {
         audio.play("tick");
@@ -252,9 +276,9 @@ export const clawCraneModule: GameModule = {
 
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.code === "Space" || event.code === "ArrowDown") {
-        if (simState.status === "running") {
+        if (shouldAcceptClawDropTrigger(simState.status, paused, event.target)) {
           event.preventDefault();
-          fireDrop();
+          fireDrop(event.target);
         }
       }
     };
@@ -287,6 +311,7 @@ export const clawCraneModule: GameModule = {
     return {
       start(): void {
         if (destroyed) return;
+        paused = false;
         void audio.unlock();
         activePopups.length = 0;
         lastProgressEmitSec = -1;
@@ -305,14 +330,17 @@ export const clawCraneModule: GameModule = {
         renderFrame();
       },
       pause(): void {
+        paused = true;
         loop.pause();
       },
       resume(): void {
+        paused = false;
         if (simState.status === "running") {
           loop.resume();
         }
       },
       reset(): void {
+        paused = false;
         activePopups.length = 0;
         lastProgressEmitSec = -1;
         resetClawCraneSimulation(simState);

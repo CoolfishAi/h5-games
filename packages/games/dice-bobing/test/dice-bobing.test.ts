@@ -316,6 +316,9 @@ describe("createDiceBobingView broken image resilience", () => {
     prizeThumb.dispatch("error");
     expect(prizeThumb.style["display"]).toBe("none");
 
+    view.applySkin(resolveDiceBobingSkin({ themePrimary: "#4338CA" }));
+    expect(prizeThumb.style["display"]).toBe("none");
+
     view.destroy();
   });
 });

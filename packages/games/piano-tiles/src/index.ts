@@ -48,6 +48,7 @@ export const pianoTilesModule: GameModule = {
       container: context.container,
       initialSkin: resolvePianoTilesSkin(context.snapshot.skin),
       initialState: controller.getState(),
+      isActive: () => controller.isActive(),
       onTapLane: (lane) => {
         controller.tapLane(lane);
       },

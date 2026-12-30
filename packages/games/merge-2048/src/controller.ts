@@ -168,6 +168,10 @@ export class Merge2048Controller {
     return this.state;
   }
 
+  isActive(): boolean {
+    return this.state.kind === "running" && !this.paused;
+  }
+
   setGridForTest(grid: readonly number[]): void {
     const normalized = Array.from({ length: 16 }, (_, i) => grid[i] ?? 0);
     const maxTile = normalized.reduce((m, v) => Math.max(m, v), 0);

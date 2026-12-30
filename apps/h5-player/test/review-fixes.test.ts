@@ -24,6 +24,7 @@ import { whackMoleManifest } from "@h5-games/game-whack-mole/manifest";
 import { createHostBridge } from "@h5-games/host-bridge";
 import { createGameApiClient, type ActivityControllerHandle } from "@h5-games/shell";
 import { resolveSkinPresetsForEngine } from "../src/components/SkinPreviewDrawer.js";
+import { MarketingHome } from "../src/components/MarketingHome.js";
 import { FallbackGamePage } from "../src/pages/GamePageHost.js";
 import MatchThreePage from "../src/pages/match-three/index.js";
 import Merge2048Page from "../src/pages/merge-2048/index.js";
@@ -247,5 +248,18 @@ describe("review fix regressions", () => {
     expect(html).toContain('data-testid="score-start-btn"');
     expect(html).toContain('data-testid="my-prizes-btn"');
     expect(html).toContain('data-testid="leaderboard-btn"');
+  });
+
+  it("renders dynamic 18-engine copy on MarketingHome without stale 5-engine text", () => {
+    const html = renderToStaticMarkup(
+      createElement(MarketingHome, {
+        activities: [],
+        onNavigate: () => {},
+        onSelectActivity: () => {},
+      }),
+    );
+    expect(html).toContain("18 大自研互动游戏引擎");
+    expect(html).toContain("18 大引擎即选即用");
+    expect(html).not.toContain("5 大引擎");
   });
 });

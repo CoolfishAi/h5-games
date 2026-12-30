@@ -45,6 +45,7 @@ export const merge2048Module: GameModule = {
       container: context.container,
       initialSkin: resolveMerge2048Skin(context.snapshot.skin),
       initialState: controller.getState(),
+      isActive: () => controller.isActive(),
       onMove: (direction) => {
         controller.move(direction);
       },

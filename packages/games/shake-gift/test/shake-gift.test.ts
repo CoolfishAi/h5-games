@@ -255,6 +255,11 @@ describe("createShakeGiftView broken image resilience", () => {
     expect(prizeThumb.style["display"]).toBe("none");
     expect(prizeFallback.style["display"]).toBe("inline-flex");
 
+    // Re-applying skin after prize image failed must NOT re-expose broken <img>
+    view.applySkin(resolveShakeGiftSkin({ themePrimary: "#7C3AED" }));
+    expect(prizeThumb.style["display"]).toBe("none");
+    expect(prizeFallback.style["display"]).toBe("inline-flex");
+
     view.destroy();
   });
 });

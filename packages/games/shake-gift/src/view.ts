@@ -153,6 +153,7 @@ export function createShakeGiftView(options: {
   const doc = options.container.ownerDocument;
   let skin = options.initialSkin;
   let state = options.initialState;
+  const brokenPrizeUrls = new Set<string>();
 
   const stage = doc.createElement("div");
   stage.className = "sg-stage";
@@ -200,6 +201,10 @@ export function createShakeGiftView(options: {
   prizeName.className = "sg-prize-name";
 
   const onPrizeThumbError = (): void => {
+    const failedUrl = prizeThumb.getAttribute("src") ?? prizeThumb.src;
+    if (failedUrl) {
+      brokenPrizeUrls.add(failedUrl);
+    }
     prizeThumb.style.display = "none";
     prizeFallback.style.display = "inline-flex";
   };
@@ -265,10 +270,13 @@ export function createShakeGiftView(options: {
       revealedCard.style.display = "flex";
       if (state.outcome.kind === "win") {
         prizeName.textContent = state.outcome.record.prizeName;
-        if (state.outcome.record.prizeImageUrl) {
-          prizeThumb.style.display = "block";
-          prizeFallback.style.display = "none";
-          prizeThumb.src = state.outcome.record.prizeImageUrl;
+        const url = state.outcome.record.prizeImageUrl?.trim() ?? "";
+        if (url && !brokenPrizeUrls.has(url)) {
+          if (prizeThumb.getAttribute("src") !== url) {
+            prizeThumb.style.display = "block";
+            prizeFallback.style.display = "none";
+            prizeThumb.src = url;
+          }
         } else {
           prizeThumb.style.display = "none";
           prizeFallback.style.display = "inline-flex";

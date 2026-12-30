@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { GameEngineManifestSchema, type GameEvent } from "@h5-games/contract";
 import {
+  DEFAULT_PIANO_TILES_SKIN,
   PianoTilesController,
   pianoTilesEngineParamsSchema,
   pianoTilesManifest,
 } from "../src/index.js";
+import { createPianoTilesView } from "../src/view.js";
 
 describe("@h5-games/game-piano-tiles", () => {
   it("exposes a valid manifest and strict engineParamsSchema", () => {
@@ -108,5 +110,104 @@ describe("@h5-games/game-piano-tiles", () => {
     expect(controller.tapLane(controller.getState().rows[4]!)).toBe("hit");
     controller.destroy();
     vi.useRealTimers();
+  });
+
+  it("ignores clicks on upper rows (0..3), accepts bottom row (4), and ignores keydown on INPUT targets", () => {
+    type AnyListener = (ev?: unknown) => void;
+    const winListeners = new Map<string, Set<AnyListener>>();
+    const win = {
+      addEventListener(type: string, fn: AnyListener) {
+        let s = winListeners.get(type);
+        if (!s) { s = new Set(); winListeners.set(type, s); }
+        s.add(fn);
+      },
+      removeEventListener(type: string, fn: AnyListener) {
+        winListeners.get(type)?.delete(fn);
+      },
+      dispatch(type: string, ev: unknown) {
+        for (const fn of winListeners.get(type) ?? []) fn(ev);
+      },
+    };
+    interface MiniEl {
+      tagName: string;
+      className: string;
+      textContent: string;
+      style: Record<string, string> & { setProperty(k: string, v: string): void };
+      dataset: Record<string, string>;
+      children: MiniEl[];
+      parentElement: MiniEl | null;
+      ownerDocument?: unknown;
+      listeners: Map<string, Set<AnyListener>>;
+      setAttribute(): void;
+      appendChild(c: MiniEl): MiniEl;
+      append(...n: MiniEl[]): void;
+      removeChild(c: MiniEl): MiniEl;
+      addEventListener(t: string, fn: AnyListener): void;
+      removeEventListener(t: string, fn: AnyListener): void;
+      dispatch(t: string, ev?: unknown): void;
+    }
+    const mk = (tag: string): MiniEl => {
+      const listeners = new Map<string, Set<AnyListener>>();
+      const styleMap: Record<string, string> = {};
+      const style = Object.assign(styleMap, {
+        setProperty(k: string, v: string) { styleMap[k] = v; },
+      });
+      const el: MiniEl = {
+        tagName: tag.toUpperCase(),
+        className: "",
+        textContent: "",
+        style,
+        dataset: {},
+        children: [],
+        parentElement: null,
+        listeners,
+        setAttribute() {},
+        appendChild(c) { c.parentElement = el; el.children.push(c); return c; },
+        append(...n) { for (const x of n) el.appendChild(x); },
+        removeChild(c) { el.children = el.children.filter((x) => x !== c); c.parentElement = null; return c; },
+        addEventListener(t, fn) { let s = listeners.get(t); if (!s) { s = new Set(); listeners.set(t, s); } s.add(fn); },
+        removeEventListener(t, fn) { listeners.get(t)?.delete(fn); },
+        dispatch(t, ev) { for (const fn of listeners.get(t) ?? []) fn(ev); },
+      };
+      return el;
+    };
+    const doc = { createElement: (t: string) => mk(t), defaultView: win };
+    const container = Object.assign(mk("div"), { ownerDocument: doc });
+
+    const tapped: number[] = [];
+    const view = createPianoTilesView({
+      container: container as unknown as HTMLElement,
+      initialSkin: DEFAULT_PIANO_TILES_SKIN,
+      initialState: {
+        kind: "running",
+        rows: [0, 1, 2, 3, 2],
+        score: 0,
+        combo: 0,
+        maxCombo: 0,
+        hits: 0,
+        mistakes: 0,
+        remainingMs: 20000,
+        totalMs: 20000,
+        lastFeedback: null,
+      },
+      isActive: () => true,
+      onTapLane: (lane) => tapped.push(lane),
+    });
+
+    const stage = container.children[0]!;
+    const board = stage.children.find((c) => c.className === "pt-board")!;
+    // Row 2 cell 2 (upper row) MUST be ignored
+    board.children[2]!.children[2]!.dispatch("pointerdown");
+    expect(tapped).toEqual([]);
+
+    // Row 4 cell 2 (bottom target row) MUST trigger lane 2
+    board.children[4]!.children[2]!.dispatch("pointerdown");
+    expect(tapped).toEqual([2]);
+
+    // Typing 'd' inside an INPUT MUST NOT tap lane 0
+    win.dispatch("keydown", { code: "KeyD", target: { tagName: "INPUT" } });
+    expect(tapped).toEqual([2]);
+
+    view.destroy();
   });
 });

@@ -52,6 +52,10 @@ export class MoneyCountController {
     return this.state;
   }
 
+  isActive(): boolean {
+    return this.state.kind === "running" && !this.paused;
+  }
+
   start(): void {
     this.clearTimer();
     this.paused = false;
