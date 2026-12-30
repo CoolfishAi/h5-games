@@ -29,6 +29,9 @@ import type {
 } from "../types.js";
 
 const DEFAULT_MAX_JS_GZIP_KB = 150;
+const DEFAULT_MAX_WORKBENCH_JS_GZIP_KB = 120;
+const DEFAULT_MAX_STANDARD_ENGINE_GZIP_KB = 20;
+const DEFAULT_MAX_HEAVY_ENGINE_GZIP_KB = 130;
 
 const ViteManifestEntrySchema = z.object({
   file: z.string(),
@@ -467,6 +470,10 @@ function extractEngineIdFromManifestKey(
 async function checkBundleBudget(params: {
   readonly root: string;
   readonly maxJsGzipKb: number;
+  readonly maxWorkbenchJsGzipKb: number;
+  readonly maxStandardEngineGzipKb: number;
+  readonly maxHeavyEngineGzipKb: number;
+  readonly loadedByEngineId: ReadonlyMap<string, LoadedEngineManifest>;
 }): Promise<{
   readonly budget: ValidationBudgetReport;
   readonly errors: readonly ValidationIssue<ValidationErrorCode>[];
@@ -532,6 +539,7 @@ async function checkBundleBudget(params: {
         });
 
         const lazyEngines: EngineChunkBudget[] = [];
+        const engineChunkErrors: ValidationIssue<ValidationErrorCode>[] = [];
         for (const dynKey of entry?.dynamicImports ?? []) {
           const dynGraph = collectStaticAssetGraph(manifest, dynKey);
           const incrementalJs = [...dynGraph.jsFiles].filter(
@@ -542,16 +550,40 @@ async function checkBundleBudget(params: {
             distDir,
             relativePaths: incrementalJs,
           });
+          const engineId = extractEngineIdFromManifestKey(
+            dynKey,
+            manifest[dynKey],
+          );
+          const loadedManifest = params.loadedByEngineId.get(engineId);
+          const tier = loadedManifest?.manifest.tier ?? "standard";
+          const maxGzipKb =
+            tier === "heavy"
+              ? params.maxHeavyEngineGzipKb
+              : params.maxStandardEngineGzipKb;
+          const gzipKb = roundKb(measured.totalGzipBytes);
+          const engineWithinBudget = gzipKb <= maxGzipKb;
           lazyEngines.push({
-            engineId: extractEngineIdFromManifestKey(dynKey, manifest[dynKey]),
+            engineId,
+            tier,
+            maxGzipKb,
+            withinBudget: engineWithinBudget,
             gzipBytes: measured.totalGzipBytes,
-            gzipKb: roundKb(measured.totalGzipBytes),
+            gzipKb,
             files: measured.files,
           });
+          if (!engineWithinBudget) {
+            engineChunkErrors.push({
+              code: "ENGINE_CHUNK_BUDGET_EXCEEDED",
+              file: toPosixRelative(params.root, viteManifestPath),
+              path: `lazyEngines.${engineId}`,
+              message: `Lazy engine "${engineId}" (${tier} tier) incremental JS gzip size ${gzipKb} KB exceeds budget of ${maxGzipKb} KB`,
+            });
+          }
         }
         lazyEngines.sort((a, b) => a.engineId.localeCompare(b.engineId));
 
         let workbenchJsGzipKb: number | null = null;
+        const workbenchErrors: ValidationIssue<ValidationErrorCode>[] = [];
         if (manifest["workbench.html"] !== undefined) {
           const wbGraph = collectStaticAssetGraph(manifest, "workbench.html");
           const wbMeasured = await measureAssetSizes({
@@ -560,6 +592,14 @@ async function checkBundleBudget(params: {
             relativePaths: [...wbGraph.jsFiles],
           });
           workbenchJsGzipKb = roundKb(wbMeasured.totalGzipBytes);
+          if (workbenchJsGzipKb > params.maxWorkbenchJsGzipKb) {
+            workbenchErrors.push({
+              code: "WORKBENCH_BUDGET_EXCEEDED",
+              file: toPosixRelative(params.root, viteManifestPath),
+              path: "workbench.html",
+              message: `Workbench initial JS gzip size ${workbenchJsGzipKb} KB exceeds budget of ${params.maxWorkbenchJsGzipKb} KB`,
+            });
+          }
         }
 
         const totalGzipKb = roundKb(jsMeasured.totalGzipBytes);
@@ -571,16 +611,21 @@ async function checkBundleBudget(params: {
           lazyEngines.length > 0
             ? Math.max(...lazyEngines.map((engine) => engine.gzipKb))
             : null;
-        const withinBudget = totalGzipKb <= params.maxJsGzipKb;
-        const errors: ValidationIssue<ValidationErrorCode>[] = withinBudget
-          ? []
-          : [
-              {
-                code: "BUNDLE_BUDGET_EXCEEDED",
-                file: toPosixRelative(params.root, viteManifestPath),
-                message: `C-end initial JS gzip size ${totalGzipKb} KB exceeds budget of ${params.maxJsGzipKb} KB`,
-              },
-            ];
+        const cEndWithinBudget = totalGzipKb <= params.maxJsGzipKb;
+        const errors: ValidationIssue<ValidationErrorCode>[] = [
+          ...(cEndWithinBudget
+            ? []
+            : [
+                {
+                  code: "BUNDLE_BUDGET_EXCEEDED" as const,
+                  file: toPosixRelative(params.root, viteManifestPath),
+                  message: `C-end initial JS gzip size ${totalGzipKb} KB exceeds budget of ${params.maxJsGzipKb} KB`,
+                },
+              ]),
+          ...workbenchErrors,
+          ...engineChunkErrors,
+        ];
+        const withinBudget = errors.length === 0;
 
         return {
           budget: {
@@ -731,7 +776,20 @@ export async function runValidate(
   let budget: ValidationBudgetReport | null = null;
   if (options.checkBudget === true) {
     const maxJsGzipKb = options.maxJsGzipKb ?? DEFAULT_MAX_JS_GZIP_KB;
-    const budgetResult = await checkBundleBudget({ root, maxJsGzipKb });
+    const maxWorkbenchJsGzipKb =
+      options.maxWorkbenchJsGzipKb ?? DEFAULT_MAX_WORKBENCH_JS_GZIP_KB;
+    const maxStandardEngineGzipKb =
+      options.maxStandardEngineGzipKb ?? DEFAULT_MAX_STANDARD_ENGINE_GZIP_KB;
+    const maxHeavyEngineGzipKb =
+      options.maxHeavyEngineGzipKb ?? DEFAULT_MAX_HEAVY_ENGINE_GZIP_KB;
+    const budgetResult = await checkBundleBudget({
+      root,
+      maxJsGzipKb,
+      maxWorkbenchJsGzipKb,
+      maxStandardEngineGzipKb,
+      maxHeavyEngineGzipKb,
+      loadedByEngineId: integrity.loadedByEngineId,
+    });
     budget = budgetResult.budget;
     errors.push(...budgetResult.errors);
   }

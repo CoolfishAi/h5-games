@@ -109,11 +109,15 @@ export type ValidationErrorCode =
   | "INVALID_SKIN_ASSET_URL"
   | "INVALID_ENGINE_PARAMS"
   | "FORBIDDEN_GAME_IMPORT"
+  | "UNAUTHORIZED_GAME_DEPENDENCY"
   | "FORBIDDEN_GAME_NETWORK"
   | "FORBIDDEN_LEGACY_SKIN_KEY"
+  | "NOOP_APPLY_SKIN"
   | "ENGINE_NOT_WIRED_IN_PLAYER"
   | "BUDGET_DIST_MISSING"
-  | "BUNDLE_BUDGET_EXCEEDED";
+  | "BUNDLE_BUDGET_EXCEEDED"
+  | "WORKBENCH_BUDGET_EXCEEDED"
+  | "ENGINE_CHUNK_BUDGET_EXCEEDED";
 
 export type ValidationWarningCode =
   | "UNKNOWN_SKIN_KEY"
@@ -135,6 +139,9 @@ export interface BundleAssetSize {
 
 export interface EngineChunkBudget {
   readonly engineId: string;
+  readonly tier: "standard" | "heavy";
+  readonly maxGzipKb: number;
+  readonly withinBudget: boolean;
   readonly gzipBytes: number;
   readonly gzipKb: number;
   readonly files: readonly BundleAssetSize[];
@@ -163,6 +170,9 @@ export interface ValidateOptions {
   readonly root?: string;
   readonly checkBudget?: boolean;
   readonly maxJsGzipKb?: number;
+  readonly maxWorkbenchJsGzipKb?: number;
+  readonly maxStandardEngineGzipKb?: number;
+  readonly maxHeavyEngineGzipKb?: number;
   readonly strictWarnings?: boolean;
 }
 

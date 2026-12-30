@@ -50,6 +50,7 @@ function buildPackageJson(params: {
         }
       : {
           "@h5-games/contract": "workspace:*",
+          "@h5-games/dom-kit": "workspace:*",
         };
 
   const pkg = {
@@ -255,181 +256,24 @@ function buildDomIndexTs(params: {
 }): string {
   const { names, mode } = params;
 
-  const modeLogic =
-    mode === "lottery"
-      ? `    const triggerAction = (): void => {
-      if (destroyed || phase === "paused" || phase === "awaiting_draw") {
-        return;
-      }
-      phase = "awaiting_draw";
-      statusEl.textContent = "抽奖结果揭晓中...";
-      actionButton.disabled = true;
-      context.emit({ kind: "draw_request", source: "wheel_spin" });
-    };`
-      : `    const stopTimer = (): void => {
-      if (timerId !== null) {
-        clearInterval(timerId);
-        timerId = null;
-      }
-    };
-
-    const finishRound = (): void => {
-      stopTimer();
-      phase = "finished";
-      actionButton.disabled = true;
-      statusEl.textContent = \`本局结束，最终得分 \${score}\`;
-      context.emit({
-        kind: "progress",
-        remainingMs: 0,
-        elapsedMs: durationMs,
-        progress: 1,
-      });
-      context.emit({
-        kind: "finish",
-        score,
-        durationMs,
-        metrics: { taps },
-      });
-    };
-
-    const startTimer = (): void => {
-      stopTimer();
-      timerId = setInterval(() => {
-        if (destroyed || phase !== "running") {
-          return;
-        }
-        elapsedMs = Math.min(durationMs, elapsedMs + 100);
-        const remainingMs = Math.max(0, durationMs - elapsedMs);
-        statusEl.textContent = \`得分 \${score} · 剩余 \${(remainingMs / 1000).toFixed(1)}s\`;
-        context.emit({
-          kind: "progress",
-          remainingMs,
-          elapsedMs,
-          progress: durationMs > 0 ? Math.min(1, elapsedMs / durationMs) : 1,
-        });
-        if (remainingMs <= 0) {
-          finishRound();
-        }
-      }, 100);
-    };
-
-    const startRound = (): void => {
-      if (destroyed) {
-        return;
-      }
-      score = 0;
-      taps = 0;
-      elapsedMs = 0;
-      phase = "running";
-      actionButton.disabled = false;
-      actionButton.textContent = "点击加分 +10";
-      statusEl.textContent = \`得分 0 · 剩余 \${(durationMs / 1000).toFixed(1)}s\`;
-      context.emit({
-        kind: "progress",
-        remainingMs: durationMs,
-        elapsedMs: 0,
-        progress: 0,
-      });
-      startTimer();
-    };
-
-    const triggerAction = (): void => {
-      if (destroyed || phase === "paused") {
-        return;
-      }
-      if (phase !== "running") {
-        startRound();
-        return;
-      }
-      taps += 1;
-      score += 10;
-      const remainingMs = Math.max(0, durationMs - elapsedMs);
-      statusEl.textContent = \`得分 \${score} · 剩余 \${(remainingMs / 1000).toFixed(1)}s\`;
-      context.emit({ kind: "score", score, delta: 10, combo: taps });
-    };`;
-
-  const startBody = mode === "lottery" ? `triggerAction();` : `startRound();`;
-  const pauseBody =
-    mode === "lottery"
-      ? `if (phase === "idle") {
-          phase = "paused";
-        }`
-      : `if (phase === "running") {
-          phase = "paused";
-          stopTimer();
-        }`;
-  const resumeBody =
-    mode === "lottery"
-      ? `if (phase === "paused") {
-          phase = "idle";
-        }`
-      : `if (phase === "paused") {
-          phase = "running";
-          startTimer();
-        }`;
-  const resetBody =
-    mode === "lottery"
-      ? `phase = "idle";
-        actionButton.disabled = false;
-        actionButton.textContent = skin.actionButtonText;
-        statusEl.textContent = muted ? "已静音 · 点击按钮开始" : "点击按钮开始体验";`
-      : `stopTimer();
-        phase = "idle";
-        score = 0;
-        taps = 0;
-        elapsedMs = 0;
-        actionButton.disabled = false;
-        actionButton.textContent = skin.actionButtonText;
-        statusEl.textContent = muted ? "已静音 · 点击开始挑战" : "点击按钮开始计分挑战";`;
-  const dispatchBody =
-    mode === "lottery"
-      ? `if (destroyed) {
-          return;
-        }
-        if (command.kind === "reveal_draw") {
-          phase = "idle";
-          actionButton.disabled = false;
-          const label =
-            command.outcome.kind === "win"
-              ? command.outcome.record.prizeName
-              : command.outcome.prizeName;
-          statusEl.textContent = \`揭晓结果：\${label}\`;
-          context.emit({ kind: "reveal_complete", prizeId: command.prizeId });
-        }`
-      : `if (destroyed) {
-          return;
-        }
-        if (command.kind === "reveal_draw") {
-          const label =
-            command.outcome.kind === "win"
-              ? command.outcome.record.prizeName
-              : command.outcome.prizeName;
-          statusEl.textContent = \`抽奖结果：\${label}\`;
-        }`;
-  const destroyExtra = mode === "score" ? `stopTimer();\n        ` : "";
-  const extraStateVars =
-    mode === "score"
-      ? `    const durationMs = (context.snapshot.rules.gameDurationSec ?? 15) * 1000;
-    let score = 0;
-    let taps = 0;
-    let elapsedMs = 0;
-    let timerId: ReturnType<typeof setInterval> | null = null;\n`
-      : "";
-
-  return `import type {
+  if (mode === "lottery") {
+    return `import type {
   GameModule,
   GameRuntime,
   GameRuntimeContext,
   ShellCommand,
 } from "@h5-games/contract";
 import {
+  bindSkinCssVars,
+  createLotteryController,
+  type DomLotteryState,
+} from "@h5-games/dom-kit";
+import {
   DEFAULT_${names.upperSnake}_SKIN,
   ${names.camel}Manifest,
   resolve${names.pascal}Skin,
   type ${names.pascal}SkinConfig,
 } from "./manifest.js";
-
-type RuntimePhase = "idle" | "running" | "paused" | "awaiting_draw" | "finished";
 
 export const ${names.camel}Module: GameModule = {
   manifest: ${names.camel}Manifest,
@@ -438,100 +282,277 @@ export const ${names.camel}Module: GameModule = {
     let skin: ${names.pascal}SkinConfig = resolve${names.pascal}Skin(
       context.snapshot.skin,
     );
-    let phase: RuntimePhase = "idle";
     let muted = context.muted;
     let destroyed = false;
-${extraStateVars}
+
     const stage = doc.createElement("div");
-    stage.style.width = "100%";
-    stage.style.height = "100%";
-    stage.style.display = "flex";
-    stage.style.flexDirection = "column";
-    stage.style.alignItems = "center";
-    stage.style.justifyContent = "center";
-    stage.style.gap = "16px";
-    stage.style.padding = "24px";
-    stage.style.boxSizing = "border-box";
-    stage.style.borderRadius = "16px";
-    stage.style.color = "#FFFFFF";
-    stage.style.textAlign = "center";
+    stage.style.cssText =
+      "width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;box-sizing:border-box;border-radius:16px;color:#FFFFFF;text-align:center;";
 
     const titleEl = doc.createElement("h2");
-    titleEl.style.margin = "0";
-    titleEl.style.fontSize = "24px";
-    titleEl.style.fontWeight = "700";
+    titleEl.style.cssText = "margin:0;font-size:24px;font-weight:700;";
 
     const statusEl = doc.createElement("p");
-    statusEl.style.margin = "0";
-    statusEl.style.fontSize = "14px";
-    statusEl.style.opacity = "0.9";
-    statusEl.textContent = muted ? "已静音 · 准备就绪" : "点击按钮开始体验";
+    statusEl.style.cssText = "margin:0;font-size:14px;opacity:0.9;";
 
     const actionButton = doc.createElement("button");
     actionButton.type = "button";
-    actionButton.style.border = "2px solid transparent";
-    actionButton.style.borderRadius = "999px";
-    actionButton.style.padding = "12px 28px";
-    actionButton.style.fontSize = "16px";
-    actionButton.style.fontWeight = "700";
-    actionButton.style.color = "#FFFFFF";
-    actionButton.style.cursor = "pointer";
+    actionButton.style.cssText =
+      "border:2px solid transparent;border-radius:999px;padding:12px 28px;font-size:16px;font-weight:700;color:#FFFFFF;cursor:pointer;";
 
     stage.appendChild(titleEl);
     stage.appendChild(statusEl);
     stage.appendChild(actionButton);
-    context.container.innerHTML = "";
+    context.container.textContent = "";
     context.container.appendChild(stage);
 
-    const applySkinStyles = (): void => {
+    const syncView = (state: DomLotteryState): void => {
+      bindSkinCssVars(stage, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
       stage.style.background = \`linear-gradient(180deg, \${skin.themeBgTop} 0%, \${skin.themeBgBottom} 100%)\`;
       titleEl.textContent = skin.bannerText;
       titleEl.style.color = skin.accentColor;
       actionButton.style.backgroundColor = skin.themePrimary;
       actionButton.style.borderColor = skin.accentColor;
-      if (phase === "idle") {
-        actionButton.textContent = skin.actionButtonText;
+      actionButton.textContent = skin.actionButtonText;
+      actionButton.disabled =
+        state.kind === "requesting" || state.kind === "animating";
+
+      if (state.kind === "requesting") {
+        statusEl.textContent = "抽奖结果请求中...";
+      } else if (state.kind === "animating") {
+        statusEl.textContent = "开奖动画进行中...";
+      } else if (state.kind === "revealed") {
+        const label =
+          state.outcome.kind === "win"
+            ? state.outcome.record.prizeName
+            : state.outcome.prizeName;
+        statusEl.textContent = \`揭晓结果：\${label}\`;
+      } else {
+        statusEl.textContent = muted ? "已静音 · 点击按钮开始" : "点击按钮开始体验";
       }
     };
 
-${modeLogic}
+    const controller = createLotteryController({
+      durationMs: 1100,
+      onEmit: (event) => {
+        if (!destroyed) {
+          context.emit(event);
+        }
+      },
+      onStateChange: (next) => {
+        if (!destroyed) {
+          syncView(next);
+        }
+      },
+    });
 
     const handleButtonClick = (): void => {
-      triggerAction();
+      controller.requestDraw();
     };
 
     actionButton.addEventListener("click", handleButtonClick);
-    applySkinStyles();
+    syncView(controller.getState());
 
     return {
       start(): void {
-        ${startBody}
+        controller.requestDraw();
       },
       pause(): void {
-        ${pauseBody}
+        controller.setPaused(true);
       },
       resume(): void {
-        ${resumeBody}
+        controller.setPaused(false);
       },
       reset(): void {
-        ${resetBody}
+        controller.reset();
       },
       setMuted(nextMuted: boolean): void {
         muted = nextMuted;
+        syncView(controller.getState());
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
         skin = resolve${names.pascal}Skin(nextSkin);
-        applySkinStyles();
+        syncView(controller.getState());
       },
       dispatch(command: ShellCommand): void {
-        ${dispatchBody}
+        if (!destroyed) {
+          controller.dispatch(command);
+        }
       },
       destroy(): void {
         if (destroyed) {
           return;
         }
         destroyed = true;
-        ${destroyExtra}actionButton.removeEventListener("click", handleButtonClick);
+        controller.destroy();
+        actionButton.removeEventListener("click", handleButtonClick);
+        if (stage.parentElement === context.container) {
+          context.container.removeChild(stage);
+        }
+      },
+    };
+  },
+};
+
+export {
+  DEFAULT_${names.upperSnake}_SKIN,
+  ${names.camel}Manifest,
+  resolve${names.pascal}Skin,
+  type ${names.pascal}SkinConfig,
+};
+`;
+  }
+
+  return `import type {
+  GameModule,
+  GameRuntime,
+  GameRuntimeContext,
+  ShellCommand,
+} from "@h5-games/contract";
+import {
+  bindSkinCssVars,
+  createScoreTimer,
+  type ScoreTimerSnapshot,
+} from "@h5-games/dom-kit";
+import {
+  DEFAULT_${names.upperSnake}_SKIN,
+  ${names.camel}Manifest,
+  resolve${names.pascal}Skin,
+  type ${names.pascal}SkinConfig,
+} from "./manifest.js";
+
+export const ${names.camel}Module: GameModule = {
+  manifest: ${names.camel}Manifest,
+  mount(context: GameRuntimeContext): GameRuntime {
+    const doc = context.container.ownerDocument;
+    let skin: ${names.pascal}SkinConfig = resolve${names.pascal}Skin(
+      context.snapshot.skin,
+    );
+    let muted = context.muted;
+    let destroyed = false;
+
+    const stage = doc.createElement("div");
+    stage.style.cssText =
+      "width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;box-sizing:border-box;border-radius:16px;color:#FFFFFF;text-align:center;";
+
+    const titleEl = doc.createElement("h2");
+    titleEl.style.cssText = "margin:0;font-size:24px;font-weight:700;";
+
+    const statusEl = doc.createElement("p");
+    statusEl.style.cssText = "margin:0;font-size:14px;opacity:0.9;";
+
+    const actionButton = doc.createElement("button");
+    actionButton.type = "button";
+    actionButton.style.cssText =
+      "border:2px solid transparent;border-radius:999px;padding:12px 28px;font-size:16px;font-weight:700;color:#FFFFFF;cursor:pointer;";
+
+    stage.appendChild(titleEl);
+    stage.appendChild(statusEl);
+    stage.appendChild(actionButton);
+    context.container.textContent = "";
+    context.container.appendChild(stage);
+
+    const syncView = (snap: ScoreTimerSnapshot): void => {
+      bindSkinCssVars(stage, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
+      stage.style.background = \`linear-gradient(180deg, \${skin.themeBgTop} 0%, \${skin.themeBgBottom} 100%)\`;
+      titleEl.textContent = skin.bannerText;
+      titleEl.style.color = skin.accentColor;
+      actionButton.style.backgroundColor = skin.themePrimary;
+      actionButton.style.borderColor = skin.accentColor;
+
+      if (snap.phase === "playing") {
+        actionButton.disabled = false;
+        actionButton.textContent = "点击加分 +10";
+        statusEl.textContent = \`得分 \${snap.score} · 剩余 \${(snap.remainingMs / 1000).toFixed(1)}s\`;
+      } else if (snap.phase === "ended") {
+        actionButton.disabled = true;
+        actionButton.textContent = skin.actionButtonText;
+        statusEl.textContent = \`本局结束，最终得分 \${snap.score}\`;
+      } else {
+        actionButton.disabled = false;
+        actionButton.textContent = skin.actionButtonText;
+        statusEl.textContent = muted ? "已静音 · 点击开始挑战" : "点击按钮开始计分挑战";
+      }
+    };
+
+    const timer = createScoreTimer({
+      durationSec: context.snapshot.rules.gameDurationSec ?? 15,
+      onEmit: (event) => {
+        if (!destroyed) {
+          context.emit(event);
+        }
+      },
+      onTick: (snap) => {
+        if (!destroyed) {
+          syncView(snap);
+        }
+      },
+    });
+
+    const handleButtonClick = (): void => {
+      const snap = timer.getSnapshot();
+      if (snap.phase === "paused") {
+        return;
+      }
+      if (snap.phase !== "playing") {
+        timer.start();
+        return;
+      }
+      timer.addScore(10, snap.combo + 1);
+      syncView(timer.getSnapshot());
+    };
+
+    actionButton.addEventListener("click", handleButtonClick);
+    syncView(timer.getSnapshot());
+
+    return {
+      start(): void {
+        timer.start();
+      },
+      pause(): void {
+        timer.pause();
+      },
+      resume(): void {
+        timer.resume();
+      },
+      reset(): void {
+        timer.reset();
+      },
+      setMuted(nextMuted: boolean): void {
+        muted = nextMuted;
+        syncView(timer.getSnapshot());
+      },
+      applySkin(nextSkin: Readonly<Record<string, string>>): void {
+        skin = resolve${names.pascal}Skin(nextSkin);
+        syncView(timer.getSnapshot());
+      },
+      dispatch(command: ShellCommand): void {
+        if (destroyed || command.kind !== "reveal_draw") {
+          return;
+        }
+        const label =
+          command.outcome.kind === "win"
+            ? command.outcome.record.prizeName
+            : command.outcome.prizeName;
+        statusEl.textContent = \`抽奖结果：\${label}\`;
+      },
+      destroy(): void {
+        if (destroyed) {
+          return;
+        }
+        destroyed = true;
+        timer.destroy();
+        actionButton.removeEventListener("click", handleButtonClick);
         if (stage.parentElement === context.container) {
           context.container.removeChild(stage);
         }
@@ -560,8 +581,10 @@ function buildCanvas2dIndexTs(params: {
       : "";
   const updateBody =
     mode === "lottery"
-      ? `        clockSec += dt;`
+      ? `        clockSec += dt;
+        particles.update(dt);`
       : `        clockSec += dt;
+        particles.update(dt);
         if (phase === "running") {
           elapsedSec = Math.min(durationSec, elapsedSec + dt);
           const remainingMs = Math.max(
@@ -569,7 +592,7 @@ function buildCanvas2dIndexTs(params: {
             Math.round((durationSec - elapsedSec) * 1000),
           );
           const elapsedMs = Math.round(elapsedSec * 1000);
-          if (elapsedSec - lastProgressSec >= 0.1 || remainingMs === 0) {
+          if (elapsedSec - lastProgressSec >= 0.2 || remainingMs === 0) {
             lastProgressSec = elapsedSec;
             context.emit({
               kind: "progress",
@@ -592,12 +615,13 @@ function buildCanvas2dIndexTs(params: {
 
   const triggerActionBody =
     mode === "lottery"
-      ? `    const triggerAction = (): void => {
+      ? `    const triggerAction = (x: number, y: number): void => {
       if (destroyed || phase === "awaiting_draw") {
         return;
       }
       void audio.unlock();
       audio.play("tick");
+      particles.burst({ x, y, count: 18, colors: [skin.accentColor, skin.themePrimary, "#FFFFFF"] });
       phase = "awaiting_draw";
       statusText = "正在揭晓结果...";
       context.emit({ kind: "draw_request", source: "wheel_spin" });
@@ -624,7 +648,7 @@ function buildCanvas2dIndexTs(params: {
       renderFrame();
     };
 
-    const triggerAction = (): void => {
+    const triggerAction = (x: number, y: number): void => {
       if (destroyed) {
         return;
       }
@@ -634,14 +658,18 @@ function buildCanvas2dIndexTs(params: {
       }
       void audio.unlock();
       taps += 1;
-      score += 10;
+      score = Math.min(2000, score + 10);
       audio.play("catch");
+      particles.burst({ x, y, count: 14, colors: [skin.accentColor, skin.themePrimary, "#FFFFFF"] });
       statusText = \`当前得分 \${score}\`;
       context.emit({ kind: "score", score, delta: 10, combo: taps });
       renderFrame();
     };`;
 
-  const canvasStartCall = mode === "lottery" ? "triggerAction();" : "startRound();";
+  const canvasStartCall =
+    mode === "lottery"
+      ? `triggerAction(${names.camel}Manifest.logicalWidth / 2, ${names.camel}Manifest.logicalHeight * 0.56);`
+      : "startRound();";
 
   const dispatchBody =
     mode === "lottery"
@@ -655,6 +683,13 @@ function buildCanvas2dIndexTs(params: {
               ? command.outcome.record.prizeName
               : command.outcome.prizeName;
           audio.play(command.outcome.kind === "win" ? "win" : "lose");
+          particles.burst({
+            x: ${names.camel}Manifest.logicalWidth / 2,
+            y: ${names.camel}Manifest.logicalHeight * 0.45,
+            count: 26,
+            colors: [skin.accentColor, skin.themePrimary, "#FFFFFF"],
+            shapes: ["star", "circle"],
+          });
           statusText = \`揭晓结果：\${label}\`;
           context.emit({ kind: "reveal_complete", prizeId: command.prizeId });
           renderFrame();
@@ -689,7 +724,10 @@ function buildCanvas2dIndexTs(params: {
   return `import {
   AudioController,
   FixedTimestepLoop,
-  ViewportScaler,
+  ParticleSystem,
+  createCanvasStage,
+  drawBackdrop,
+  drawRoundedRectPath,
 } from "@h5-games/canvas-kit";
 import type {
   GameModule,
@@ -709,34 +747,8 @@ type CanvasPhase = "idle" | "running" | "awaiting_draw" | "finished";
 export const ${names.camel}Module: GameModule = {
   manifest: ${names.camel}Manifest,
   mount(context: GameRuntimeContext): GameRuntime {
-    const doc = context.container.ownerDocument;
-    const win = doc.defaultView;
-    if (
-      context.container.style.position === "" ||
-      context.container.style.position === "static"
-    ) {
-      context.container.style.position = "relative";
-    }
-
-    const canvas = doc.createElement("canvas");
-    canvas.style.position = "absolute";
-    canvas.style.inset = "0";
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    canvas.style.touchAction = "manipulation";
-    canvas.setAttribute("aria-label", ${names.camel}Manifest.name);
-
-    context.container.innerHTML = "";
-    context.container.appendChild(canvas);
-
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({
-      logicalWidth: ${names.camel}Manifest.logicalWidth,
-      logicalHeight: ${names.camel}Manifest.logicalHeight,
-      fit: "contain",
-    });
     const audio = new AudioController({ muted: context.muted });
+    const particles = new ParticleSystem({ maxParticles: 90 });
 
 ${durationLine}    let skin: ${names.pascal}SkinConfig = resolve${names.pascal}Skin(
       context.snapshot.skin,
@@ -745,44 +757,36 @@ ${durationLine}    let skin: ${names.pascal}SkinConfig = resolve${names.pascal}S
     let statusText = "点击画布开始互动";
     let clockSec = 0;
 ${extraVars}    let destroyed = false;
-    let lastMeasuredWidth = 0;
-    let lastMeasuredHeight = 0;
-    let lastMeasuredDpr = 0;
 
-    const syncCanvasSize = (): void => {
-      if (!ctx || destroyed) {
-        return;
-      }
-      const rect = context.container.getBoundingClientRect();
-      const width = Math.round(rect.width > 0 ? rect.width : 375);
-      const height = Math.round(rect.height > 0 ? rect.height : 560);
-      const dpr =
-        win && Number.isFinite(win.devicePixelRatio) ? win.devicePixelRatio : 1;
-      if (
-        width === lastMeasuredWidth &&
-        height === lastMeasuredHeight &&
-        dpr === lastMeasuredDpr
-      ) {
-        return;
-      }
-      lastMeasuredWidth = width;
-      lastMeasuredHeight = height;
-      lastMeasuredDpr = dpr;
-      scaler.applyToCanvas(canvas, ctx, width, height, dpr);
-    };
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: ${names.camel}Manifest.logicalWidth,
+      logicalHeight: ${names.camel}Manifest.logicalHeight,
+      fit: "contain",
+      ariaLabel: ${names.camel}Manifest.name,
+      onResize: () => {
+        renderFrame();
+      },
+      onPointerUp: (point) => {
+        triggerAction(point.x, point.y);
+      },
+    });
 
     const renderFrame = (): void => {
+      const ctx = stage.ctx;
       if (!ctx || destroyed) {
         return;
       }
+      stage.applyTransform();
       const width = ${names.camel}Manifest.logicalWidth;
       const height = ${names.camel}Manifest.logicalHeight;
 
-      const gradient = ctx.createLinearGradient(0, 0, 0, height);
-      gradient.addColorStop(0, skin.themeBgTop);
-      gradient.addColorStop(1, skin.themeBgBottom);
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, width, height);
+      drawBackdrop(ctx, {
+        width,
+        height,
+        topColor: skin.themeBgTop,
+        bottomColor: skin.themeBgBottom,
+      });
 
       const pulse = 1 + Math.sin(clockSec * 3) * 0.03;
       const btnWidth = 280 * pulse;
@@ -800,15 +804,18 @@ ${extraVars}    let destroyed = false;
       ctx.font = "500 28px sans-serif";
       ctx.fillText(statusText, width / 2, height * 0.4);
 
+      drawRoundedRectPath(ctx, btnX, btnY, btnWidth, btnHeight, 42);
       ctx.fillStyle = skin.themePrimary;
-      ctx.fillRect(btnX, btnY, btnWidth, btnHeight);
+      ctx.fill();
       ctx.strokeStyle = skin.accentColor;
       ctx.lineWidth = 4;
-      ctx.strokeRect(btnX, btnY, btnWidth, btnHeight);
+      ctx.stroke();
 
       ctx.fillStyle = "#FFFFFF";
       ctx.font = "700 30px sans-serif";
       ctx.fillText(skin.actionButtonText, width / 2, btnY + btnHeight / 2);
+
+      particles.render(ctx);
     };
 
     const loop = new FixedTimestepLoop({
@@ -822,22 +829,6 @@ ${updateBody}
 
 ${triggerActionBody}
 
-    const handlePointerUp = (): void => {
-      triggerAction();
-    };
-
-    canvas.addEventListener("pointerup", handlePointerUp);
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      resizeObserver = new ResizeObserver(() => {
-        syncCanvasSize();
-        renderFrame();
-      });
-      resizeObserver.observe(context.container);
-    }
-
-    syncCanvasSize();
     renderFrame();
     loop.start();
 
@@ -854,6 +845,7 @@ ${triggerActionBody}
       reset(): void {
         phase = "idle";
         statusText = "点击画布开始互动";
+        particles.clear();
 ${resetExtra}        renderFrame();
       },
       setMuted(muted: boolean): void {
@@ -872,12 +864,9 @@ ${dispatchBody}
         }
         destroyed = true;
         loop.destroy();
-        resizeObserver?.disconnect();
-        canvas.removeEventListener("pointerup", handlePointerUp);
+        particles.clear();
+        stage.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) {
-          context.container.removeChild(canvas);
-        }
       },
     };
   },

@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import ts from "typescript";
-import { z } from "@h5-games/contract";
+import { z, type GameEngineTier } from "@h5-games/contract";
 import { pathExists, toPosixRelative } from "./fs-utils.js";
 import type { LoadedEngineManifest } from "./manifest-loader.js";
 import type { ValidationErrorCode, ValidationIssue } from "./types.js";
@@ -10,6 +10,17 @@ const FORBIDDEN_GAME_PACKAGES = [
   "@h5-games/shell",
   "@h5-games/host-bridge",
   "@h5-games/api",
+] as const;
+
+const STANDARD_ALLOWED_GAME_PACKAGES = [
+  "@h5-games/contract",
+  "@h5-games/canvas-kit",
+  "@h5-games/dom-kit",
+] as const;
+
+const HEAVY_ONLY_GAME_PACKAGES = [
+  "@h5-games/physics-2d",
+  "pixi.js",
 ] as const;
 
 export const LEGACY_SKIN_KEYS: ReadonlySet<string> = new Set([
@@ -27,10 +38,64 @@ const GLOBAL_NETWORK_RECEIVERS: ReadonlySet<string> = new Set([
   "self",
 ]);
 
-function isForbiddenGamePackage(specifier: string): boolean {
-  return FORBIDDEN_GAME_PACKAGES.some(
+function matchesPackageList(
+  specifier: string,
+  packages: readonly string[],
+): boolean {
+  return packages.some(
     (pkg) => specifier === pkg || specifier.startsWith(`${pkg}/`),
   );
+}
+
+function isForbiddenGamePackage(specifier: string): boolean {
+  return matchesPackageList(specifier, FORBIDDEN_GAME_PACKAGES);
+}
+
+function isRelativeImport(specifier: string): boolean {
+  return specifier.startsWith("./") || specifier.startsWith("../") || specifier === "." || specifier === "..";
+}
+
+function validateGameImportSpecifier(params: {
+  readonly specifier: string;
+  readonly tier: GameEngineTier;
+  readonly file: string;
+  readonly line: number;
+  readonly errors: ValidationIssue<ValidationErrorCode>[];
+}): void {
+  const { specifier, tier, file, line, errors } = params;
+  if (isRelativeImport(specifier)) {
+    return;
+  }
+  if (isForbiddenGamePackage(specifier)) {
+    errors.push({
+      code: "FORBIDDEN_GAME_IMPORT",
+      file,
+      path: `L${line}`,
+      message: `Game packages must not import "${specifier}". Communicate via GameRuntimeContext.emit and ShellCommand from @h5-games/contract.`,
+    });
+    return;
+  }
+  if (matchesPackageList(specifier, STANDARD_ALLOWED_GAME_PACKAGES)) {
+    return;
+  }
+  if (matchesPackageList(specifier, HEAVY_ONLY_GAME_PACKAGES)) {
+    if (tier === "heavy") {
+      return;
+    }
+    errors.push({
+      code: "UNAUTHORIZED_GAME_DEPENDENCY",
+      file,
+      path: `L${line}`,
+      message: `Dependency "${specifier}" is restricted to L3 heavy engines. Declare tier: "heavy" in src/manifest.ts or remove this import.`,
+    });
+    return;
+  }
+  errors.push({
+    code: "UNAUTHORIZED_GAME_DEPENDENCY",
+    file,
+    path: `L${line}`,
+    message: `Game packages may only import from ${STANDARD_ALLOWED_GAME_PACKAGES.join(", ")} (plus ${HEAVY_ONLY_GAME_PACKAGES.join(", ")} when tier is "heavy"). Found "${specifier}".`,
+  });
 }
 
 async function collectTsFilesRecursive(dirPath: string): Promise<string[]> {
@@ -76,7 +141,54 @@ function isSkinExpression(expr: ts.Expression): boolean {
   return false;
 }
 
-function inspectGameSourceFile(params: {
+function isPureResolveSkinCall(expr: ts.Expression): boolean {
+  if (!ts.isCallExpression(expr)) {
+    return false;
+  }
+  if (ts.isIdentifier(expr.expression)) {
+    return /^resolve.*Skin$/i.test(expr.expression.text);
+  }
+  return false;
+}
+
+function hasEffectiveSkinEffect(body: ts.ConciseBody): boolean {
+  if (!ts.isBlock(body)) {
+    return !isPureResolveSkinCall(body);
+  }
+  if (body.statements.length === 0) {
+    return false;
+  }
+  if (
+    body.statements.length === 1 &&
+    ts.isExpressionStatement(body.statements[0]!) &&
+    isPureResolveSkinCall(body.statements[0]!.expression)
+  ) {
+    return false;
+  }
+
+  let hasSideEffect = false;
+  const scan = (node: ts.Node): void => {
+    if (hasSideEffect) {
+      return;
+    }
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+    ) {
+      hasSideEffect = true;
+      return;
+    }
+    if (ts.isCallExpression(node) && !isPureResolveSkinCall(node)) {
+      hasSideEffect = true;
+      return;
+    }
+    ts.forEachChild(node, scan);
+  };
+  scan(body);
+  return hasSideEffect;
+}
+
+function inspectApplySkinBehavior(params: {
   readonly file: string;
   readonly sourceFile: ts.SourceFile;
   readonly errors: ValidationIssue<ValidationErrorCode>[];
@@ -85,19 +197,64 @@ function inspectGameSourceFile(params: {
 
   const visit = (node: ts.Node): void => {
     if (
+      ts.isMethodDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === "applySkin" &&
+      node.body !== undefined
+    ) {
+      if (!hasEffectiveSkinEffect(node.body)) {
+        errors.push({
+          code: "NOOP_APPLY_SKIN",
+          file,
+          path: `L${getLineNumber(sourceFile, node)}`,
+          message:
+            "applySkin() must update runtime skin state and re-render DOM/canvas visuals instead of being a no-op.",
+        });
+      }
+    } else if (
+      ts.isPropertyAssignment(node) &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === "applySkin" &&
+      (ts.isArrowFunction(node.initializer) ||
+        ts.isFunctionExpression(node.initializer))
+    ) {
+      if (!hasEffectiveSkinEffect(node.initializer.body)) {
+        errors.push({
+          code: "NOOP_APPLY_SKIN",
+          file,
+          path: `L${getLineNumber(sourceFile, node)}`,
+          message:
+            "applySkin() must update runtime skin state and re-render DOM/canvas visuals instead of being a no-op.",
+        });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+
+  visit(sourceFile);
+}
+
+function inspectGameSourceFile(params: {
+  readonly file: string;
+  readonly tier: GameEngineTier;
+  readonly sourceFile: ts.SourceFile;
+  readonly errors: ValidationIssue<ValidationErrorCode>[];
+}): void {
+  const { file, tier, sourceFile, errors } = params;
+
+  const visit = (node: ts.Node): void => {
+    if (
       (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
       node.moduleSpecifier !== undefined &&
       ts.isStringLiteral(node.moduleSpecifier)
     ) {
-      const specifier = node.moduleSpecifier.text;
-      if (isForbiddenGamePackage(specifier)) {
-        errors.push({
-          code: "FORBIDDEN_GAME_IMPORT",
-          file,
-          path: `L${getLineNumber(sourceFile, node)}`,
-          message: `Game packages must not import "${specifier}". Communicate via GameRuntimeContext.emit and ShellCommand from @h5-games/contract.`,
-        });
-      }
+      validateGameImportSpecifier({
+        specifier: node.moduleSpecifier.text,
+        tier,
+        file,
+        line: getLineNumber(sourceFile, node),
+        errors,
+      });
     }
 
     if (ts.isCallExpression(node)) {
@@ -107,14 +264,13 @@ function inspectGameSourceFile(params: {
       ) {
         const firstArg = node.arguments[0];
         if (firstArg !== undefined && ts.isStringLiteral(firstArg)) {
-          if (isForbiddenGamePackage(firstArg.text)) {
-            errors.push({
-              code: "FORBIDDEN_GAME_IMPORT",
-              file,
-              path: `L${getLineNumber(sourceFile, node)}`,
-              message: `Game packages must not import "${firstArg.text}". Communicate via GameRuntimeContext.emit and ShellCommand from @h5-games/contract.`,
-            });
-          }
+          validateGameImportSpecifier({
+            specifier: firstArg.text,
+            tier,
+            file,
+            line: getLineNumber(sourceFile, node),
+            errors,
+          });
         }
       }
 
@@ -255,6 +411,7 @@ export async function runArchitectureBoundaryChecks(params: {
   const errors: ValidationIssue<ValidationErrorCode>[] = [];
 
   for (const loaded of params.manifests) {
+    const tier: GameEngineTier = loaded.manifest.tier ?? "standard";
     const gameSrcDir = path.join(
       params.root,
       "packages",
@@ -273,8 +430,9 @@ export async function runArchitectureBoundaryChecks(params: {
         filePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
       );
       const file = toPosixRelative(params.root, filePath);
-      inspectGameSourceFile({ file, sourceFile, errors });
+      inspectGameSourceFile({ file, tier, sourceFile, errors });
       inspectLegacySkinUsage({ file, sourceFile, errors });
+      inspectApplySkinBehavior({ file, sourceFile, errors });
     }
   }
 

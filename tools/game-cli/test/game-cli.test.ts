@@ -48,6 +48,8 @@ const SHARED_TYPECHECK_OPTIONS: ts.CompilerOptions = {
   paths: {
     "@h5-games/contract": ["packages/contract/src/index.ts"],
     "@h5-games/canvas-kit": ["packages/canvas-kit/src/index.ts"],
+    "@h5-games/dom-kit": ["packages/dom-kit/src/index.ts"],
+    "@h5-games/physics-2d": ["packages/physics-2d/src/index.ts"],
     zod: ["packages/contract/node_modules/zod/index.d.ts"],
   },
 };
@@ -167,6 +169,7 @@ describe("new-game command", () => {
     expect(pkg.type).toBe("module");
     expect(pkg.exports["."].default).toBe("./src/index.ts");
     expect(pkg.dependencies["@h5-games/contract"]).toBe("workspace:*");
+    expect(pkg.dependencies["@h5-games/dom-kit"]).toBe("workspace:*");
     expect(pkg.dependencies["@h5-games/canvas-kit"]).toBeUndefined();
 
     const manifestSource = await readFile(
@@ -246,6 +249,9 @@ describe("new-game command", () => {
       "utf8",
     );
     expect(indexSource).toContain("@h5-games/canvas-kit");
+    expect(indexSource).toContain("createCanvasStage");
+    expect(indexSource).toContain("drawBackdrop");
+    expect(indexSource).toContain("ParticleSystem");
     expect(indexSource).not.toMatch(/\bas\s+/);
     expect(indexSource).not.toMatch(/:\s*any\b/);
 
@@ -803,6 +809,157 @@ describe("validate command", () => {
           file: "apps/h5-player/package.json",
           path: "dependencies.@h5-games/game-rogue-game",
         }),
+      ]),
+    );
+  });
+
+  it("enforces dependency allowlist, heavy tier gating, noop applySkin detection, and tiered chunk budgets", async () => {
+    const root = createTempWorkspace();
+    const game = await runNewGame({
+      id: "guard-test",
+      name: "护栏验证引擎",
+      mode: "score",
+      renderer: "dom",
+      root,
+    });
+    expect(game.ok).toBe(true);
+
+    const indexPath = path.join(
+      root,
+      "packages",
+      "games",
+      "guard-test",
+      "src",
+      "index.ts",
+    );
+    await writeFile(
+      indexPath,
+      [
+        `import { createPhysicsWorld2D } from "@h5-games/physics-2d";`,
+        `import Phaser from "phaser";`,
+        `import { resolveGuardTestSkin } from "./manifest.js";`,
+        `export const refs = [createPhysicsWorld2D, Phaser];`,
+        `export const badRuntime = {`,
+        `  applySkin: (s: Readonly<Record<string, string>>) => { resolveGuardTestSkin(s); },`,
+        `};`,
+      ].join("\n"),
+      "utf8",
+    );
+
+    const failReport = await runValidate({ root });
+    expect(failReport.ok).toBe(false);
+    expect(failReport.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "UNAUTHORIZED_GAME_DEPENDENCY",
+          file: "packages/games/guard-test/src/index.ts",
+          message: expect.stringContaining("@h5-games/physics-2d"),
+        }),
+        expect.objectContaining({
+          code: "UNAUTHORIZED_GAME_DEPENDENCY",
+          file: "packages/games/guard-test/src/index.ts",
+          message: expect.stringContaining("phaser"),
+        }),
+        expect.objectContaining({
+          code: "NOOP_APPLY_SKIN",
+          file: "packages/games/guard-test/src/index.ts",
+        }),
+      ]),
+    );
+
+    const manifestPath = path.join(
+      root,
+      "packages",
+      "games",
+      "guard-test",
+      "src",
+      "manifest.ts",
+    );
+    const manifestSource = await readFile(manifestPath, "utf8");
+    await writeFile(
+      manifestPath,
+      manifestSource.replace(`mode: "score",`, `mode: "score",\n    tier: "heavy",`),
+      "utf8",
+    );
+    await writeFile(
+      indexPath,
+      [
+        `import { createPhysicsWorld2D } from "@h5-games/physics-2d";`,
+        `import { resolveGuardTestSkin } from "./manifest.js";`,
+        `export const refs = [createPhysicsWorld2D];`,
+        `let currentSkin = resolveGuardTestSkin({});`,
+        `export const okRuntime = {`,
+        `  applySkin(s: Readonly<Record<string, string>>) { currentSkin = resolveGuardTestSkin(s); },`,
+        `};`,
+        `export const getSkin = () => currentSkin;`,
+      ].join("\n"),
+      "utf8",
+    );
+
+    const distDir = path.join(root, "apps", "h5-player", "dist");
+    const assetsDir = path.join(distDir, "assets");
+    const viteDir = path.join(distDir, ".vite");
+    await mkdir(assetsDir, { recursive: true });
+    await mkdir(viteDir, { recursive: true });
+
+    let state = 19;
+    const makeNoise = (len: number): string => {
+      let out = "";
+      for (let i = 0; i < len; i += 1) {
+        state = (state * 1664525 + 1013904223) >>> 0;
+        out += String.fromCharCode(65 + (state % 26));
+      }
+      return out;
+    };
+
+    await writeFile(path.join(assetsDir, "player.js"), `export const a=1;\n`, "utf8");
+    await writeFile(path.join(assetsDir, "workbench.js"), `export const wb="${makeNoise(12000)}";\n`, "utf8");
+    await writeFile(path.join(assetsDir, "guard-heavy.js"), `export const g="${makeNoise(35000)}";\n`, "utf8");
+    await writeFile(
+      path.join(viteDir, "manifest.json"),
+      JSON.stringify({
+        "index.html": {
+          file: "assets/player.js",
+          src: "index.html",
+          isEntry: true,
+          dynamicImports: ["../../packages/games/guard-test/src/index.ts"],
+        },
+        "workbench.html": {
+          file: "assets/workbench.js",
+          src: "workbench.html",
+          isEntry: true,
+        },
+        "../../packages/games/guard-test/src/index.ts": {
+          file: "assets/guard-heavy.js",
+          src: "../../packages/games/guard-test/src/index.ts",
+          isDynamicEntry: true,
+        },
+      }),
+      "utf8",
+    );
+
+    const heavyPass = await runValidate({
+      root,
+      checkBudget: true,
+      maxStandardEngineGzipKb: 10,
+      maxHeavyEngineGzipKb: 60,
+      maxWorkbenchJsGzipKb: 30,
+    });
+    expect(heavyPass.ok).toBe(true);
+    expect(heavyPass.budget?.lazyEngines[0]?.tier).toBe("heavy");
+
+    const wbAndChunkFail = await runValidate({
+      root,
+      checkBudget: true,
+      maxStandardEngineGzipKb: 10,
+      maxHeavyEngineGzipKb: 10,
+      maxWorkbenchJsGzipKb: 2,
+    });
+    expect(wbAndChunkFail.ok).toBe(false);
+    expect(wbAndChunkFail.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: "WORKBENCH_BUDGET_EXCEEDED" }),
+        expect.objectContaining({ code: "ENGINE_CHUNK_BUDGET_EXCEEDED" }),
       ]),
     );
   });
