@@ -1,0 +1,83 @@
+{
+  "activityId": "act-flip-card",
+  "title": "好运翻牌 · 翻出隐藏大奖",
+  "subtitle": "国潮3D福牌任你挑选，轻点翻面揭晓专属礼遇",
+  "engineId": "flip-card",
+  "status": "active",
+  "startsAt": "2025-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0D9488",
+    "accentColor": "#F59E0B",
+    "themeBgTop": "#0F3D3E",
+    "themeBgBottom": "#091A22",
+    "cardFrontBg": "#FFFBEB",
+    "centerButtonText": "随机翻一张",
+    "bgImage": "/assets/nano-banana/flip-card-table-bg.jpg",
+    "cardBackImage": "/assets/nano-banana/flip-card-back.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "点击任意一张国潮福牌或点击底部随机翻牌按钮即可开奖，每日享 5 次翻牌机会。",
+      "奖品由服务端实时权威发放，中奖兑换码支持线下核销台一次性核销。"
+    ]
+  },
+  "share": {
+    "title": "好运翻牌 · 翻出隐藏大奖",
+    "description": "六张国潮幸运福牌等你翻开，香薰礼盒、电影双人票与霸王茶姬券藏在其中！",
+    "imageUrl": "/assets/saas/cover-flip-card.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "prize-flip-aroma",
+      "kind": "lead_capture",
+      "name": "轻奢翡翠香薰礼盒",
+      "imageUrl": "/assets/nano-banana/prize-aroma.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "prize-flip-cinema",
+      "kind": "redeem_code",
+      "name": "VIP双人电影通兑码",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 22,
+      "totalStock": 25,
+      "instructions": "凭兑换码到合作影院或线上票务页兑换双人票",
+      "expiresAt": "2027-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "prize-flip-tea",
+      "kind": "redeem_code",
+      "name": "国风原叶奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 28,
+      "totalStock": 35,
+      "instructions": "到合作门店出示兑换码领取国风茶饮一杯",
+      "expiresAt": "2027-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "prize-flip-voucher20",
+      "kind": "redeem_code",
+      "name": "20元满减抵用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 18,
+      "totalStock": 40,
+      "instructions": "下单满60元立减20元",
+      "expiresAt": "2027-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "prize-flip-miss",
+      "kind": "none",
+      "name": "好运常伴",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 22
+    }
+  ],
+  "engineParams": {
+    "cardCount": 6,
+    "flipDurationMs": 950
+  }
+}
