@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIdSchema, type ActivityId } from "@h5-games/contract";
 import { createHostBridge } from "@h5-games/host-bridge";
 import {
-  ActivityShell,
   createGameApiClient,
   isGameApiError,
 } from "@h5-games/shell";
 import { playerEngineRegistry } from "virtual:h5-player-engines";
+import { GamePageHost } from "./pages/GamePageHost.js";
 import "./player.css";
 
 function readActivityIdFromUrl(): ActivityId | null {
@@ -85,7 +85,7 @@ export function PlayerApp() {
   }
 
   return (
-    <ActivityShell
+    <GamePageHost
       key={activityId}
       activityId={activityId}
       registry={playerEngineRegistry}

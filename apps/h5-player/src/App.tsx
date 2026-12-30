@@ -7,12 +7,12 @@ import {
 } from "@h5-games/contract";
 import { createHostBridge } from "@h5-games/host-bridge";
 import {
-  ActivityShell,
   buildParticipantHeaders,
   createGameApiClient,
   isGameApiError,
 } from "@h5-games/shell";
 import { workbenchEngineRegistry } from "virtual:h5-workbench-engines";
+import { GamePageHost } from "./pages/GamePageHost.js";
 import { ActivityGallery } from "./components/ActivityGallery.js";
 import { CustomerCasesPage } from "./components/CustomerCasesPage.js";
 import { MarketingHome } from "./components/MarketingHome.js";
@@ -342,11 +342,13 @@ export function App() {
 
                 <div className="saas-player-stage-row">
                   <div className="saas-phone-wrap">
-                    <ActivityShell
+                    <GamePageHost
                       key={selectedActivityId}
                       activityId={selectedActivityId}
+                      engineId={activeSummary?.engineId}
                       registry={registry}
                       hostBridge={hostBridge}
+                      embedded
                       onBack={handleBackToGallery}
                       onSkinChange={setActiveSkin}
                     />

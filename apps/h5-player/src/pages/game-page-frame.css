@@ -1,0 +1,286 @@
+.gpf-viewport {
+  position: relative;
+  width: 100%;
+  min-height: 100dvh;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  overflow: hidden;
+  background: #0c060c;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", sans-serif;
+}
+
+.gpf-viewport-embedded {
+  min-height: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.gpf-ambient-backdrop {
+  position: fixed;
+  inset: -32px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(28px) saturate(1.25) brightness(0.5);
+  transform: scale(1.08);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.gpf-ambient-scrim {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 35%,
+    rgba(15, 23, 42, 0.25) 0%,
+    rgba(6, 8, 18, 0.78) 100%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+.gpf-stage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 430px;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #fffbeb;
+  background-color: var(--gp-bg-bottom, #240808);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+}
+
+.gpf-viewport-embedded .gpf-stage {
+  max-width: none;
+  min-height: 100%;
+  height: 100%;
+  box-shadow: none;
+  border-radius: inherit;
+}
+
+@media (max-width: 480px) {
+  .gpf-stage {
+    max-width: none;
+    box-shadow: none;
+  }
+}
+
+.gpf-state-overlay {
+  position: relative;
+  z-index: 12;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px 24px;
+  text-align: center;
+  background: rgba(10, 8, 18, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+.gpf-state-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #fffbeb;
+}
+
+.gpf-state-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #fde68a;
+}
+
+/* Shared marquee ticker utilities used across bespoke pages */
+.gpf-marquee {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(15, 10, 20, 0.52);
+  border: 1px solid rgba(255, 224, 130, 0.36);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+}
+
+.gpf-marquee-icon {
+  flex-shrink: 0;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.gpf-marquee-viewport {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.gpf-marquee-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 28px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fef3c7;
+  animation: gpf-marquee-scroll 22s linear infinite;
+}
+
+.gpf-marquee-item {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+@keyframes gpf-marquee-scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.gpf-back-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 10, 24, 0.48);
+  color: #fffbeb;
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  backdrop-filter: blur(6px);
+}
+
+.gpf-back-btn:hover {
+  background: rgba(15, 10, 24, 0.68);
+}
+
+.gpf-settling-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 10, 22, 0.62);
+  backdrop-filter: blur(6px);
+  padding: 20px;
+}
+
+.gpf-settling-card {
+  width: 100%;
+  max-width: 260px;
+  padding: 24px 20px;
+  border-radius: 20px;
+  background: rgba(20, 14, 34, 0.92);
+  border: 1.5px solid rgba(255, 214, 102, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  color: #fef3c7;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Fallback generic stage styling */
+.gpf-fallback-screen {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 16px;
+}
+
+.gpf-fallback-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gpf-fallback-cluster {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gpf-fallback-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(15, 10, 24, 0.56);
+  border: 1px solid rgba(255, 214, 102, 0.35);
+  color: #fef3c7;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.gpf-fallback-hero {
+  text-align: center;
+  padding: 4px 8px;
+}
+
+.gpf-fallback-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 900;
+  color: #fffbeb;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+
+.gpf-fallback-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #fde68a;
+}
+
+.gpf-fallback-stage-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gpf-fallback-stage-host {
+  width: 100%;
+  height: 100%;
+  min-height: 300px;
+}
+
+.gpf-fallback-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gpf-fallback-links {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
