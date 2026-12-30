@@ -51,6 +51,26 @@ import { towerStackManifest } from "@h5-games/game-tower-stack/manifest";
 import { treasureChestManifest } from "@h5-games/game-treasure-chest/manifest";
 import { whackMoleManifest } from "@h5-games/game-whack-mole/manifest";
 import { wishTreeManifest } from "@h5-games/game-wish-tree/manifest";
+import { baseballHomerunManifest } from "@h5-games/game-baseball-homerun/manifest";
+import { billiardsShotManifest } from "@h5-games/game-billiards-shot/manifest";
+import { burgerStackManifest } from "@h5-games/game-burger-stack/manifest";
+import { capsuleVendingManifest } from "@h5-games/game-capsule-vending/manifest";
+import { catCafeManifest } from "@h5-games/game-cat-cafe/manifest";
+import { coffeeLatteManifest } from "@h5-games/game-coffee-latte/manifest";
+import { colorFloodManifest } from "@h5-games/game-color-flood/manifest";
+import { fortuneCookieManifest } from "@h5-games/game-fortune-cookie/manifest";
+import { mazeRunnerManifest } from "@h5-games/game-maze-runner/manifest";
+import { melonMergeManifest } from "@h5-games/game-melon-merge/manifest";
+import { nonogramPicManifest } from "@h5-games/game-nonogram-pic/manifest";
+import { pearlOysterManifest } from "@h5-games/game-pearl-oyster/manifest";
+import { pingpongRallyManifest } from "@h5-games/game-pingpong-rally/manifest";
+import { pipeConnectManifest } from "@h5-games/game-pipe-connect/manifest";
+import { pizzaSliceManifest } from "@h5-games/game-pizza-slice/manifest";
+import { rhythmDrumManifest } from "@h5-games/game-rhythm-drum/manifest";
+import { skateboardJumpManifest } from "@h5-games/game-skateboard-jump/manifest";
+import { snowGlobeManifest } from "@h5-games/game-snow-globe/manifest";
+import { sudokuMiniManifest } from "@h5-games/game-sudoku-mini/manifest";
+import { vinylSpinManifest } from "@h5-games/game-vinyl-spin/manifest";
 import { createHostBridge } from "@h5-games/host-bridge";
 import { createGameApiClient, type ActivityControllerHandle } from "@h5-games/shell";
 import { resolveSkinPresetsForEngine } from "../src/components/SkinPreviewDrawer.js";
@@ -71,6 +91,13 @@ import QuizPage from "../src/pages/quiz/index.js";
 import SlidingPuzzlePage from "../src/pages/sliding-puzzle/index.js";
 import SpotOddPage from "../src/pages/spot-odd/index.js";
 import WhackMolePage from "../src/pages/whack-mole/index.js";
+import CoffeeLattePage from "../src/pages/coffee-latte/index.js";
+import CatCafePage from "../src/pages/cat-cafe/index.js";
+import SudokuMiniPage from "../src/pages/sudoku-mini/index.js";
+import NonogramPicPage from "../src/pages/nonogram-pic/index.js";
+import MazeRunnerPage from "../src/pages/maze-runner/index.js";
+import PipeConnectPage from "../src/pages/pipe-connect/index.js";
+import ColorFloodPage from "../src/pages/color-flood/index.js";
 
 function makeReadyController(
   engineId: string,
@@ -214,6 +241,26 @@ describe("review fix regressions", () => {
       { id: "color-stroop", manifest: colorStroopManifest },
       { id: "math-blitz", manifest: mathBlitzManifest },
       { id: "lucky-guess", manifest: luckyGuessManifest },
+      { id: "fortune-cookie", manifest: fortuneCookieManifest },
+      { id: "capsule-vending", manifest: capsuleVendingManifest },
+      { id: "pearl-oyster", manifest: pearlOysterManifest },
+      { id: "vinyl-spin", manifest: vinylSpinManifest },
+      { id: "snow-globe", manifest: snowGlobeManifest },
+      { id: "billiards-shot", manifest: billiardsShotManifest },
+      { id: "skateboard-jump", manifest: skateboardJumpManifest },
+      { id: "pingpong-rally", manifest: pingpongRallyManifest },
+      { id: "melon-merge", manifest: melonMergeManifest },
+      { id: "baseball-homerun", manifest: baseballHomerunManifest },
+      { id: "burger-stack", manifest: burgerStackManifest },
+      { id: "coffee-latte", manifest: coffeeLatteManifest },
+      { id: "pizza-slice", manifest: pizzaSliceManifest },
+      { id: "rhythm-drum", manifest: rhythmDrumManifest },
+      { id: "cat-cafe", manifest: catCafeManifest },
+      { id: "sudoku-mini", manifest: sudokuMiniManifest },
+      { id: "nonogram-pic", manifest: nonogramPicManifest },
+      { id: "maze-runner", manifest: mazeRunnerManifest },
+      { id: "pipe-connect", manifest: pipeConnectManifest },
+      { id: "color-flood", manifest: colorFloodManifest },
     ] as const;
 
     for (const { id, manifest } of cases) {
@@ -368,6 +415,69 @@ describe("review fix regressions", () => {
         engineId: "lucky-guess",
         title: "趣味猜大小",
       },
+      {
+        cssPath: "src/pages/coffee-latte/coffee-latte.css",
+        hiddenSelector: /\.gp-cl2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-cl2-runtime-wrap gp-cl2-runtime-hidden"',
+        Component: CoffeeLattePage,
+        activityId: "act-coffee-latte",
+        engineId: "coffee-latte",
+        title: "咖啡拉花大师",
+      },
+      {
+        cssPath: "src/pages/cat-cafe/cat-cafe.css",
+        hiddenSelector: /\.gp-cc2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-cc2-runtime-wrap gp-cc2-runtime-hidden"',
+        Component: CatCafePage,
+        activityId: "act-cat-cafe",
+        engineId: "cat-cafe",
+        title: "喵星甜品屋",
+      },
+      {
+        cssPath: "src/pages/sudoku-mini/sudoku-mini.css",
+        hiddenSelector: /\.gp-su2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-su2-runtime-wrap gp-su2-runtime-hidden"',
+        Component: SudokuMiniPage,
+        activityId: "act-sudoku-mini",
+        engineId: "sudoku-mini",
+        title: "极速迷你数独",
+      },
+      {
+        cssPath: "src/pages/nonogram-pic/nonogram-pic.css",
+        hiddenSelector: /\.gp-ng2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-ng2-runtime-wrap gp-ng2-runtime-hidden"',
+        Component: NonogramPicPage,
+        activityId: "act-nonogram-pic",
+        engineId: "nonogram-pic",
+        title: "像素绘图数织",
+      },
+      {
+        cssPath: "src/pages/maze-runner/maze-runner.css",
+        hiddenSelector: /\.gp-mr2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-mr2-runtime-wrap gp-mr2-runtime-hidden"',
+        Component: MazeRunnerPage,
+        activityId: "act-maze-runner",
+        engineId: "maze-runner",
+        title: "霓虹迷宫逃脱",
+      },
+      {
+        cssPath: "src/pages/pipe-connect/pipe-connect.css",
+        hiddenSelector: /\.gp-pc2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-pc2-runtime-wrap gp-pc2-runtime-hidden"',
+        Component: PipeConnectPage,
+        activityId: "act-pipe-connect",
+        engineId: "pipe-connect",
+        title: "光路管道接通",
+      },
+      {
+        cssPath: "src/pages/color-flood/color-flood.css",
+        hiddenSelector: /\.gp-cf2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-cf2-runtime-wrap gp-cf2-runtime-hidden"',
+        Component: ColorFloodPage,
+        activityId: "act-color-flood",
+        engineId: "color-flood",
+        title: "色彩漫延领主",
+      },
     ] as const;
 
     for (const entry of domScorePages) {
@@ -400,7 +510,7 @@ describe("review fix regressions", () => {
     expect(html).toContain('data-testid="leaderboard-btn"');
   });
 
-  it("renders dynamic 78-engine copy on MarketingHome without stale 5-engine text", () => {
+  it("renders dynamic 98-engine copy on MarketingHome without stale 5-engine text", () => {
     const html = renderToStaticMarkup(
       createElement(MarketingHome, {
         activities: [],
@@ -408,8 +518,8 @@ describe("review fix regressions", () => {
         onSelectActivity: () => {},
       }),
     );
-    expect(html).toContain("78 大自研互动游戏引擎");
-    expect(html).toContain("78 大引擎即选即用");
+    expect(html).toContain("98 大自研互动游戏引擎");
+    expect(html).toContain("98 大引擎即选即用");
     expect(html).not.toContain("5 大引擎");
   });
 });

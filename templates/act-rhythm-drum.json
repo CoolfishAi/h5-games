@@ -1,0 +1,85 @@
+{
+  "activityId": "act-rhythm-drum",
+  "engineId": "rhythm-drum",
+  "title": "国潮太鼓达人 · 30秒鼓点狂欢",
+  "subtitle": "按红咚蓝咔节拍敲击国潮大鼓，连击满 60 分解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#E11D48",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#7F1D1D",
+    "themeBgBottom": "#1E0810",
+    "drumImage": "/assets/nano-banana/prop-taiko-drum.png",
+    "bgImage": "/assets/nano-banana/rhythm-drum-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，音符滚入左侧金色判定环时敲击对应鼓面：红“咚”敲左半鼓（F/←），蓝“咔”敲右半鼓（J/→）。",
+      "2. 精准命中获“良”加 25 分及连击加成，外圈命中获“可”加 12 分，敲错颜色或漏拍将重置连击。",
+      "3. 单局满 60 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "国潮太鼓达人 · 30秒鼓点狂欢",
+    "description": "按红咚蓝咔节拍敲击国潮大鼓，连击满 60 分解锁抽奖",
+    "imageUrl": "/assets/saas/cover-rhythm-drum.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "dr2-prize-1",
+      "kind": "lead_capture",
+      "name": "鼓王头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "dr2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "dr2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元国潮礼券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "dr2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 鲜果茶免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换鲜果茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "dr2-miss-1",
+      "kind": "none",
+      "name": "鼓点带感 · 再来一曲",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

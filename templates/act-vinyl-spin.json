@@ -1,0 +1,96 @@
+{
+  "activityId": "act-vinyl-spin",
+  "engineId": "vinyl-spin",
+  "title": "复古黑胶点唱机 · 霓虹金曲开奖",
+  "subtitle": "拨动黄金唱臂落针旋转黑胶，音波律动定格专属大奖音轨",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#9333EA",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#3B0764",
+    "themeBgBottom": "#0F0728",
+    "centerButtonText": "落针旋转开奖",
+    "vinylImage": "/assets/nano-banana/prop-vinyl-record.png",
+    "bgImage": "/assets/nano-banana/vinyl-spin-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费复古黑胶点唱开奖机会。",
+      "2. 点击黑胶唱片或下方主按钮即可落针旋转，定格金曲好礼。",
+      "3. 奖品结果由服务端权威结算，中奖记录自动同步至我的奖品。"
+    ]
+  },
+  "share": {
+    "title": "复古黑胶点唱机 · 霓虹金曲开奖",
+    "description": "每日 5 次免费落针旋转黑胶，赢限量潮玩手办、蓝牙耳机与咖啡代金券！",
+    "imageUrl": "/assets/saas/cover-vinyl-spin.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "vs-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "vs-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "vs-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "vs-miss-1",
+      "kind": "none",
+      "name": "金曲安可 · 再播一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "vs-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 精品咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销现磨咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "vs-miss-2",
+      "kind": "none",
+      "name": "节奏蓄力 · 下曲必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "drawDurationMs": 1450
+  }
+}

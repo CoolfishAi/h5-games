@@ -136,8 +136,8 @@ describe("resolvePageEntry", () => {
     expect(matched).toBeNull();
   });
 
-  it("auto-discovers all 80 real Wave 1–12 game pages via Vite glob", () => {
-    expect(REGISTERED_GAME_PAGES).toHaveLength(80);
+  it("auto-discovers all 100 real Wave 1–16 game pages via Vite glob", () => {
+    expect(REGISTERED_GAME_PAGES).toHaveLength(100);
     const expected: readonly [string, string][] = [
       ["act-spring-wheel", "wheel"],
       ["act-nine-grid", "nine-grid"],
@@ -219,6 +219,26 @@ describe("resolvePageEntry", () => {
       ["act-tetris-drop", "tetris-drop"],
       ["act-trash-sort", "trash-sort"],
       ["act-flag-quiz", "flag-quiz"],
+      ["act-fortune-cookie", "fortune-cookie"],
+      ["act-capsule-vending", "capsule-vending"],
+      ["act-pearl-oyster", "pearl-oyster"],
+      ["act-vinyl-spin", "vinyl-spin"],
+      ["act-snow-globe", "snow-globe"],
+      ["act-billiards-shot", "billiards-shot"],
+      ["act-skateboard-jump", "skateboard-jump"],
+      ["act-pingpong-rally", "pingpong-rally"],
+      ["act-melon-merge", "melon-merge"],
+      ["act-baseball-homerun", "baseball-homerun"],
+      ["act-burger-stack", "burger-stack"],
+      ["act-coffee-latte", "coffee-latte"],
+      ["act-pizza-slice", "pizza-slice"],
+      ["act-rhythm-drum", "rhythm-drum"],
+      ["act-cat-cafe", "cat-cafe"],
+      ["act-sudoku-mini", "sudoku-mini"],
+      ["act-nonogram-pic", "nonogram-pic"],
+      ["act-maze-runner", "maze-runner"],
+      ["act-pipe-connect", "pipe-connect"],
+      ["act-color-flood", "color-flood"],
     ];
     for (const [activityId, pageId] of expected) {
       expect(

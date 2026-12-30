@@ -1,0 +1,84 @@
+{
+  "activityId": "act-pipe-connect",
+  "engineId": "pipe-connect",
+  "title": "光路管道接通 · 45秒电路连击",
+  "subtitle": "点击旋转 4×4 能量管道接通黄金核心，满 50 分解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0EA5E9",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#0C4A6E",
+    "themeBgBottom": "#020617",
+    "bgImage": "/assets/nano-banana/pipe-connect-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 45,
+    "rulesText": [
+      "1. 每局限时 45 秒，点击 4×4 管道模块顺时针旋转 90° 接通能量回路。",
+      "2. 能量直达右下角黄金核心得 55 分及连击加分，满 50 分即可解锁抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "光路管道接通 · 45秒电路连击",
+    "description": "点击旋转 4×4 能量管道接通黄金核心，满 50 分解锁抽奖",
+    "imageUrl": "/assets/saas/cover-pipe-connect.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "pc2-prize-1",
+      "kind": "lead_capture",
+      "name": "高分头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "pc2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pc2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pc2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 喜茶奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码在合作门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pc2-miss-1",
+      "kind": "none",
+      "name": "再接再厉 · 冲击高分",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}
