@@ -1,0 +1,40 @@
+import { useState } from "react";
+
+export interface PrizeThumbProps {
+  readonly src: string;
+  readonly alt: string;
+  readonly size: "lg" | "md" | "sm";
+  readonly testId?: string;
+}
+
+export function PrizeThumb(props: PrizeThumbProps) {
+  const [failed, setFailed] = useState(false);
+  const trimmed = props.src.trim();
+
+  if (failed || trimmed.length === 0) {
+    return (
+      <span
+        className={`h5s-prize-thumb h5s-prize-thumb-${props.size} h5s-prize-thumb-fallback`}
+        data-testid={props.testId}
+        aria-hidden="true"
+      >
+        🎁
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className={`h5s-prize-thumb h5s-prize-thumb-${props.size}`}
+      data-testid={props.testId}
+    >
+      <img
+        className="h5s-prize-thumb-img"
+        src={trimmed}
+        alt={props.alt}
+        loading="lazy"
+        onError={() => setFailed(true)}
+      />
+    </span>
+  );
+}

@@ -55,6 +55,11 @@ function makeTestActivity(input: {
   readonly activityId: string;
   readonly engineId: string;
   readonly minScoreToDraw?: number;
+  readonly share?: {
+    readonly title: string;
+    readonly description: string;
+    readonly imageUrl: string;
+  };
   readonly prizes: readonly Record<string, unknown>[];
 }): ActivitySnapshot {
   return ActivitySnapshotSchema.parse({
@@ -72,7 +77,7 @@ function makeTestActivity(input: {
         : {}),
       rulesText: ["Docker PG+Redis integration test"],
     },
-    share: {
+    share: input.share ?? {
       title: "Test",
       description: "Test",
       imageUrl: "/assets/test.png",
@@ -145,7 +150,8 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
   const tzId = `act-pg-tz-${runId}`;
   const crashId = `act-pg-crash-${runId}`;
   const stormId = `act-pg-storm-${runId}`;
-  const allActivityIds = [wheelId, catchId, stressId, tzId, crashId, stormId];
+  const syncId = `act-pg-sync-${runId}`;
+  const allActivityIds = [wheelId, catchId, stressId, tzId, crashId, stormId, syncId];
 
   beforeAll(async () => {
     await cleanupTestData(allActivityIds, keyPrefix);
@@ -1043,4 +1049,104 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
       await app.close();
     }
   }, 15_000);
+
+  it("refreshes prizes_config and share_config on re-initialize without resetting decremented remaining_stock", async () => {
+    const v1Activity = makeTestActivity({
+      activityId: syncId,
+      engineId: "wheel-lottery",
+      share: {
+        title: "Old Share",
+        description: "Old desc",
+        imageUrl: "data:image/svg+xml;utf8,%3Csvg%3E%3C%2Fsvg%3E",
+      },
+      prizes: [
+        {
+          prizeId: "p-sync-1",
+          kind: "redeem_code",
+          name: "咖啡券",
+          imageUrl: "data:image/svg+xml;utf8,%3Csvg%3E%3C%2Fsvg%3E",
+          weight: 100,
+          totalStock: 10,
+          instructions: "到店核销",
+          expiresAt: "2028-12-31T23:59:59+08:00",
+        },
+      ],
+    });
+
+    const store1 = new PostgresRedisGameStore({
+      databaseUrl: DATABASE_URL,
+      redisUrl: REDIS_URL,
+      keyPrefix,
+      activities: [v1Activity],
+    });
+    await store1.initialize();
+
+    const pool = new Pool({ connectionString: DATABASE_URL });
+    try {
+      await pool.query(
+        `UPDATE prize_inventory SET remaining_stock = 3 WHERE activity_id = $1 AND prize_id = 'p-sync-1'`,
+        [syncId],
+      );
+      await store1.close();
+
+      const v2Activity = makeTestActivity({
+        activityId: syncId,
+        engineId: "wheel-lottery",
+        share: {
+          title: "New Share",
+          description: "Updated cover",
+          imageUrl: "/assets/saas/cover-spring-wheel.jpg",
+        },
+        prizes: [
+          {
+            prizeId: "p-sync-1",
+            kind: "redeem_code",
+            name: "咖啡券",
+            imageUrl: "/assets/nano-banana/prize-coffee.jpg",
+            weight: 100,
+            totalStock: 10,
+            instructions: "到店核销",
+            expiresAt: "2028-12-31T23:59:59+08:00",
+          },
+        ],
+      });
+
+      const store2 = new PostgresRedisGameStore({
+        databaseUrl: DATABASE_URL,
+        redisUrl: REDIS_URL,
+        keyPrefix,
+        activities: [v2Activity],
+      });
+      await store2.initialize();
+
+      const app2 = await createApiServer({ store: store2, ownStore: true });
+      try {
+        const initRes = await app2.inject({
+          method: "GET",
+          url: `/api/activities/${syncId}/init`,
+          headers: {
+            "x-participant-id": `u_sync_${runId}`,
+            "x-participant-name": encodeURIComponent("同步测试"),
+            "x-host-env": "browser",
+          },
+        });
+        expect(initRes.statusCode).toBe(200);
+        const init = ActivityInitResponseSchema.parse(initRes.json());
+        expect(init.activity.share.imageUrl).toBe(
+          "/assets/saas/cover-spring-wheel.jpg",
+        );
+        expect(init.activity.prizes[0]?.imageUrl).toBe(
+          "/assets/nano-banana/prize-coffee.jpg",
+        );
+        expect(
+          init.prizeInventory.find((i) => i.prizeId === "p-sync-1")
+            ?.remainingStock,
+        ).toBe(3);
+      } finally {
+        await app2.close();
+      }
+    } finally {
+      await pool.end();
+    }
+  });
 });

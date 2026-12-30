@@ -12,6 +12,7 @@ import {
   formatLeadFieldLabel,
 } from "../format.js";
 import { LeadCaptureForm } from "./LeadCaptureForm.js";
+import { PrizeThumb } from "./PrizeThumb.js";
 
 export interface PrizeResultModalProps {
   readonly draw: DrawResponse;
@@ -70,6 +71,12 @@ export function PrizeResultModal(props: PrizeResultModalProps) {
         return (
           <div className="h5s-result-body">
             <div className="h5s-result-ribbon">恭喜中奖</div>
+            <PrizeThumb
+              src={record.prizeImageUrl}
+              alt={record.prizeName}
+              size="lg"
+              testId="prize-result-thumb"
+            />
             <h3 className="h5s-result-title" data-testid="prize-result-title">
               {record.prizeName}
             </h3>
@@ -118,6 +125,12 @@ export function PrizeResultModal(props: PrizeResultModalProps) {
         return (
           <div className="h5s-result-body">
             <div className="h5s-result-ribbon">恭喜中奖</div>
+            <PrizeThumb
+              src={record.prizeImageUrl}
+              alt={record.prizeName}
+              size="lg"
+              testId="prize-result-thumb"
+            />
             <h3 className="h5s-result-title" data-testid="prize-result-title">
               {record.prizeName}
             </h3>
@@ -139,6 +152,12 @@ export function PrizeResultModal(props: PrizeResultModalProps) {
             <div className="h5s-result-ribbon h5s-result-ribbon-ok">
               登记成功
             </div>
+            <PrizeThumb
+              src={record.prizeImageUrl}
+              alt={record.prizeName}
+              size="lg"
+              testId="prize-result-thumb"
+            />
             <h3 className="h5s-result-title">{record.prizeName}</h3>
             {renderSubmittedLeadSummary(record)}
             <div className="h5s-modal-footer-actions">
@@ -165,6 +184,12 @@ export function PrizeResultModal(props: PrizeResultModalProps) {
         return (
           <div className="h5s-result-body">
             <div className="h5s-result-ribbon h5s-result-ribbon-ok">已核销</div>
+            <PrizeThumb
+              src={record.prizeImageUrl}
+              alt={record.prizeName}
+              size="lg"
+              testId="prize-result-thumb"
+            />
             <h3 className="h5s-result-title">{record.prizeName}</h3>
             <p className="h5s-result-desc">
               核销时间：{formatIsoDateTime(record.redeemedAt)}（核销员：

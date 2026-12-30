@@ -17,6 +17,7 @@ import {
   formatLeadFieldLabel,
 } from "../format.js";
 import { LeadCaptureForm } from "./LeadCaptureForm.js";
+import { PrizeThumb } from "./PrizeThumb.js";
 
 export type ActivityKitTab = "info" | "leaderboard" | "prizes";
 
@@ -139,9 +140,17 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
             key={record.recordId}
           >
             <div className="h5s-prize-record-top">
-              <strong className="h5s-prize-record-name">
-                {record.prizeName}
-              </strong>
+              <div className="h5s-prize-record-identity">
+                <PrizeThumb
+                  src={record.prizeImageUrl}
+                  alt={record.prizeName}
+                  size="sm"
+                  testId="kit-record-thumb"
+                />
+                <strong className="h5s-prize-record-name">
+                  {record.prizeName}
+                </strong>
+              </div>
               <span className="h5s-status-chip h5s-status-issued">待核销</span>
             </div>
             <div className="h5s-prize-record-code-row">
@@ -172,9 +181,17 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
             key={record.recordId}
           >
             <div className="h5s-prize-record-top">
-              <strong className="h5s-prize-record-name">
-                {record.prizeName}
-              </strong>
+              <div className="h5s-prize-record-identity">
+                <PrizeThumb
+                  src={record.prizeImageUrl}
+                  alt={record.prizeName}
+                  size="sm"
+                  testId="kit-record-thumb"
+                />
+                <strong className="h5s-prize-record-name">
+                  {record.prizeName}
+                </strong>
+              </div>
               <span className="h5s-status-chip h5s-status-pending">
                 待填领奖信息
               </span>
@@ -201,9 +218,17 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
             key={record.recordId}
           >
             <div className="h5s-prize-record-top">
-              <strong className="h5s-prize-record-name">
-                {record.prizeName}
-              </strong>
+              <div className="h5s-prize-record-identity">
+                <PrizeThumb
+                  src={record.prizeImageUrl}
+                  alt={record.prizeName}
+                  size="sm"
+                  testId="kit-record-thumb"
+                />
+                <strong className="h5s-prize-record-name">
+                  {record.prizeName}
+                </strong>
+              </div>
               <span className="h5s-status-chip h5s-status-submitted">
                 已提交信息
               </span>
@@ -236,9 +261,17 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
             key={record.recordId}
           >
             <div className="h5s-prize-record-top">
-              <strong className="h5s-prize-record-name">
-                {record.prizeName}
-              </strong>
+              <div className="h5s-prize-record-identity">
+                <PrizeThumb
+                  src={record.prizeImageUrl}
+                  alt={record.prizeName}
+                  size="sm"
+                  testId="kit-record-thumb"
+                />
+                <strong className="h5s-prize-record-name">
+                  {record.prizeName}
+                </strong>
+              </div>
               <span className="h5s-status-chip h5s-status-redeemed">
                 已核销
               </span>
@@ -345,17 +378,25 @@ export function ActivityKitModal(props: ActivityKitModalProps) {
                           : "幸运参与奖";
                     return (
                       <div className="h5s-prize-tile" key={prize.prizeId}>
-                        <div className="h5s-prize-tile-head">
-                          <span className="h5s-prize-tile-name">
-                            {prize.name}
-                          </span>
-                          <span
-                            className={`h5s-stock-badge${stock.depleted ? " h5s-stock-empty" : ""}`}
-                          >
-                            {stock.label}
-                          </span>
+                        <PrizeThumb
+                          src={prize.imageUrl}
+                          alt={prize.name}
+                          size="md"
+                          testId="kit-prize-thumb"
+                        />
+                        <div className="h5s-prize-tile-main">
+                          <div className="h5s-prize-tile-head">
+                            <span className="h5s-prize-tile-name">
+                              {prize.name}
+                            </span>
+                            <span
+                              className={`h5s-stock-badge${stock.depleted ? " h5s-stock-empty" : ""}`}
+                            >
+                              {stock.label}
+                            </span>
+                          </div>
+                          <span className="h5s-prize-tile-kind">{kindText}</span>
                         </div>
-                        <span className="h5s-prize-tile-kind">{kindText}</span>
                       </div>
                     );
                   })}

@@ -39,6 +39,7 @@ export {
   formatLeadIssueMessage,
 } from "./format.js";
 export {
+  resolveStageMountTarget,
   useActivityController,
   type ActivityControllerHandle,
   type UseActivityControllerOptions,

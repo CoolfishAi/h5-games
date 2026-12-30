@@ -151,6 +151,10 @@ export class PostgresRedisGameStore implements GameStore {
              skin_config = EXCLUDED.skin_config,
              title = EXCLUDED.title,
              subtitle = EXCLUDED.subtitle,
+             rules_config = EXCLUDED.rules_config,
+             share_config = EXCLUDED.share_config,
+             prizes_config = EXCLUDED.prizes_config,
+             engine_params = EXCLUDED.engine_params,
              updated_at = NOW()`,
           [
             activity.activityId,

@@ -1,0 +1,183 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import {
+  ActivitySnapshotSchema,
+  DrawResponseSchema,
+  parsePrizeId,
+  parsePrizeRecordId,
+  type LeadInfo,
+  type LeadSubmittedPrizeRecord,
+  type PrizeRecordId,
+} from "@h5-games/contract";
+import {
+  ActivityKitModal,
+  PrizeResultModal,
+  createGameApiClient,
+  resolveStageMountTarget,
+} from "../src/index.js";
+
+const ISO_START = "2026-01-01T00:00:00+08:00";
+const ISO_END = "2028-12-31T23:59:59+08:00";
+const ISO_NOW = "2026-05-10T08:00:00+08:00";
+
+const noopSubmitLead = async (
+  _recordId: PrizeRecordId,
+  _lead: LeadInfo,
+): Promise<LeadSubmittedPrizeRecord> => {
+  throw new Error("not used in static render test");
+};
+
+describe("PrizeResultModal 3D prize thumbnails", () => {
+  it("renders prizeImageUrl thumbnail for issued win records while preserving E2E testids", () => {
+    const draw = DrawResponseSchema.parse({
+      drawId: "draw-1",
+      idempotencyKey: "idemp-1",
+      replayed: false,
+      remainingPlaysToday: 4,
+      outcome: {
+        kind: "win",
+        record: {
+          recordId: parsePrizeRecordId("rec-1"),
+          activityId: "act-spring-wheel",
+          participantId: "guest-1",
+          prizeId: "prize-coffee",
+          prizeName: "二等奖 瑞幸咖啡券",
+          prizeImageUrl: "/assets/nano-banana/prize-coffee.jpg",
+          wonAt: ISO_NOW,
+          status: "issued",
+          kind: "redeem_code",
+          redeemCode: "CF-COFF-2026",
+          instructions: "到店核销",
+          expiresAt: ISO_END,
+        },
+      },
+    });
+
+    const html = renderToStaticMarkup(
+      createElement(PrizeResultModal, {
+        draw,
+        remainingPlaysToday: 4,
+        onSubmitLead: noopSubmitLead,
+        onLeadSubmitted: () => {},
+        onOpenMyPrizes: () => {},
+        onClose: () => {},
+      }),
+    );
+
+    expect(html).toContain('data-testid="prize-result-modal"');
+    expect(html).toContain('data-testid="prize-result-title"');
+    expect(html).toContain('data-testid="prize-result-thumb"');
+    expect(html).toContain('src="/assets/nano-banana/prize-coffee.jpg"');
+  });
+
+  it("renders prizeImageUrl thumbnail for pending_lead win records", () => {
+    const draw = DrawResponseSchema.parse({
+      drawId: "draw-2",
+      idempotencyKey: "idemp-2",
+      replayed: false,
+      remainingPlaysToday: 4,
+      outcome: {
+        kind: "win",
+        record: {
+          recordId: parsePrizeRecordId("rec-2"),
+          activityId: "act-spring-wheel",
+          participantId: "guest-1",
+          prizeId: "prize-giftbox",
+          prizeName: "一等奖 定制礼盒",
+          prizeImageUrl: "/assets/nano-banana/prize-giftbox.jpg",
+          wonAt: ISO_NOW,
+          status: "pending_lead",
+          kind: "lead_capture",
+          requiredFields: ["name", "phone"],
+        },
+      },
+    });
+
+    const html = renderToStaticMarkup(
+      createElement(PrizeResultModal, {
+        draw,
+        remainingPlaysToday: 4,
+        onSubmitLead: noopSubmitLead,
+        onLeadSubmitted: () => {},
+        onOpenMyPrizes: () => {},
+        onClose: () => {},
+      }),
+    );
+
+    expect(html).toContain('data-testid="prize-result-thumb"');
+    expect(html).toContain('src="/assets/nano-banana/prize-giftbox.jpg"');
+  });
+});
+
+describe("ActivityKitModal prize pool thumbnails", () => {
+  it("renders each prize imageUrl inside the prize pool grid", () => {
+    const activity = ActivitySnapshotSchema.parse({
+      activityId: "act-spring-wheel",
+      title: "幸运大转盘",
+      engineId: "wheel-lottery",
+      status: "active",
+      startsAt: ISO_START,
+      endsAt: ISO_END,
+      skin: { themePrimary: "#e11d48" },
+      rules: { maxPlaysPerDay: 5, rulesText: ["规则1"] },
+      share: {
+        title: "幸运大转盘",
+        description: "抽奖",
+        imageUrl: "/assets/saas/cover-spring-wheel.jpg",
+      },
+      prizes: [
+        {
+          prizeId: "prize-giftbox",
+          kind: "lead_capture",
+          name: "一等奖 定制礼盒",
+          imageUrl: "/assets/nano-banana/prize-giftbox.jpg",
+          weight: 20,
+          totalStock: 5,
+          requiredFields: ["name", "phone"],
+        },
+        {
+          prizeId: "prize-miss",
+          kind: "none",
+          name: "谢谢参与",
+          imageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
+          weight: 80,
+        },
+      ],
+      engineParams: {},
+    });
+
+    const api = createGameApiClient({ baseUrl: "", getHeaders: () => ({}) });
+    const html = renderToStaticMarkup(
+      createElement(ActivityKitModal, {
+        initialTab: "info",
+        activity,
+        prizeInventory: [
+          { prizeId: parsePrizeId("prize-giftbox"), remainingStock: 3 },
+        ],
+        api,
+        onSubmitLead: noopSubmitLead,
+        onClose: () => {},
+      }),
+    );
+
+    expect(html).toContain('data-testid="activity-kit-modal"');
+    expect(html).toContain('data-testid="kit-prize-thumb"');
+    expect(html).toContain('src="/assets/nano-banana/prize-giftbox.jpg"');
+    expect(html).toContain('src="/assets/nano-banana/prize-lucky-charm.jpg"');
+  });
+});
+
+describe("resolveStageMountTarget for lazy game page attachment", () => {
+  it("prefers state-tracked attached node when lazy page mounts after controller init and falls back to ref", () => {
+    const lateDiv = { tagName: "DIV", id: "late" } as unknown as HTMLDivElement;
+    const legacyRefDiv = {
+      tagName: "DIV",
+      id: "legacy",
+    } as unknown as HTMLDivElement;
+
+    expect(resolveStageMountTarget(null, null)).toBeNull();
+    expect(resolveStageMountTarget(null, legacyRefDiv)).toBe(legacyRefDiv);
+    expect(resolveStageMountTarget(lateDiv, legacyRefDiv)).toBe(lateDiv);
+  });
+});

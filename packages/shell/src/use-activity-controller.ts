@@ -5,6 +5,7 @@ import {
   useReducer,
   useRef,
   useState,
+  type MutableRefObject,
   type RefObject,
 } from "react";
 import {
@@ -65,6 +66,7 @@ export interface ActivityControllerHandle {
   readonly hostBridge: HostBridge;
   readonly api: GameApiClient;
   readonly stageContainerRef: RefObject<HTMLDivElement>;
+  readonly attachStageContainer: (node: HTMLDivElement | null) => void;
   readonly runtimeRef: RefObject<GameRuntime>;
   readonly kitTab: ActivityKitTab | null;
   readonly setKitTab: (tab: ActivityKitTab | null) => void;
@@ -119,6 +121,13 @@ function clearStoredSignedToken(): void {
   }
 }
 
+export function resolveStageMountTarget(
+  attachedNode: HTMLDivElement | null,
+  legacyRefNode: HTMLDivElement | null,
+): HTMLDivElement | null {
+  return attachedNode ?? legacyRefNode;
+}
+
 export function useActivityController(
   options: UseActivityControllerOptions,
 ): ActivityControllerHandle {
@@ -138,6 +147,7 @@ export function useActivityController(
   const [kitTab, setKitTab] = useState<ActivityKitTab | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [oauthRedirectUrl, setOauthRedirectUrl] = useState<string | null>(null);
+  const [stageElement, setStageElement] = useState<HTMLDivElement | null>(null);
   const [snapshotMountVersion, setSnapshotMountVersion] = useState(0);
   const [resolvedModule, setResolvedModule] = useState<GameModule | null>(null);
 
@@ -672,8 +682,17 @@ export function useActivityController(
   gameEventHandlerRef.current = handleGameEvent;
 
   // Mount GameModule once per activity/engine combination (or explicit snapshot_replace)
+  const attachStageContainer = useCallback((node: HTMLDivElement | null) => {
+    (stageContainerRef as MutableRefObject<HTMLDivElement | null>).current =
+      node;
+    setStageElement((prev) => (prev === node ? prev : node));
+  }, []);
+
   useEffect(() => {
-    const container = stageContainerRef.current;
+    const container = resolveStageMountTarget(
+      stageElement,
+      stageContainerRef.current,
+    );
     if (!container || !activeModule || !activeActivity) {
       return;
     }
@@ -718,6 +737,7 @@ export function useActivityController(
     activeModule,
     hostBridge.env,
     snapshotMountVersion,
+    stageElement,
   ]);
 
   // Push live skin updates to mounted GameRuntime
@@ -801,6 +821,7 @@ export function useActivityController(
     hostBridge,
     api,
     stageContainerRef,
+    attachStageContainer,
     runtimeRef,
     kitTab,
     setKitTab,
