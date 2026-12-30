@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ChevronLeft } from "lucide-react";
 import type { ActivityId } from "@h5-games/contract";
 import type { HostBridge } from "@h5-games/host-bridge";
 import {
@@ -62,7 +63,7 @@ export function FallbackGamePage(props: GamePageProps) {
                   aria-label="返回活动广场"
                   onClick={onBack}
                 >
-                  ←
+                  <ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" />
                 </button>
               ) : null}
               <span className="gpf-fallback-pill" data-testid="quota-pill">

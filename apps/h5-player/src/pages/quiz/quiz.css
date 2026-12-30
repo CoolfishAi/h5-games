@@ -184,7 +184,6 @@
   border-radius: 16px;
   background: rgba(15, 23, 56, 0.72);
   border: 1px solid rgba(96, 165, 250, 0.42);
-  backdrop-filter: blur(8px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -265,7 +264,6 @@
   gap: 8px;
   background: rgba(12, 22, 58, 0.78);
   border-bottom: 1px solid rgba(96, 165, 250, 0.34);
-  backdrop-filter: blur(8px);
 }
 
 .gp-quiz-hud-score {

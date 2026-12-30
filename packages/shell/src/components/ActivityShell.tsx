@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { ChevronLeft, Gift, Trophy, Volume2, VolumeX } from "lucide-react";
 import type { ActivityId } from "@h5-games/contract";
 import type { HostBridge } from "@h5-games/host-bridge";
 import { formatCountdownMs, formatHostEnvLabel } from "../format.js";
@@ -98,7 +99,7 @@ export function ActivityShell(props: ActivityShellProps) {
                 aria-label="返回活动广场"
                 onClick={props.onBack}
               >
-                ←
+                <ChevronLeft size={18} strokeWidth={2.4} />
               </button>
             ) : null}
             <span className="h5s-host-badge">
@@ -125,7 +126,7 @@ export function ActivityShell(props: ActivityShellProps) {
               title={muted ? "开启音效" : "静音"}
               onClick={toggleMute}
             >
-              {muted ? "🔇" : "🔊"}
+              {muted ? <VolumeX size={18} strokeWidth={2.1} /> : <Volume2 size={18} strokeWidth={2.1} />}
             </button>
             {shellData ? (
               <button
@@ -307,7 +308,8 @@ export function ActivityShell(props: ActivityShellProps) {
                     data-testid="my-prizes-btn"
                     onClick={() => setKitTab("prizes")}
                   >
-                    🎁 我的奖品
+                    <Gift size={15} strokeWidth={2.1} style={{ display: "inline", verticalAlign: "-2px", marginRight: 4 }} />
+                    我的奖品
                   </button>
                   <button
                     type="button"
@@ -315,7 +317,8 @@ export function ActivityShell(props: ActivityShellProps) {
                     data-testid="leaderboard-btn"
                     onClick={() => setKitTab("leaderboard")}
                   >
-                    🏆 排行榜
+                    <Trophy size={15} strokeWidth={2.1} style={{ display: "inline", verticalAlign: "-2px", marginRight: 4 }} />
+                    排行榜
                   </button>
                 </div>
               </div>

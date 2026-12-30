@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Gift } from "lucide-react";
 
 export interface PrizeThumbProps {
   readonly src: string;
@@ -26,7 +27,7 @@ export function PrizeThumb(props: PrizeThumbProps) {
         data-testid={props.testId}
         aria-hidden="true"
       >
-        🎁
+        <Gift size={props.size === "lg" ? 28 : props.size === "md" ? 20 : 16} strokeWidth={1.8} />
       </span>
     );
   }

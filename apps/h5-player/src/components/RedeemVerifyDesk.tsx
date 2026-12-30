@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { CircleCheck, CircleX } from "lucide-react";
 import {
   RedeemCodeSchema,
   type RedeemedPrizeRecord,
@@ -274,8 +275,9 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
                 data-verify-status="success"
               >
                 <div className="app-verify-banner-head">
-                  <span className="app-verify-tag app-verify-tag-ok">
-                    ✓ 核销成功
+                  <span className="app-verify-tag app-verify-tag-ok" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    <CircleCheck size={14} strokeWidth={2.2} />
+                    核销成功
                   </span>
                   <code className="app-verify-code">
                     {latestResult.record.redeemCode}
@@ -318,8 +320,9 @@ export function RedeemVerifyDesk(props: RedeemVerifyDeskProps) {
                 data-error-code={latestResult.errorCode}
               >
                 <div className="app-verify-banner-head">
-                  <span className="app-verify-tag app-verify-tag-fail">
-                    ✕ 核销未通过
+                  <span className="app-verify-tag app-verify-tag-fail" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    <CircleX size={14} strokeWidth={2.2} />
+                    核销未通过
                   </span>
                   <code className="app-verify-code">
                     {latestResult.errorCode}

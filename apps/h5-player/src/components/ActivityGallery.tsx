@@ -1,5 +1,16 @@
 import { useMemo, useState } from "react";
 import {
+  Brain,
+  Dices,
+  Egg,
+  Flame,
+  Gift,
+  LayoutGrid,
+  Layers,
+  Sparkles,
+  Ticket,
+} from "lucide-react";
+import {
   parseActivityId,
   type ActivityId,
   type ActivitySummary,
@@ -48,15 +59,15 @@ const HOT_KEYWORDS = [
 ] as const;
 
 const ENGINE_FILTERS = [
-  { id: "all", label: "全部引擎" },
-  { id: "wheel-lottery", label: "🎡 幸运大转盘" },
-  { id: "golden-egg", label: "🥚 幸运砸金蛋" },
-  { id: "flip-card", label: "🃏 好运翻牌" },
-  { id: "gashapon", label: "🎰 幸运扭蛋机" },
-  { id: "falling-catch", label: "🧧 接物红包雨" },
-  { id: "quiz-standard", label: "🧠 知识竞答" },
-  { id: "grid-lottery", label: "🎁 九宫格 / 盲盒" },
-  { id: "scratch-card", label: "🎫 触控刮刮乐" },
+  { id: "all", label: "全部引擎", icon: null },
+  { id: "wheel-lottery", label: "幸运大转盘", icon: Dices },
+  { id: "golden-egg", label: "幸运砸金蛋", icon: Egg },
+  { id: "flip-card", label: "好运翻牌", icon: Layers },
+  { id: "gashapon", label: "幸运扭蛋机", icon: Sparkles },
+  { id: "falling-catch", label: "接物红包雨", icon: Gift },
+  { id: "quiz-standard", label: "知识竞答", icon: Brain },
+  { id: "grid-lottery", label: "九宫格 / 盲盒", icon: LayoutGrid },
+  { id: "scratch-card", label: "触控刮刮乐", icon: Ticket },
 ] as const;
 
 export function ActivityGallery(props: ActivityGalleryProps) {
@@ -184,18 +195,25 @@ export function ActivityGallery(props: ActivityGalleryProps) {
       <div className="saas-marketplace-body">
         <div className="saas-subtoolbar">
           <div className="saas-chip-row" role="group" aria-label="引擎筛选">
-            {ENGINE_FILTERS.map((eng) => (
-              <button
-                type="button"
-                key={eng.id}
-                className={`saas-filter-chip${selectedEngine === eng.id ? " saas-filter-chip-active" : ""}`}
-                onClick={() => setSelectedEngine(eng.id)}
-              >
-                {eng.id === "all"
-                  ? `${eng.label} (${props.activities.length + SHOWCASE_EXTENSION_CARDS.length})`
-                  : eng.label}
-              </button>
-            ))}
+            {ENGINE_FILTERS.map((eng) => {
+              const Icon = eng.icon;
+              return (
+                <button
+                  type="button"
+                  key={eng.id}
+                  className={`saas-filter-chip${selectedEngine === eng.id ? " saas-filter-chip-active" : ""}`}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
+                  onClick={() => setSelectedEngine(eng.id)}
+                >
+                  {Icon ? <Icon size={14} strokeWidth={2.1} aria-hidden="true" /> : null}
+                  <span>
+                    {eng.id === "all"
+                      ? `${eng.label} (${props.activities.length + SHOWCASE_EXTENSION_CARDS.length})`
+                      : eng.label}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="saas-sort-meta">
@@ -292,8 +310,9 @@ export function ActivityGallery(props: ActivityGalleryProps) {
                       <span>
                         {activity.prizeCount} 项奖品 · {visual.featureNote}
                       </span>
-                      <span className="app-card-heat">
-                        🔥 {visual.heatLabel}
+                      <span className="app-card-heat" style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                        <Flame size={13} strokeWidth={2.2} />
+                        {visual.heatLabel}
                       </span>
                     </div>
                     <div className="app-card-id-row">
@@ -346,7 +365,10 @@ export function ActivityGallery(props: ActivityGalleryProps) {
                   </h2>
                   <div className="app-card-meta-row">
                     <span>{card.meta}</span>
-                    <span className="app-card-heat">🔥 {card.heatLabel}</span>
+                    <span className="app-card-heat" style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                      <Flame size={13} strokeWidth={2.2} />
+                      {card.heatLabel}
+                    </span>
                   </div>
                   <div className="app-card-id-row">
                     <span>场景扩展方案</span>

@@ -23,7 +23,8 @@
   inset: -32px;
   background-size: cover;
   background-position: center;
-  filter: blur(28px) saturate(1.25) brightness(0.5);
+  opacity: 0.38;
+  will-change: auto;
   transform: scale(1.08);
   pointer-events: none;
   z-index: 0;
@@ -85,7 +86,6 @@
   padding: 28px 24px;
   text-align: center;
   background: rgba(10, 8, 18, 0.45);
-  backdrop-filter: blur(4px);
 }
 
 .gpf-state-title {
@@ -114,7 +114,6 @@
   border-radius: 999px;
   background: rgba(15, 10, 20, 0.52);
   border: 1px solid rgba(255, 224, 130, 0.36);
-  backdrop-filter: blur(8px);
   overflow: hidden;
 }
 
@@ -169,7 +168,6 @@
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  backdrop-filter: blur(6px);
 }
 
 .gpf-back-btn:hover {
@@ -184,7 +182,6 @@
   align-items: center;
   justify-content: center;
   background: rgba(8, 10, 22, 0.62);
-  backdrop-filter: blur(6px);
   padding: 20px;
 }
 
