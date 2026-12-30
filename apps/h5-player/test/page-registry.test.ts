@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ActivitySnapshotSchema } from "@h5-games/contract";
 import {
+  REGISTERED_GAME_PAGES,
   resolvePageEntry,
   type RegisteredGamePage,
 } from "../src/pages/page-registry.js";
@@ -133,5 +134,28 @@ describe("resolvePageEntry", () => {
       activity: unknown,
     });
     expect(matched).toBeNull();
+  });
+
+  it("auto-discovers real Wave 1 lottery pages via Vite glob", () => {
+    expect(
+      resolvePageEntry(REGISTERED_GAME_PAGES, {
+        activityId: "act-spring-wheel",
+      })?.meta.pageId,
+    ).toBe("wheel");
+    expect(
+      resolvePageEntry(REGISTERED_GAME_PAGES, {
+        activityId: "act-nine-grid",
+      })?.meta.pageId,
+    ).toBe("nine-grid");
+    expect(
+      resolvePageEntry(REGISTERED_GAME_PAGES, {
+        activityId: "act-mystery-blindbox",
+      })?.meta.pageId,
+    ).toBe("blindbox");
+    expect(
+      resolvePageEntry(REGISTERED_GAME_PAGES, {
+        activityId: "act-lucky-scratch",
+      })?.meta.pageId,
+    ).toBe("scratch");
   });
 });
