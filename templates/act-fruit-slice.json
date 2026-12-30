@@ -1,0 +1,79 @@
+{
+  "activityId": "act-fruit-slice",
+  "engineId": "fruit-slice",
+  "title": "疯狂切水果 · 盛夏刀光切好礼",
+  "subtitle": "25 秒内滑动刀光连切鲜果，避开炸弹满 50 分解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#16A34A",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#92400E",
+    "themeBgBottom": "#451A03",
+    "fruitImage": "/assets/nano-banana/sprite-fruit-watermelon.png",
+    "bonusFruitImage": "/assets/nano-banana/sprite-fruit-pineapple.png",
+    "bombImage": "/assets/nano-banana/sprite-fruit-bomb.png",
+    "bladeColor": "#38BDF8",
+    "bgImage": "/assets/nano-banana/fruit-slice-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 25,
+    "minScoreToDraw": 50,
+    "rulesText": [
+      "1. 每局限时 25 秒，滑动屏幕划出刀光切开飞起的鲜果得分。",
+      "2. 西瓜 +10 分，金菠萝 +25 分，一刀多切享额外连切暴击；切中炸弹扣 20 分。",
+      "3. 单局得分满 50 分即可解锁一次幸运抽奖，冲击切果排行榜赢大礼。"
+    ]
+  },
+  "share": {
+    "title": "疯狂切水果 · 一刀连切赢好礼",
+    "description": "25 秒极速鲜果刀光挑战，满 50 分抽夏日茶饮与潮玩礼盒！",
+    "imageUrl": "/assets/saas/cover-fruit-slice.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "fs-prize-thermos",
+      "kind": "lead_capture",
+      "name": "一等奖 冰霸随行保温杯",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 10,
+      "totalStock": 8,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "fs-prize-milktea",
+      "kind": "redeem_code",
+      "name": "二等奖 鲜果果茶通兑券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 30,
+      "totalStock": 80,
+      "instructions": "凭券码到店兑换鲜果茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fs-prize-voucher",
+      "kind": "redeem_code",
+      "name": "三等奖 30元生鲜代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 35,
+      "totalStock": 100,
+      "instructions": "结算页输入券码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fs-prize-miss",
+      "kind": "none",
+      "name": "刀法精进 · 再切一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 25
+    }
+  ],
+  "engineParams": {
+    "fruitPoints": 10,
+    "bonusPoints": 25,
+    "bombPenalty": 20,
+    "spawnIntervalMs": 650
+  }
+}
