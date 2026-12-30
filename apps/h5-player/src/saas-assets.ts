@@ -74,6 +74,30 @@ const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
     featureNote: "42%自动揭晓",
     fallbackBg: "#7C2D12",
   },
+  "act-golden-egg": {
+    coverUrl: "/assets/saas/cover-golden-egg.jpg",
+    category: "活动抽奖",
+    engineTag: "砸金蛋引擎",
+    heatLabel: "13.6w",
+    featureNote: "金锤破壳",
+    fallbackBg: "#7F1D1D",
+  },
+  "act-flip-card": {
+    coverUrl: "/assets/saas/cover-flip-card.jpg",
+    category: "商业促销",
+    engineTag: "3D 翻牌引擎",
+    heatLabel: "10.9w",
+    featureNote: "国潮翻牌",
+    fallbackBg: "#0F3D3E",
+  },
+  "act-gashapon": {
+    coverUrl: "/assets/saas/cover-gashapon.jpg",
+    category: "裂变引流",
+    engineTag: "扭蛋机引擎",
+    heatLabel: "11.8w",
+    featureNote: "旋钮摇蛋",
+    fallbackBg: "#BE123C",
+  },
 };
 
 const VISUAL_BY_ENGINE_ID: Readonly<Record<string, ActivityVisualMeta>> = {
@@ -82,6 +106,9 @@ const VISUAL_BY_ENGINE_ID: Readonly<Record<string, ActivityVisualMeta>> = {
   "quiz-standard": VISUAL_BY_ACTIVITY_ID["act-knowledge-quiz"]!,
   "grid-lottery": VISUAL_BY_ACTIVITY_ID["act-nine-grid"]!,
   "scratch-card": VISUAL_BY_ACTIVITY_ID["act-lucky-scratch"]!,
+  "golden-egg": VISUAL_BY_ACTIVITY_ID["act-golden-egg"]!,
+  "flip-card": VISUAL_BY_ACTIVITY_ID["act-flip-card"]!,
+  gashapon: VISUAL_BY_ACTIVITY_ID["act-gashapon"]!,
 };
 
 const DEFAULT_VISUAL_META: ActivityVisualMeta = {

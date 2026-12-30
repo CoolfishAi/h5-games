@@ -1,0 +1,82 @@
+{
+  "activityId": "act-gashapon",
+  "title": "幸运扭蛋机 · 扭出惊喜好礼",
+  "subtitle": "转动糖果扭蛋开关，限定潮玩手办与免单券随机掉落",
+  "engineId": "gashapon",
+  "status": "active",
+  "startsAt": "2025-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#FB7185",
+    "accentColor": "#FBBF24",
+    "themeBgTop": "#BAE6FD",
+    "themeBgBottom": "#FBCFE8",
+    "centerButtonText": "扭动开关抽好礼",
+    "bgImage": "/assets/nano-banana/gashapon-arcade-bg.jpg",
+    "machineImage": "",
+    "capsuleImage": "/assets/nano-banana/gashapon-capsule.png"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "每人每日享 5 次免费扭蛋机会，点击机身开关或底部按钮转动旋钮即可出蛋。",
+      "奖品由服务端实时权威开奖，中奖实物需填领奖信息，电子券码支持门店一次核销。"
+    ]
+  },
+  "share": {
+    "title": "幸运扭蛋机 · 扭出惊喜好礼",
+    "description": "糖果扭蛋机开扭啦！限定盲盒手办、饮品免单券与电影票等你来扭！",
+    "imageUrl": "/assets/saas/cover-gashapon.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "prize-gsh-figure",
+      "kind": "lead_capture",
+      "name": "限定盲盒手办套装",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 5,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "prize-gsh-drink",
+      "kind": "redeem_code",
+      "name": "元气饮品免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 26,
+      "totalStock": 30,
+      "instructions": "凭兑换码到合作饮品店免费兑换指定饮品一杯",
+      "expiresAt": "2027-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "prize-gsh-voucher30",
+      "kind": "redeem_code",
+      "name": "30元潮玩立减券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 35,
+      "instructions": "线上潮玩商城输入兑换码满99减30",
+      "expiresAt": "2027-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "prize-gsh-cinema",
+      "kind": "redeem_code",
+      "name": "周末电影通兑码",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 16,
+      "totalStock": 20,
+      "instructions": "合作影院出示兑换码即可观影",
+      "expiresAt": "2027-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "prize-gsh-miss",
+      "kind": "none",
+      "name": "下次一定中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 22
+    }
+  ],
+  "engineParams": {
+    "shakeDurationMs": 1400
+  }
+}

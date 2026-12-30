@@ -136,7 +136,8 @@ describe("resolvePageEntry", () => {
     expect(matched).toBeNull();
   });
 
-  it("auto-discovers all 7 real Wave 1 game pages via Vite glob", () => {
+  it("auto-discovers all 10 real Wave 1 + Wave 2 game pages via Vite glob", () => {
+    expect(REGISTERED_GAME_PAGES).toHaveLength(10);
     expect(
       resolvePageEntry(REGISTERED_GAME_PAGES, {
         activityId: "act-spring-wheel",
@@ -172,5 +173,20 @@ describe("resolvePageEntry", () => {
         activityId: "act-knowledge-quiz",
       })?.meta.pageId,
     ).toBe("quiz");
+    expect(
+      resolvePageEntry(REGISTERED_GAME_PAGES, {
+        activityId: "act-golden-egg",
+      })?.meta.pageId,
+    ).toBe("golden-egg");
+    expect(
+      resolvePageEntry(REGISTERED_GAME_PAGES, {
+        activityId: "act-flip-card",
+      })?.meta.pageId,
+    ).toBe("flip-card");
+    expect(
+      resolvePageEntry(REGISTERED_GAME_PAGES, {
+        activityId: "act-gashapon",
+      })?.meta.pageId,
+    ).toBe("gashapon");
   });
 });

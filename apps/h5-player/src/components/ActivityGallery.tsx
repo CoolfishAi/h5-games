@@ -36,6 +36,9 @@ const CATEGORIES = [
 
 const HOT_KEYWORDS = [
   "大转盘",
+  "砸金蛋",
+  "翻牌",
+  "扭蛋机",
   "红包雨",
   "中秋月饼",
   "盲盒",
@@ -47,6 +50,9 @@ const HOT_KEYWORDS = [
 const ENGINE_FILTERS = [
   { id: "all", label: "全部引擎" },
   { id: "wheel-lottery", label: "🎡 幸运大转盘" },
+  { id: "golden-egg", label: "🥚 幸运砸金蛋" },
+  { id: "flip-card", label: "🃏 好运翻牌" },
+  { id: "gashapon", label: "🎰 幸运扭蛋机" },
   { id: "falling-catch", label: "🧧 接物红包雨" },
   { id: "quiz-standard", label: "🧠 知识竞答" },
   { id: "grid-lottery", label: "🎁 九宫格 / 盲盒" },
