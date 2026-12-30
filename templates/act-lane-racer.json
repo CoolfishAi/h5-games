@@ -1,0 +1,78 @@
+{
+  "activityId": "act-lane-racer",
+  "engineId": "lane-racer",
+  "title": "极速霓虹飙车 · 午夜飞驰赢好礼",
+  "subtitle": "25 秒内三车道变道吃金币氮气，避开路障满 50 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#06B6D4",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#0F172A",
+    "themeBgBottom": "#020617",
+    "carImage": "/assets/nano-banana/sprite-racer-car.png",
+    "coinImage": "/assets/nano-banana/sprite-racer-coin.png",
+    "coneImage": "/assets/nano-banana/sprite-racer-cone.png",
+    "bgImage": "/assets/nano-banana/lane-racer-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 25,
+    "minScoreToDraw": 50,
+    "rulesText": [
+      "1. 每局限时 25 秒，点击车道、左右滑动或按方向键控制赛车变道。",
+      "2. 收集金币 +15 分，氮气之星 +30 分；撞上路障锥扣 15 分并触发短暂闪烁保护。",
+      "3. 单局得分满 50 分即可解锁一次幸运抽奖机会。"
+    ]
+  },
+  "share": {
+    "title": "极速霓虹飙车 · 午夜飞驰赢好礼",
+    "description": "三车道午夜霓虹极速挑战，满 50 分抽潮玩手办与咖啡券！",
+    "imageUrl": "/assets/saas/cover-lane-racer.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "rc-prize-figure",
+      "kind": "lead_capture",
+      "name": "一等奖 赛博赛车手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "rc-prize-coffee",
+      "kind": "redeem_code",
+      "name": "二等奖 冰美式通兑券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 32,
+      "totalStock": 80,
+      "instructions": "凭券码到店兑换咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "rc-prize-voucher",
+      "kind": "redeem_code",
+      "name": "三等奖 30元出行代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 35,
+      "totalStock": 100,
+      "instructions": "结算页输入券码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "rc-prize-miss",
+      "kind": "none",
+      "name": "车神蓄力 · 再飙一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 25
+    }
+  ],
+  "engineParams": {
+    "coinPoints": 15,
+    "nitroPoints": 30,
+    "crashPenalty": 15,
+    "roadSpeed": 420
+  }
+}

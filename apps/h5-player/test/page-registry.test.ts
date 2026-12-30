@@ -136,8 +136,8 @@ describe("resolvePageEntry", () => {
     expect(matched).toBeNull();
   });
 
-  it("auto-discovers all 30 real Wave 1–6 game pages via Vite glob", () => {
-    expect(REGISTERED_GAME_PAGES).toHaveLength(30);
+  it("auto-discovers all 50 real Wave 1–10 game pages via Vite glob", () => {
+    expect(REGISTERED_GAME_PAGES).toHaveLength(50);
     const expected: readonly [string, string][] = [
       ["act-spring-wheel", "wheel"],
       ["act-nine-grid", "nine-grid"],
@@ -169,6 +169,26 @@ describe("resolvePageEntry", () => {
       ["act-sliding-puzzle", "sliding-puzzle"],
       ["act-link-match", "link-match"],
       ["act-spot-odd", "spot-odd"],
+      ["act-redpacket-grab", "redpacket-grab"],
+      ["act-treasure-chest", "treasure-chest"],
+      ["act-dart-wheel", "dart-wheel"],
+      ["act-gold-miner", "gold-miner"],
+      ["act-fishing-joy", "fishing-joy"],
+      ["act-wish-tree", "wish-tree"],
+      ["act-lucky-card-pack", "lucky-card-pack"],
+      ["act-penalty-kick", "penalty-kick"],
+      ["act-balloon-pop", "balloon-pop"],
+      ["act-knife-hit", "knife-hit"],
+      ["act-lantern-riddle", "lantern-riddle"],
+      ["act-brick-breaker", "brick-breaker"],
+      ["act-lane-racer", "lane-racer"],
+      ["act-tower-stack", "tower-stack"],
+      ["act-space-shooter", "space-shooter"],
+      ["act-idiom-chain", "idiom-chain"],
+      ["act-number-sprint", "number-sprint"],
+      ["act-color-stroop", "color-stroop"],
+      ["act-math-blitz", "math-blitz"],
+      ["act-lucky-guess", "lucky-guess"],
     ];
     for (const [activityId, pageId] of expected) {
       expect(

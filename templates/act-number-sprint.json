@@ -1,0 +1,77 @@
+{
+  "activityId": "act-number-sprint",
+  "engineId": "number-sprint",
+  "title": "舒尔特极速排数 · 专注力闪电战",
+  "subtitle": "按 1→N² 顺序飞速点击，3×3 进阶 5×5，满 50 分立即抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0EA5E9",
+    "accentColor": "#22C55E",
+    "themeBgTop": "#0F172A",
+    "themeBgBottom": "#1E293B",
+    "bgImage": "/assets/nano-banana/number-sprint-stage-bg.jpg",
+    "boardBg": "#0F172A",
+    "activeTileColor": "#38BDF8",
+    "doneTileColor": "#22C55E"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，依次按升序点击数字，第 1 关 3×3，第 2 关 4×4，第 3 关起 5×5。",
+      "2. 每点对 1 个数字得 10 分，清空整张舒尔特盘额外奖励 35 分。",
+      "3. 误点错误数字扣 5 分并重置连击（最低至 0 分），满 50 分解锁抽奖。"
+    ]
+  },
+  "share": {
+    "title": "舒尔特极速排数 · 测测你的极限专注力",
+    "description": "30 秒极速闯关 3×3→5×5 数字盘，满 50 分抽奖赢好礼！",
+    "imageUrl": "/assets/saas/cover-number-sprint.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "ns-prize-earbuds",
+      "kind": "lead_capture",
+      "name": "降噪无线耳机 专注大奖",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 10,
+      "totalStock": 5,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "ns-prize-coffee",
+      "kind": "redeem_code",
+      "name": "冰萃醒脑咖啡免单券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 32,
+      "totalStock": 70,
+      "instructions": "合作咖啡门店出示券码兑换 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ns-prize-voucher",
+      "kind": "redeem_code",
+      "name": "15 元极速立减券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 32,
+      "totalStock": 90,
+      "instructions": "下单输入兑换码立减 15 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ns-prize-miss",
+      "kind": "none",
+      "name": "眼疾手快 · 下局更猛",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 26
+    }
+  ],
+  "engineParams": {
+    "tapPoints": 10,
+    "clearBonus": 35,
+    "wrongPenalty": 5
+  }
+}

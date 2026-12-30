@@ -1,0 +1,76 @@
+{
+  "activityId": "act-idiom-chain",
+  "engineId": "idiom-chain",
+  "title": "国潮成语填字 · 30 秒妙笔生花赛",
+  "subtitle": "补全吉祥四字成语赢高分，满 55 分解锁赛后幸运抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#B91C1C",
+    "accentColor": "#F59E0B",
+    "themeBgTop": "#7F1D1D",
+    "themeBgBottom": "#1C1917",
+    "bgImage": "/assets/nano-banana/idiom-chain-stage-bg.jpg",
+    "tileBg": "#FEF3C7",
+    "inkColor": "#1E293B",
+    "badgeImage": "/assets/nano-banana/prop-idiom-badge.png"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 55,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，从 6 个候选汉字中选出正确一字补全吉祥成语。",
+      "2. 每答对 1 题得 20 分，每连续答对 3 题额外奖励 5 分连击加成。",
+      "3. 答错扣 5 分并重置连击（最低至 0 分），单局满 55 分即可抽奖。"
+    ]
+  },
+  "share": {
+    "title": "国潮成语填字 · 妙笔生花抽好礼",
+    "description": "30 秒挑战吉祥成语填字，满 55 分解锁抽奖赢文创礼盒与茶饮券！",
+    "imageUrl": "/assets/saas/cover-idiom-chain.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "ic-prize-giftbox",
+      "kind": "lead_capture",
+      "name": "国潮文创 烫金礼盒",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 12,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "ic-prize-thermos",
+      "kind": "redeem_code",
+      "name": "青花瓷风 便携保温杯券",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 26,
+      "totalStock": 50,
+      "instructions": "合作商城下单输入兑换码领取",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ic-prize-milktea",
+      "kind": "redeem_code",
+      "name": "国风鲜茗免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "门店出示券码兑换鲜茗 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ic-prize-miss",
+      "kind": "none",
+      "name": "才思敏捷 · 下局再冲",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 28
+    }
+  ],
+  "engineParams": {
+    "correctPoints": 20,
+    "wrongPenalty": 5
+  }
+}

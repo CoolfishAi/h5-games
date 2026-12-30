@@ -9,38 +9,63 @@ import {
   parseActivityId,
 } from "@h5-games/contract";
 import { archeryTargetManifest } from "@h5-games/game-archery-target/manifest";
+import { balloonPopManifest } from "@h5-games/game-balloon-pop/manifest";
 import { basketballShotManifest } from "@h5-games/game-basketball-shot/manifest";
+import { brickBreakerManifest } from "@h5-games/game-brick-breaker/manifest";
 import { clawCraneManifest } from "@h5-games/game-claw-crane/manifest";
+import { colorStroopManifest } from "@h5-games/game-color-stroop/manifest";
+import { dartWheelManifest } from "@h5-games/game-dart-wheel/manifest";
 import { diceBobingManifest } from "@h5-games/game-dice-bobing/manifest";
+import { fishingJoyManifest } from "@h5-games/game-fishing-joy/manifest";
 import { flipCardManifest } from "@h5-games/game-flip-card/manifest";
 import { fortuneStickManifest } from "@h5-games/game-fortune-stick/manifest";
 import { fruitSliceManifest } from "@h5-games/game-fruit-slice/manifest";
 import { gashaponManifest } from "@h5-games/game-gashapon/manifest";
+import { goldMinerManifest } from "@h5-games/game-gold-miner/manifest";
 import { goldenEggManifest } from "@h5-games/game-golden-egg/manifest";
+import { idiomChainManifest } from "@h5-games/game-idiom-chain/manifest";
 import { jumpHopManifest } from "@h5-games/game-jump-hop/manifest";
+import { knifeHitManifest } from "@h5-games/game-knife-hit/manifest";
+import { laneRacerManifest } from "@h5-games/game-lane-racer/manifest";
+import { lanternRiddleManifest } from "@h5-games/game-lantern-riddle/manifest";
 import { linkMatchManifest } from "@h5-games/game-link-match/manifest";
+import { luckyCardPackManifest } from "@h5-games/game-lucky-card-pack/manifest";
+import { luckyGuessManifest } from "@h5-games/game-lucky-guess/manifest";
 import { matchThreeManifest } from "@h5-games/game-match-three/manifest";
+import { mathBlitzManifest } from "@h5-games/game-math-blitz/manifest";
 import { memoryMatchManifest } from "@h5-games/game-memory-match/manifest";
 import { merge2048Manifest } from "@h5-games/game-merge-2048/manifest";
 import { moneyCountManifest } from "@h5-games/game-money-count/manifest";
+import { numberSprintManifest } from "@h5-games/game-number-sprint/manifest";
+import { penaltyKickManifest } from "@h5-games/game-penalty-kick/manifest";
 import { pianoTilesManifest } from "@h5-games/game-piano-tiles/manifest";
 import { pinballDropManifest } from "@h5-games/game-pinball-drop/manifest";
+import { redpacketGrabManifest } from "@h5-games/game-redpacket-grab/manifest";
 import { ringTossManifest } from "@h5-games/game-ring-toss/manifest";
 import { shakeGiftManifest } from "@h5-games/game-shake-gift/manifest";
 import { slidingPuzzleManifest } from "@h5-games/game-sliding-puzzle/manifest";
 import { slotMachineManifest } from "@h5-games/game-slot-machine/manifest";
+import { spaceShooterManifest } from "@h5-games/game-space-shooter/manifest";
 import { spotOddManifest } from "@h5-games/game-spot-odd/manifest";
+import { towerStackManifest } from "@h5-games/game-tower-stack/manifest";
+import { treasureChestManifest } from "@h5-games/game-treasure-chest/manifest";
 import { whackMoleManifest } from "@h5-games/game-whack-mole/manifest";
+import { wishTreeManifest } from "@h5-games/game-wish-tree/manifest";
 import { createHostBridge } from "@h5-games/host-bridge";
 import { createGameApiClient, type ActivityControllerHandle } from "@h5-games/shell";
 import { resolveSkinPresetsForEngine } from "../src/components/SkinPreviewDrawer.js";
 import { MarketingHome } from "../src/components/MarketingHome.js";
 import { FallbackGamePage } from "../src/pages/GamePageHost.js";
+import ColorStroopPage from "../src/pages/color-stroop/index.js";
+import IdiomChainPage from "../src/pages/idiom-chain/index.js";
 import LinkMatchPage from "../src/pages/link-match/index.js";
+import LuckyGuessPage from "../src/pages/lucky-guess/index.js";
 import MatchThreePage from "../src/pages/match-three/index.js";
+import MathBlitzPage from "../src/pages/math-blitz/index.js";
 import MemoryMatchPage from "../src/pages/memory-match/index.js";
 import Merge2048Page from "../src/pages/merge-2048/index.js";
 import MoneyCountPage from "../src/pages/money-count/index.js";
+import NumberSprintPage from "../src/pages/number-sprint/index.js";
 import PianoTilesPage from "../src/pages/piano-tiles/index.js";
 import QuizPage from "../src/pages/quiz/index.js";
 import SlidingPuzzlePage from "../src/pages/sliding-puzzle/index.js";
@@ -144,7 +169,7 @@ function makeReadyController(
 }
 
 describe("review fix regressions", () => {
-  it("provides dedicated valid presets for all 23 Wave 2–6 engines and empty list for unknown engines", () => {
+  it("provides dedicated valid presets for all 43 Wave 2–10 engines and empty list for unknown engines", () => {
     const cases = [
       { id: "golden-egg", manifest: goldenEggManifest },
       { id: "flip-card", manifest: flipCardManifest },
@@ -169,6 +194,26 @@ describe("review fix regressions", () => {
       { id: "sliding-puzzle", manifest: slidingPuzzleManifest },
       { id: "link-match", manifest: linkMatchManifest },
       { id: "spot-odd", manifest: spotOddManifest },
+      { id: "redpacket-grab", manifest: redpacketGrabManifest },
+      { id: "treasure-chest", manifest: treasureChestManifest },
+      { id: "dart-wheel", manifest: dartWheelManifest },
+      { id: "gold-miner", manifest: goldMinerManifest },
+      { id: "fishing-joy", manifest: fishingJoyManifest },
+      { id: "wish-tree", manifest: wishTreeManifest },
+      { id: "lucky-card-pack", manifest: luckyCardPackManifest },
+      { id: "penalty-kick", manifest: penaltyKickManifest },
+      { id: "balloon-pop", manifest: balloonPopManifest },
+      { id: "knife-hit", manifest: knifeHitManifest },
+      { id: "lantern-riddle", manifest: lanternRiddleManifest },
+      { id: "brick-breaker", manifest: brickBreakerManifest },
+      { id: "lane-racer", manifest: laneRacerManifest },
+      { id: "tower-stack", manifest: towerStackManifest },
+      { id: "space-shooter", manifest: spaceShooterManifest },
+      { id: "idiom-chain", manifest: idiomChainManifest },
+      { id: "number-sprint", manifest: numberSprintManifest },
+      { id: "color-stroop", manifest: colorStroopManifest },
+      { id: "math-blitz", manifest: mathBlitzManifest },
+      { id: "lucky-guess", manifest: luckyGuessManifest },
     ] as const;
 
     for (const { id, manifest } of cases) {
@@ -278,6 +323,51 @@ describe("review fix regressions", () => {
         engineId: "spot-odd",
         title: "火眼金睛找不同",
       },
+      {
+        cssPath: "src/pages/idiom-chain/idiom-chain.css",
+        hiddenSelector: /\.gp-ic-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-ic-runtime-wrap gp-ic-runtime-hidden"',
+        Component: IdiomChainPage,
+        activityId: "act-idiom-chain",
+        engineId: "idiom-chain",
+        title: "国潮成语填字",
+      },
+      {
+        cssPath: "src/pages/number-sprint/number-sprint.css",
+        hiddenSelector: /\.gp-ns-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-ns-runtime-wrap gp-ns-runtime-hidden"',
+        Component: NumberSprintPage,
+        activityId: "act-number-sprint",
+        engineId: "number-sprint",
+        title: "舒尔特极速排数",
+      },
+      {
+        cssPath: "src/pages/color-stroop/color-stroop.css",
+        hiddenSelector: /\.gp-cs-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-cs-runtime-wrap gp-cs-runtime-hidden"',
+        Component: ColorStroopPage,
+        activityId: "act-color-stroop",
+        engineId: "color-stroop",
+        title: "颜色大作战",
+      },
+      {
+        cssPath: "src/pages/math-blitz/math-blitz.css",
+        hiddenSelector: /\.gp-mb-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-mb-runtime-wrap gp-mb-runtime-hidden"',
+        Component: MathBlitzPage,
+        activityId: "act-math-blitz",
+        engineId: "math-blitz",
+        title: "极速口算王",
+      },
+      {
+        cssPath: "src/pages/lucky-guess/lucky-guess.css",
+        hiddenSelector: /\.gp-lg-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-lg-runtime-wrap gp-lg-runtime-hidden"',
+        Component: LuckyGuessPage,
+        activityId: "act-lucky-guess",
+        engineId: "lucky-guess",
+        title: "趣味猜大小",
+      },
     ] as const;
 
     for (const entry of domScorePages) {
@@ -310,7 +400,7 @@ describe("review fix regressions", () => {
     expect(html).toContain('data-testid="leaderboard-btn"');
   });
 
-  it("renders dynamic 28-engine copy on MarketingHome without stale 5-engine text", () => {
+  it("renders dynamic 48-engine copy on MarketingHome without stale 5-engine text", () => {
     const html = renderToStaticMarkup(
       createElement(MarketingHome, {
         activities: [],
@@ -318,8 +408,8 @@ describe("review fix regressions", () => {
         onSelectActivity: () => {},
       }),
     );
-    expect(html).toContain("28 大自研互动游戏引擎");
-    expect(html).toContain("28 大引擎即选即用");
+    expect(html).toContain("48 大自研互动游戏引擎");
+    expect(html).toContain("48 大引擎即选即用");
     expect(html).not.toContain("5 大引擎");
   });
 });

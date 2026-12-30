@@ -1,0 +1,78 @@
+{
+  "activityId": "act-gold-miner",
+  "engineId": "gold-miner",
+  "title": "黄金矿工淘金 · 深井夺宝大作战",
+  "subtitle": "30 秒内摆钩抓取金块与蓝钻，避开 TNT 炸药满 55 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#D97706",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#451A03",
+    "themeBgBottom": "#1C1917",
+    "bgImage": "/assets/nano-banana/gold-miner-stage-bg.jpg",
+    "hookImage": "/assets/nano-banana/prop-miner-hook.png",
+    "goldImage": "/assets/nano-banana/sprite-gold-nugget.png",
+    "diamondImage": "/assets/nano-banana/sprite-blue-diamond.png",
+    "hazardImage": "/assets/nano-banana/sprite-miner-tnt.png"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 30,
+    "minScoreToDraw": 55,
+    "rulesText": [
+      "1. 每局限时 30 秒，点击画布或按空格键在合适角度释放抓钩。",
+      "2. 金块 +20 分，蓝钻 +45 分，抓到 TNT 炸药扣 15 分且重置连击。",
+      "3. 单局得分满 55 分即可解锁一次幸运抽奖，冲击淘金排行榜！"
+    ]
+  },
+  "share": {
+    "title": "黄金矿工淘金 · 深井夺宝大作战",
+    "description": "30 秒摆钩淘金挑战，满 55 分抽蓝牙耳机、保温杯与代金券！",
+    "imageUrl": "/assets/saas/cover-gold-miner.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "gm-prize-earbuds",
+      "kind": "lead_capture",
+      "name": "一等奖 无线降噪耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 10,
+      "totalStock": 8,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "gm-prize-thermos",
+      "kind": "lead_capture",
+      "name": "二等奖 矿工随行保温杯",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 20,
+      "totalStock": 20,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "gm-prize-voucher",
+      "kind": "redeem_code",
+      "name": "三等奖 30元好礼代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 42,
+      "totalStock": 100,
+      "instructions": "结算页输入券码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "gm-prize-miss",
+      "kind": "none",
+      "name": "再挖一铲 · 下次爆金",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 28
+    }
+  ],
+  "engineParams": {
+    "goldPoints": 20,
+    "diamondPoints": 45,
+    "hazardPenalty": 15,
+    "swingSpeed": 1.8
+  }
+}

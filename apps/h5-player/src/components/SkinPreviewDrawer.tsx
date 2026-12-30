@@ -1070,6 +1070,107 @@ const SPOT_ODD_PRESETS: readonly SkinPreset[] = [
   },
 ];
 
+const REDPACKET_GRAB_PRESETS: readonly SkinPreset[] = [
+  { label: "鎏金新春", swatch: "#DC2626", skin: { themePrimary: "#DC2626", accentColor: "#FACC15", themeBgTop: "#7F1D1D", themeBgBottom: "#2A0A0A", centerButtonText: "拆开好礼", sealColor: "#FACC15" } },
+  { label: "翡翠纳福", swatch: "#059669", skin: { themePrimary: "#059669", accentColor: "#FDE68A", themeBgTop: "#064E3B", themeBgBottom: "#022C22", centerButtonText: "开启福包", sealColor: "#FCD34D" } },
+  { label: "紫禁宫灯", swatch: "#7C3AED", skin: { themePrimary: "#7C3AED", accentColor: "#FBBF24", themeBgTop: "#4C1D95", themeBgBottom: "#1E1B4B", centerButtonText: "撕印抢礼", sealColor: "#FDE047" } },
+];
+const TREASURE_CHEST_PRESETS: readonly SkinPreset[] = [
+  { label: "深海蓝宝", swatch: "#0EA5E9", skin: { themePrimary: "#0EA5E9", accentColor: "#FBBF24", themeBgTop: "#0C4A6E", themeBgBottom: "#082F49", centerButtonText: "开启秘境宝箱" } },
+  { label: "赤焰金库", swatch: "#B91C1C", skin: { themePrimary: "#B91C1C", accentColor: "#FDE047", themeBgTop: "#7F1D1D", themeBgBottom: "#2A0808", centerButtonText: "寻宝启箱" } },
+  { label: "暗影翡翠", swatch: "#10B981", skin: { themePrimary: "#10B981", accentColor: "#FCD34D", themeBgTop: "#064E3B", themeBgBottom: "#022C22", centerButtonText: "金钥开宝" } },
+];
+const DART_WHEEL_PRESETS: readonly SkinPreset[] = [
+  { label: "游园狂欢", swatch: "#E11D48", skin: { themePrimary: "#E11D48", accentColor: "#FDE047", themeBgTop: "#4C1D95", themeBgBottom: "#1E1B4B", centerButtonText: "掷出飞镖", balloonAccent: "#F43F5E" } },
+  { label: "霓虹极光", swatch: "#06B6D4", skin: { themePrimary: "#06B6D4", accentColor: "#F472B6", themeBgTop: "#0F172A", themeBgBottom: "#020617", centerButtonText: "极速投镖", balloonAccent: "#22D3EE" } },
+  { label: "暖金庙会", swatch: "#D97706", skin: { themePrimary: "#D97706", accentColor: "#FEF08A", themeBgTop: "#7C2D12", themeBgBottom: "#2A0A0A", centerButtonText: "扎爆好礼", balloonAccent: "#FB7185" } },
+];
+const GOLD_MINER_PRESETS: readonly SkinPreset[] = [
+  { label: "蒸汽金矿", swatch: "#D97706", skin: { themePrimary: "#D97706", accentColor: "#38BDF8", themeBgTop: "#78350F", themeBgBottom: "#1C1917" } },
+  { label: "深渊晶钻", swatch: "#0284C7", skin: { themePrimary: "#0284C7", accentColor: "#FDE047", themeBgTop: "#0C4A6E", themeBgBottom: "#090D1F" } },
+  { label: "赤铜秘洞", swatch: "#B45309", skin: { themePrimary: "#B45309", accentColor: "#FBBF24", themeBgTop: "#451A03", themeBgBottom: "#0F0A07" } },
+];
+const FISHING_JOY_PRESETS: readonly SkinPreset[] = [
+  { label: "珊瑚晴海", swatch: "#06B6D4", skin: { themePrimary: "#06B6D4", accentColor: "#F97316", themeBgTop: "#0E7490", themeBgBottom: "#083344", netColor: "#38BDF8" } },
+  { label: "荧光深渊", swatch: "#6366F1", skin: { themePrimary: "#6366F1", accentColor: "#22D3EE", themeBgTop: "#1E1B4B", themeBgBottom: "#020617", netColor: "#818CF8" } },
+  { label: "翡翠礁屿", swatch: "#10B981", skin: { themePrimary: "#10B981", accentColor: "#FACC15", themeBgTop: "#065F46", themeBgBottom: "#022C22", netColor: "#34D399" } },
+];
+const WISH_TREE_PRESETS: readonly SkinPreset[] = [
+  { label: "粉樱祈福", swatch: "#EC4899", skin: { themePrimary: "#EC4899", accentColor: "#FDE047", themeBgTop: "#831843", themeBgBottom: "#2D0A1F", centerButtonText: "摇落祈福签", petalColor: "#F9A8D4" } },
+  { label: "赤金古树", swatch: "#DC2626", skin: { themePrimary: "#DC2626", accentColor: "#FBBF24", themeBgTop: "#7F1D1D", themeBgBottom: "#2A0808", centerButtonText: "祈愿抽签", petalColor: "#FCA5A5" } },
+  { label: "月夜紫藤", swatch: "#8B5CF6", skin: { themePrimary: "#8B5CF6", accentColor: "#FCD34D", themeBgTop: "#4C1D95", themeBgBottom: "#140826", centerButtonText: "摘取星愿", petalColor: "#DDD6FE" } },
+];
+const LUCKY_CARD_PACK_PRESETS: readonly SkinPreset[] = [
+  { label: "星耀全息", swatch: "#6366F1", skin: { themePrimary: "#6366F1", accentColor: "#38BDF8", themeBgTop: "#312E81", themeBgBottom: "#090D1F", centerButtonText: "撕开星耀卡包", foilAccent: "#38BDF8" } },
+  { label: "黑金典藏", swatch: "#D97706", skin: { themePrimary: "#D97706", accentColor: "#FDE047", themeBgTop: "#451A03", themeBgBottom: "#0C0A09", centerButtonText: "开包抽SSR", foilAccent: "#FACC15" } },
+  { label: "幻彩镭射", swatch: "#EC4899", skin: { themePrimary: "#EC4899", accentColor: "#22D3EE", themeBgTop: "#581C87", themeBgBottom: "#0F172A", centerButtonText: "撕袋爆闪卡", foilAccent: "#F472B6" } },
+];
+const PENALTY_KICK_PRESETS: readonly SkinPreset[] = [
+  { label: "夜间绿茵", swatch: "#16A34A", skin: { themePrimary: "#16A34A", accentColor: "#FACC15", themeBgTop: "#064E3B", themeBgBottom: "#022C22", goalAccent: "#22C55E" } },
+  { label: "决战伯纳乌", swatch: "#2563EB", skin: { themePrimary: "#2563EB", accentColor: "#FDE047", themeBgTop: "#1E3A8A", themeBgBottom: "#0F172A", goalAccent: "#38BDF8" } },
+  { label: "烈焰世界杯", swatch: "#E11D48", skin: { themePrimary: "#E11D48", accentColor: "#FACC15", themeBgTop: "#881337", themeBgBottom: "#1F0610", goalAccent: "#FB7185" } },
+];
+const BALLOON_POP_PRESETS: readonly SkinPreset[] = [
+  { label: "夏夜霓虹", swatch: "#A855F7", skin: { themePrimary: "#A855F7", accentColor: "#22D3EE", themeBgTop: "#581C87", themeBgBottom: "#140826" } },
+  { label: "晴空派对", swatch: "#0EA5E9", skin: { themePrimary: "#0EA5E9", accentColor: "#FACC15", themeBgTop: "#0369A1", themeBgBottom: "#082F49" } },
+  { label: "多巴胺粉", swatch: "#EC4899", skin: { themePrimary: "#EC4899", accentColor: "#FDE047", themeBgTop: "#831843", themeBgBottom: "#2D0A1F" } },
+];
+const KNIFE_HIT_PRESETS: readonly SkinPreset[] = [
+  { label: "霓虹绯轮", swatch: "#F43F5E", skin: { themePrimary: "#F43F5E", accentColor: "#FACC15", themeBgTop: "#4C0519", themeBgBottom: "#1A050A", wheelAccent: "#F43F5E" } },
+  { label: "赛博青锋", swatch: "#06B6D4", skin: { themePrimary: "#06B6D4", accentColor: "#38BDF8", themeBgTop: "#0F172A", themeBgBottom: "#020617", wheelAccent: "#22D3EE" } },
+  { label: "金木宗师", swatch: "#D97706", skin: { themePrimary: "#D97706", accentColor: "#FDE047", themeBgTop: "#78350F", themeBgBottom: "#1C1917", wheelAccent: "#F59E0B" } },
+];
+const LANTERN_RIDDLE_PRESETS: readonly SkinPreset[] = [
+  { label: "朱檐元宵", swatch: "#B91C1C", skin: { themePrimary: "#B91C1C", accentColor: "#FDE047", themeBgTop: "#7F1D1D", themeBgBottom: "#260808", centerButtonText: "点灯揭晓好礼", glowColor: "#FDE047" } },
+  { label: "青灯雅韵", swatch: "#0F766E", skin: { themePrimary: "#0F766E", accentColor: "#FCD34D", themeBgTop: "#134E4A", themeBgBottom: "#042F2E", centerButtonText: "猜谜点花灯", glowColor: "#FBBF24" } },
+  { label: "紫夜星灯", swatch: "#6D28D9", skin: { themePrimary: "#6D28D9", accentColor: "#FDE68A", themeBgTop: "#4C1D95", themeBgBottom: "#140826", centerButtonText: "揭秘领好礼", glowColor: "#FDE68A" } },
+];
+const BRICK_BREAKER_PRESETS: readonly SkinPreset[] = [
+  { label: "赛博紫青", swatch: "#38BDF8", skin: { themePrimary: "#38BDF8", accentColor: "#A855F7", themeBgTop: "#1E1B4B", themeBgBottom: "#090B1A", paddleColor: "#38BDF8", brickAccent: "#A855F7" } },
+  { label: "烈焰街机", swatch: "#F97316", skin: { themePrimary: "#F97316", accentColor: "#FACC15", themeBgTop: "#7C2D12", themeBgBottom: "#1C1917", paddleColor: "#F97316", brickAccent: "#FACC15" } },
+  { label: "矩阵翡翠", swatch: "#10B981", skin: { themePrimary: "#10B981", accentColor: "#22D3EE", themeBgTop: "#064E3B", themeBgBottom: "#020617", paddleColor: "#10B981", brickAccent: "#22D3EE" } },
+];
+const LANE_RACER_PRESETS: readonly SkinPreset[] = [
+  { label: "午夜高架", swatch: "#06B6D4", skin: { themePrimary: "#06B6D4", accentColor: "#F43F5E", themeBgTop: "#0F172A", themeBgBottom: "#020617" } },
+  { label: "落日海岸", swatch: "#F97316", skin: { themePrimary: "#F97316", accentColor: "#FACC15", themeBgTop: "#7C2D12", themeBgBottom: "#1E1B4B" } },
+  { label: "雷霆极紫", swatch: "#8B5CF6", skin: { themePrimary: "#8B5CF6", accentColor: "#22D3EE", themeBgTop: "#3B0764", themeBgBottom: "#090D1F" } },
+];
+const TOWER_STACK_PRESETS: readonly SkinPreset[] = [
+  { label: "糖果云端", swatch: "#F472B6", skin: { themePrimary: "#F472B6", accentColor: "#FDE047", themeBgTop: "#3B82F6", themeBgBottom: "#1E3A8A", craneAccent: "#F472B6", perfectGlow: "#FDE047" } },
+  { label: "摩登金塔", swatch: "#D97706", skin: { themePrimary: "#D97706", accentColor: "#FDE68A", themeBgTop: "#1E293B", themeBgBottom: "#020617", craneAccent: "#F59E0B", perfectGlow: "#FEF08A" } },
+  { label: "冰蓝天际", swatch: "#0EA5E9", skin: { themePrimary: "#0EA5E9", accentColor: "#34D399", themeBgTop: "#0C4A6E", themeBgBottom: "#082F49", craneAccent: "#38BDF8", perfectGlow: "#6EE7B7" } },
+];
+const SPACE_SHOOTER_PRESETS: readonly SkinPreset[] = [
+  { label: "银河蓝星", swatch: "#3B82F6", skin: { themePrimary: "#3B82F6", accentColor: "#38BDF8", themeBgTop: "#0F172A", themeBgBottom: "#030712", laserColor: "#38BDF8" } },
+  { label: "红莲星舰", swatch: "#E11D48", skin: { themePrimary: "#E11D48", accentColor: "#FACC15", themeBgTop: "#4C0519", themeBgBottom: "#090D1F", laserColor: "#FB7185" } },
+  { label: "量子紫云", swatch: "#A855F7", skin: { themePrimary: "#A855F7", accentColor: "#22D3EE", themeBgTop: "#3B0764", themeBgBottom: "#020617", laserColor: "#C084FC" } },
+];
+const IDIOM_CHAIN_PRESETS: readonly SkinPreset[] = [
+  { label: "水墨青瓷", swatch: "#0F766E", skin: { themePrimary: "#0F766E", accentColor: "#F59E0B", themeBgTop: "#134E4A", themeBgBottom: "#042F2E", tileBg: "#FEF3C7", inkColor: "#1E293B" } },
+  { label: "朱砂金榜", swatch: "#B91C1C", skin: { themePrimary: "#B91C1C", accentColor: "#FACC15", themeBgTop: "#7F1D1D", themeBgBottom: "#2A0808", tileBg: "#FFFBEB", inkColor: "#451A03" } },
+  { label: "靛蓝书院", swatch: "#1D4ED8", skin: { themePrimary: "#1D4ED8", accentColor: "#FDE047", themeBgTop: "#1E3A8A", themeBgBottom: "#0F172A", tileBg: "#EFF6FF", inkColor: "#0F172A" } },
+];
+const NUMBER_SPRINT_PRESETS: readonly SkinPreset[] = [
+  { label: "荧光极客", swatch: "#0EA5E9", skin: { themePrimary: "#0EA5E9", accentColor: "#22C55E", themeBgTop: "#0F172A", themeBgBottom: "#020617", boardBg: "#0F172A", activeTileColor: "#38BDF8", doneTileColor: "#22C55E" } },
+  { label: "赛博琥珀", swatch: "#F59E0B", skin: { themePrimary: "#F59E0B", accentColor: "#38BDF8", themeBgTop: "#1E1B4B", themeBgBottom: "#090D1F", boardBg: "#1E1B4B", activeTileColor: "#FBBF24", doneTileColor: "#10B981" } },
+  { label: "翠绿雷达", swatch: "#10B981", skin: { themePrimary: "#10B981", accentColor: "#FDE047", themeBgTop: "#064E3B", themeBgBottom: "#022C22", boardBg: "#064E3B", activeTileColor: "#34D399", doneTileColor: "#FACC15" } },
+];
+const COLOR_STROOP_PRESETS: readonly SkinPreset[] = [
+  { label: "多巴胺紫", swatch: "#EC4899", skin: { themePrimary: "#EC4899", accentColor: "#FACC15", themeBgTop: "#4C1D95", themeBgBottom: "#1E1B4B", cardBg: "#FFFFFF", promptAccent: "#EC4899" } },
+  { label: "清爽晴蓝", swatch: "#2563EB", skin: { themePrimary: "#2563EB", accentColor: "#F59E0B", themeBgTop: "#1E3A8A", themeBgBottom: "#0F172A", cardBg: "#F8FAFC", promptAccent: "#2563EB" } },
+  { label: "活力橙红", swatch: "#EA580C", skin: { themePrimary: "#EA580C", accentColor: "#FDE047", themeBgTop: "#7C2D12", themeBgBottom: "#2A0A0A", cardBg: "#FFF7ED", promptAccent: "#EA580C" } },
+];
+const MATH_BLITZ_PRESETS: readonly SkinPreset[] = [
+  { label: "霓虹黑板", swatch: "#10B981", skin: { themePrimary: "#10B981", accentColor: "#FDE047", themeBgTop: "#064E3B", themeBgBottom: "#022C22", boardBg: "#064E3B", chalkAccent: "#FDE047" } },
+  { label: "深蓝实验室", swatch: "#3B82F6", skin: { themePrimary: "#3B82F6", accentColor: "#38BDF8", themeBgTop: "#1E3A8A", themeBgBottom: "#0F172A", boardBg: "#0F172A", chalkAccent: "#38BDF8" } },
+  { label: "暖木课堂", swatch: "#D97706", skin: { themePrimary: "#D97706", accentColor: "#FEF08A", themeBgTop: "#78350F", themeBgBottom: "#1C1917", boardBg: "#292524", chalkAccent: "#FDE68A" } },
+];
+const LUCKY_GUESS_PRESETS: readonly SkinPreset[] = [
+  { label: "丝绒金卡", swatch: "#B45309", skin: { themePrimary: "#B45309", accentColor: "#FACC15", themeBgTop: "#78350F", themeBgBottom: "#1C1917", tableAccent: "#FACC15" } },
+  { label: "皇家翡翠", swatch: "#059669", skin: { themePrimary: "#059669", accentColor: "#FDE047", themeBgTop: "#064E3B", themeBgBottom: "#022C22", tableAccent: "#FBBF24" } },
+  { label: "午夜牌桌", swatch: "#6366F1", skin: { themePrimary: "#6366F1", accentColor: "#38BDF8", themeBgTop: "#1E1B4B", themeBgBottom: "#090D1F", tableAccent: "#818CF8" } },
+];
+
 const PRESETS_BY_ENGINE: Readonly<Record<string, readonly SkinPreset[]>> = {
   "wheel-lottery": WHEEL_PRESETS,
   "falling-catch": FALLING_CATCH_PRESETS,
@@ -1099,6 +1200,26 @@ const PRESETS_BY_ENGINE: Readonly<Record<string, readonly SkinPreset[]>> = {
   "sliding-puzzle": SLIDING_PUZZLE_PRESETS,
   "link-match": LINK_MATCH_PRESETS,
   "spot-odd": SPOT_ODD_PRESETS,
+  "redpacket-grab": REDPACKET_GRAB_PRESETS,
+  "treasure-chest": TREASURE_CHEST_PRESETS,
+  "dart-wheel": DART_WHEEL_PRESETS,
+  "gold-miner": GOLD_MINER_PRESETS,
+  "fishing-joy": FISHING_JOY_PRESETS,
+  "wish-tree": WISH_TREE_PRESETS,
+  "lucky-card-pack": LUCKY_CARD_PACK_PRESETS,
+  "penalty-kick": PENALTY_KICK_PRESETS,
+  "balloon-pop": BALLOON_POP_PRESETS,
+  "knife-hit": KNIFE_HIT_PRESETS,
+  "lantern-riddle": LANTERN_RIDDLE_PRESETS,
+  "brick-breaker": BRICK_BREAKER_PRESETS,
+  "lane-racer": LANE_RACER_PRESETS,
+  "tower-stack": TOWER_STACK_PRESETS,
+  "space-shooter": SPACE_SHOOTER_PRESETS,
+  "idiom-chain": IDIOM_CHAIN_PRESETS,
+  "number-sprint": NUMBER_SPRINT_PRESETS,
+  "color-stroop": COLOR_STROOP_PRESETS,
+  "math-blitz": MATH_BLITZ_PRESETS,
+  "lucky-guess": LUCKY_GUESS_PRESETS,
 };
 
 export function resolveSkinPresetsForEngine(

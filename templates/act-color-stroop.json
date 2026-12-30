@@ -1,0 +1,75 @@
+{
+  "activityId": "act-color-stroop",
+  "engineId": "color-stroop",
+  "title": "颜色大作战 · 脑力防骗挑战",
+  "subtitle": "忽略文字含义，快选文字的【墨水颜色】，满 50 分抽大奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EC4899",
+    "accentColor": "#38BDF8",
+    "themeBgTop": "#312E81",
+    "themeBgBottom": "#1E1B4B",
+    "bgImage": "/assets/nano-banana/color-stroop-stage-bg.jpg",
+    "cardBg": "#FFFFFF",
+    "promptAccent": "#EC4899"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 25,
+    "rulesText": [
+      "1. 每局限时 25 秒，屏幕展示的颜色词与墨水颜色不同，请选择文字的【墨水颜色】。",
+      "2. 按钮同时提供颜色名与几何图形标识（●红 ■蓝 ▲绿 ◆黄），清晰易辨。",
+      "3. 每答对 1 题得 15 分，每 3 连击额外 +5 分；答错扣 5 分并重置连击，满 50 分抽奖。"
+    ]
+  },
+  "share": {
+    "title": "颜色大作战 · 斯特鲁普脑力极限挑战",
+    "description": "25 秒不看字义只选墨水颜色，满 50 分解锁幸运抽奖！",
+    "imageUrl": "/assets/saas/cover-color-stroop.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "cs-prize-figure",
+      "kind": "lead_capture",
+      "name": "炫彩限定 潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 12,
+      "totalStock": 6,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "cs-prize-cinema",
+      "kind": "redeem_code",
+      "name": "周末电影双人通兑券",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "合作影城兑换双人电影票",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cs-prize-milktea",
+      "kind": "redeem_code",
+      "name": "缤纷鲜果茶免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "门店出示券码兑换鲜果茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cs-prize-miss",
+      "kind": "none",
+      "name": "脑洞清奇 · 再战一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 28
+    }
+  ],
+  "engineParams": {
+    "correctPoints": 15,
+    "wrongPenalty": 5
+  }
+}

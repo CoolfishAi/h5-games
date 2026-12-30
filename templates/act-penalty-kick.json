@@ -1,0 +1,86 @@
+{
+  "activityId": "act-penalty-kick",
+  "engineId": "penalty-kick",
+  "title": "绿茵点球大战 · 弧线破门赢好礼",
+  "subtitle": "25 秒内瞄准死角踢出世界波，满 50 分解锁幸运抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#16A34A",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#0F5132",
+    "themeBgBottom": "#052E16",
+    "ballImage": "/assets/nano-banana/prop-soccer-ball.png",
+    "keeperImage": "/assets/nano-banana/sprite-goalkeeper.png",
+    "goalAccent": "#22C55E",
+    "bgImage": "/assets/nano-banana/penalty-kick-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 25,
+    "minScoreToDraw": 50,
+    "rulesText": [
+      "1. 每局限时 25 秒，上滑或点击球门左/中/右区域即可射门（支持 A/S/D/空格键）。",
+      "2. 命中球门死角得 30 分（连续 3 球起享 +5 帽子戏法加成），中路破门得 20 分，被门将扑出不扣分。",
+      "3. 单局得分满 50 分即可解锁一次幸运抽奖，冲击点球金靴榜赢好礼。"
+    ]
+  },
+  "share": {
+    "title": "绿茵点球大战 · 弧线破门赢好礼",
+    "description": "夜场灯光绿茵点球挑战！25 秒连踢世界波满 50 分抽运动好礼！",
+    "imageUrl": "/assets/saas/cover-penalty-kick.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "pk-prize-earbuds",
+      "kind": "lead_capture",
+      "name": "一等奖 运动降噪耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 10,
+      "totalStock": 8,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "pk-prize-thermos",
+      "kind": "lead_capture",
+      "name": "二等奖 运动冰霸保温杯",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 14,
+      "totalStock": 14,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "pk-prize-coffee",
+      "kind": "redeem_code",
+      "name": "三等奖 能量美式兑换券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 28,
+      "totalStock": 70,
+      "instructions": "凭券码到店兑换大杯美式 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pk-prize-voucher",
+      "kind": "redeem_code",
+      "name": "四等奖 30元运动装备券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 90,
+      "instructions": "结算页输入券码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pk-prize-miss",
+      "kind": "none",
+      "name": "差之毫厘 · 再踢一轮",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 22
+    }
+  ],
+  "engineParams": {
+    "cornerPoints": 30,
+    "goalPoints": 20,
+    "keeperSpeed": 160
+  }
+}

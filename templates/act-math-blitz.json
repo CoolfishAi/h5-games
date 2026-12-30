@@ -1,0 +1,76 @@
+{
+  "activityId": "act-math-blitz",
+  "engineId": "math-blitz",
+  "title": "极速口算王 · 25 秒闪电算力赛",
+  "subtitle": "加减乘速算抢答，第 5 题起解锁乘法挑战，满 50 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#10B981",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#064E3B",
+    "themeBgBottom": "#022C22",
+    "bgImage": "/assets/nano-banana/math-blitz-stage-bg.jpg",
+    "boardBg": "#064E3B",
+    "chalkAccent": "#FDE047"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 25,
+    "rulesText": [
+      "1. 每局限时 25 秒，从 4 个选项中快速选出正确计算结果。",
+      "2. 前 4 题为正整数加减法，第 5 题起加入表内乘法提速挑战。",
+      "3. 每答对 1 题得 15 分，每 3 连击额外 +5 分；答错扣 5 分并重置连击，满 50 分抽奖。"
+    ]
+  },
+  "share": {
+    "title": "极速口算王 · 25 秒脑力闪电赛",
+    "description": "挑战加减乘极速抢答，满 50 分解锁幸运抽奖赢咖啡与好礼！",
+    "imageUrl": "/assets/saas/cover-math-blitz.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "mb-prize-vip",
+      "kind": "redeem_code",
+      "name": "年度 VIP 知识会员卡",
+      "imageUrl": "/assets/nano-banana/prize-vip.jpg",
+      "weight": 12,
+      "totalStock": 20,
+      "instructions": "会员中心输入兑换码激活权益",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "mb-prize-coffee",
+      "kind": "redeem_code",
+      "name": "算力满满美式咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 30,
+      "totalStock": 70,
+      "instructions": "门店出示券码兑换美式 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "mb-prize-voucher",
+      "kind": "redeem_code",
+      "name": "20 元学霸礼遇券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 32,
+      "totalStock": 85,
+      "instructions": "下单输入兑换码立减 20 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "mb-prize-miss",
+      "kind": "none",
+      "name": "思维飞快 · 下局冲榜",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 26
+    }
+  ],
+  "engineParams": {
+    "correctPoints": 15,
+    "wrongPenalty": 5
+  }
+}
