@@ -69,6 +69,8 @@ const SOLUTIONS = [
 
 export function MarketingHome(props: MarketingHomeProps) {
   const featured = props.activities.slice(0, 5);
+  const engineCount =
+    new Set(props.activities.map((item) => item.engineId)).size || 13;
 
   return (
     <div className="saas-page-wrap">
@@ -77,7 +79,7 @@ export function MarketingHome(props: MarketingHomeProps) {
           <div>
             <span className="app-desk-kicker" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               <Sparkles size={14} strokeWidth={2.2} />
-              企业微信官方服务商 · 8 大自研互动游戏引擎
+              企业微信官方服务商 · {engineCount} 大自研互动游戏引擎
             </span>
             <h1 className="saas-hero-display">
               1 分钟零代码上线

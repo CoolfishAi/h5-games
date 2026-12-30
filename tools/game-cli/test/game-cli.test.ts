@@ -699,7 +699,7 @@ describe("validate command", () => {
     expect(report.enginesChecked).toBeGreaterThanOrEqual(2);
     expect(report.templatesChecked).toBeGreaterThanOrEqual(2);
     expect(report.errors).toEqual([]);
-  });
+  }, 20_000);
 
   it("validates the real monorepo cleanly with zero errors and zero warnings", async () => {
     const report = await runValidate({
@@ -712,7 +712,7 @@ describe("validate command", () => {
     expect(report.templatesChecked).toBeGreaterThanOrEqual(2);
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
-  });
+  }, 20_000);
 
   it("enforces architecture boundaries and fails on forbidden game imports, direct network calls, legacy skin keys, and unwired engines", async () => {
     const root = createTempWorkspace();

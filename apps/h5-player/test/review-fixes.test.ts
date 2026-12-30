@@ -8,14 +8,20 @@ import {
   ActivitySnapshotSchema,
   parseActivityId,
 } from "@h5-games/contract";
+import { diceBobingManifest } from "@h5-games/game-dice-bobing/manifest";
 import { flipCardManifest } from "@h5-games/game-flip-card/manifest";
+import { fortuneStickManifest } from "@h5-games/game-fortune-stick/manifest";
 import { gashaponManifest } from "@h5-games/game-gashapon/manifest";
 import { goldenEggManifest } from "@h5-games/game-golden-egg/manifest";
+import { shakeGiftManifest } from "@h5-games/game-shake-gift/manifest";
+import { slotMachineManifest } from "@h5-games/game-slot-machine/manifest";
+import { whackMoleManifest } from "@h5-games/game-whack-mole/manifest";
 import { createHostBridge } from "@h5-games/host-bridge";
 import { createGameApiClient, type ActivityControllerHandle } from "@h5-games/shell";
 import { resolveSkinPresetsForEngine } from "../src/components/SkinPreviewDrawer.js";
 import { FallbackGamePage } from "../src/pages/GamePageHost.js";
 import QuizPage from "../src/pages/quiz/index.js";
+import WhackMolePage from "../src/pages/whack-mole/index.js";
 
 function makeReadyController(
   engineId: string,
@@ -119,6 +125,11 @@ describe("review fix regressions", () => {
       { id: "golden-egg", manifest: goldenEggManifest },
       { id: "flip-card", manifest: flipCardManifest },
       { id: "gashapon", manifest: gashaponManifest },
+      { id: "slot-machine", manifest: slotMachineManifest },
+      { id: "shake-gift", manifest: shakeGiftManifest },
+      { id: "fortune-stick", manifest: fortuneStickManifest },
+      { id: "dice-bobing", manifest: diceBobingManifest },
+      { id: "whack-mole", manifest: whackMoleManifest },
     ] as const;
 
     for (const { id, manifest } of cases) {
@@ -153,6 +164,23 @@ describe("review fix regressions", () => {
     );
     expect(html).toContain('class="gp-quiz-runtime-wrap gp-quiz-runtime-hidden"');
     expect(html).toContain('aria-hidden="true"');
+
+    const wmCss = readFileSync(
+      path.resolve(process.cwd(), "src/pages/whack-mole/whack-mole.css"),
+      "utf8",
+    );
+    const wmHiddenMatch = wmCss.match(/\.gp-wm-runtime-hidden\s*\{[^}]*\}/);
+    expect(wmHiddenMatch?.[0]).toContain("visibility: hidden");
+
+    const wmController = makeReadyController("whack-mole", "欢乐打地鼠", "score");
+    const wmHtml = renderToStaticMarkup(
+      createElement(WhackMolePage, {
+        activityId: parseActivityId("act-whack-mole"),
+        controller: wmController,
+      }),
+    );
+    expect(wmHtml).toContain('class="gp-wm-runtime-wrap gp-wm-runtime-hidden"');
+    expect(wmHtml).toContain('aria-hidden="true"');
   });
 
   it("renders my-prizes-btn and leaderboard-btn on FallbackGamePage for unknown score-mode engines", () => {

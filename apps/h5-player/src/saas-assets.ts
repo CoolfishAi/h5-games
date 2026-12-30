@@ -99,6 +99,46 @@ const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
     featureNote: "旋钮摇蛋",
     fallbackBg: "#BE123C",
   },
+  "act-slot-machine": {
+    coverUrl: assetUrl("/assets/saas/cover-slot-machine.jpg"),
+    category: "活动抽奖",
+    engineTag: "老虎机引擎",
+    heatLabel: "14.2w",
+    featureNote: "三连拉杆",
+    fallbackBg: "#3B0764",
+  },
+  "act-shake-gift": {
+    coverUrl: assetUrl("/assets/saas/cover-shake-gift.jpg"),
+    category: "现场活动",
+    engineTag: "摇一摇引擎",
+    heatLabel: "12.5w",
+    featureNote: "体感摇礼",
+    fallbackBg: "#831843",
+  },
+  "act-fortune-stick": {
+    coverUrl: assetUrl("/assets/saas/cover-fortune-stick.jpg"),
+    category: "节日",
+    engineTag: "上上签引擎",
+    heatLabel: "11.1w",
+    featureNote: "国风求签",
+    fallbackBg: "#7F1D1D",
+  },
+  "act-dice-bobing": {
+    coverUrl: assetUrl("/assets/saas/cover-dice-bobing.jpg"),
+    category: "节日",
+    engineTag: "博饼掷骰引擎",
+    heatLabel: "10.6w",
+    featureNote: "六骰夺魁",
+    fallbackBg: "#7F1D1D",
+  },
+  "act-whack-mole": {
+    coverUrl: assetUrl("/assets/saas/cover-whack-mole.jpg"),
+    category: "商业促销",
+    engineTag: "打地鼠引擎",
+    heatLabel: "13.1w",
+    featureNote: "20s连击",
+    fallbackBg: "#14532D",
+  },
 };
 
 const VISUAL_BY_ENGINE_ID: Readonly<Record<string, ActivityVisualMeta>> = {
@@ -110,6 +150,11 @@ const VISUAL_BY_ENGINE_ID: Readonly<Record<string, ActivityVisualMeta>> = {
   "golden-egg": VISUAL_BY_ACTIVITY_ID["act-golden-egg"]!,
   "flip-card": VISUAL_BY_ACTIVITY_ID["act-flip-card"]!,
   gashapon: VISUAL_BY_ACTIVITY_ID["act-gashapon"]!,
+  "slot-machine": VISUAL_BY_ACTIVITY_ID["act-slot-machine"]!,
+  "shake-gift": VISUAL_BY_ACTIVITY_ID["act-shake-gift"]!,
+  "fortune-stick": VISUAL_BY_ACTIVITY_ID["act-fortune-stick"]!,
+  "dice-bobing": VISUAL_BY_ACTIVITY_ID["act-dice-bobing"]!,
+  "whack-mole": VISUAL_BY_ACTIVITY_ID["act-whack-mole"]!,
 };
 
 const DEFAULT_VISUAL_META: ActivityVisualMeta = {
@@ -152,16 +197,6 @@ export const SHOWCASE_EXTENSION_CARDS: readonly ShowcaseExtensionCard[] = [
     heatLabel: "6.8w",
     coverUrl: assetUrl("/assets/saas/cover-flash-coupon.jpg"),
     linkedActivityId: "act-lucky-scratch",
-  },
-  {
-    id: "ext-shake-live",
-    title: "现场摇一摇 · 展会大屏",
-    engineTag: "现场活动",
-    category: "现场活动",
-    meta: "5 项奖品 · 万人同屏",
-    heatLabel: "5.9w",
-    coverUrl: assetUrl("/assets/saas/cover-shake-live.jpg"),
-    linkedActivityId: "act-redpacket-rain",
   },
   {
     id: "ext-brand-checkin",

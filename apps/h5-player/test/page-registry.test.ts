@@ -136,8 +136,8 @@ describe("resolvePageEntry", () => {
     expect(matched).toBeNull();
   });
 
-  it("auto-discovers all 10 real Wave 1 + Wave 2 game pages via Vite glob", () => {
-    expect(REGISTERED_GAME_PAGES).toHaveLength(10);
+  it("auto-discovers all 15 real Wave 1 + Wave 2 + Wave 3 game pages via Vite glob", () => {
+    expect(REGISTERED_GAME_PAGES).toHaveLength(15);
     expect(
       resolvePageEntry(REGISTERED_GAME_PAGES, {
         activityId: "act-spring-wheel",
@@ -188,5 +188,30 @@ describe("resolvePageEntry", () => {
         activityId: "act-gashapon",
       })?.meta.pageId,
     ).toBe("gashapon");
+    expect(
+      resolvePageEntry(REGISTERED_GAME_PAGES, {
+        activityId: "act-slot-machine",
+      })?.meta.pageId,
+    ).toBe("slot-machine");
+    expect(
+      resolvePageEntry(REGISTERED_GAME_PAGES, {
+        activityId: "act-shake-gift",
+      })?.meta.pageId,
+    ).toBe("shake-gift");
+    expect(
+      resolvePageEntry(REGISTERED_GAME_PAGES, {
+        activityId: "act-fortune-stick",
+      })?.meta.pageId,
+    ).toBe("fortune-stick");
+    expect(
+      resolvePageEntry(REGISTERED_GAME_PAGES, {
+        activityId: "act-dice-bobing",
+      })?.meta.pageId,
+    ).toBe("dice-bobing");
+    expect(
+      resolvePageEntry(REGISTERED_GAME_PAGES, {
+        activityId: "act-whack-mole",
+      })?.meta.pageId,
+    ).toBe("whack-mole");
   });
 });

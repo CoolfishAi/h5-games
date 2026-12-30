@@ -335,6 +335,186 @@ const GASHAPON_PRESETS: readonly SkinPreset[] = [
   },
 ];
 
+const SLOT_MACHINE_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "霓虹紫金",
+    swatch: "#7C3AED",
+    skin: {
+      themePrimary: "#7C3AED",
+      accentColor: "#FACC15",
+      cabinetAccent: "#E11D48",
+      centerButtonText: "拉杆赢大奖",
+      themeBgTop: "#2E1065",
+      themeBgBottom: "#0F0728",
+    },
+  },
+  {
+    label: "红金赌场",
+    swatch: "#DC2626",
+    skin: {
+      themePrimary: "#DC2626",
+      accentColor: "#FDE047",
+      cabinetAccent: "#F59E0B",
+      centerButtonText: "一拉中头奖",
+      themeBgTop: "#7F1D1D",
+      themeBgBottom: "#1F070A",
+    },
+  },
+  {
+    label: "赛博电蓝",
+    swatch: "#2563EB",
+    skin: {
+      themePrimary: "#2563EB",
+      accentColor: "#38BDF8",
+      cabinetAccent: "#EC4899",
+      centerButtonText: "极速三连抽",
+      themeBgTop: "#172554",
+      themeBgBottom: "#090D1F",
+    },
+  },
+];
+
+const SHAKE_GIFT_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "狂欢玫红",
+    swatch: "#E11D48",
+    skin: {
+      themePrimary: "#E11D48",
+      accentColor: "#FDE047",
+      centerButtonText: "摇一摇抽好礼",
+      themeBgTop: "#9D174D",
+      themeBgBottom: "#3B0726",
+    },
+  },
+  {
+    label: "琥珀流金",
+    swatch: "#D97706",
+    skin: {
+      themePrimary: "#D97706",
+      accentColor: "#FEF08A",
+      centerButtonText: "摇出惊喜礼盒",
+      themeBgTop: "#78350F",
+      themeBgBottom: "#240E05",
+    },
+  },
+  {
+    label: "星夜紫光",
+    swatch: "#7C3AED",
+    skin: {
+      themePrimary: "#7C3AED",
+      accentColor: "#F472B6",
+      centerButtonText: "摇动派对大奖",
+      themeBgTop: "#3B0764",
+      themeBgBottom: "#140626",
+    },
+  },
+];
+
+const FORTUNE_STICK_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "国风朱红",
+    swatch: "#DC2626",
+    skin: {
+      themePrimary: "#DC2626",
+      accentColor: "#FDE047",
+      centerButtonText: "摇一摇求上上签",
+      themeBgTop: "#B91C1C",
+      themeBgBottom: "#450A0A",
+    },
+  },
+  {
+    label: "桃花粉金",
+    swatch: "#EC4899",
+    skin: {
+      themePrimary: "#EC4899",
+      accentColor: "#FEF08A",
+      centerButtonText: "求一支姻缘签",
+      themeBgTop: "#9D174D",
+      themeBgBottom: "#4C0519",
+    },
+  },
+  {
+    label: "青玉古韵",
+    swatch: "#0F766E",
+    skin: {
+      themePrimary: "#0F766E",
+      accentColor: "#FBBF24",
+      centerButtonText: "诚心抽吉签",
+      themeBgTop: "#134E4A",
+      themeBgBottom: "#062020",
+    },
+  },
+];
+
+const DICE_BOBING_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "状元朱红",
+    swatch: "#C81E1E",
+    skin: {
+      themePrimary: "#C81E1E",
+      accentColor: "#FACC15",
+      centerButtonText: "掷骰博状元",
+      themeBgTop: "#7F1D1D",
+      themeBgBottom: "#240707",
+    },
+  },
+  {
+    label: "中秋月夜",
+    swatch: "#4338CA",
+    skin: {
+      themePrimary: "#4338CA",
+      accentColor: "#FDE047",
+      centerButtonText: "月下博好礼",
+      themeBgTop: "#1E1B4B",
+      themeBgBottom: "#090D1F",
+    },
+  },
+  {
+    label: "暖金宴席",
+    swatch: "#D97706",
+    skin: {
+      themePrimary: "#D97706",
+      accentColor: "#FEF08A",
+      centerButtonText: "一掷夺状元",
+      themeBgTop: "#78350F",
+      themeBgBottom: "#260B04",
+    },
+  },
+];
+
+const WHACK_MOLE_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "晴空草地",
+    swatch: "#16A34A",
+    skin: {
+      themePrimary: "#16A34A",
+      accentColor: "#FACC15",
+      themeBgTop: "#38BDF8",
+      themeBgBottom: "#15803D",
+    },
+  },
+  {
+    label: "落日农场",
+    swatch: "#EA580C",
+    skin: {
+      themePrimary: "#EA580C",
+      accentColor: "#FDE047",
+      themeBgTop: "#FB923C",
+      themeBgBottom: "#7C2D12",
+    },
+  },
+  {
+    label: "霓虹夜场",
+    swatch: "#7C3AED",
+    skin: {
+      themePrimary: "#7C3AED",
+      accentColor: "#38BDF8",
+      themeBgTop: "#312E81",
+      themeBgBottom: "#0F172A",
+    },
+  },
+];
+
 const PRESETS_BY_ENGINE: Readonly<Record<string, readonly SkinPreset[]>> = {
   "wheel-lottery": WHEEL_PRESETS,
   "falling-catch": FALLING_CATCH_PRESETS,
@@ -344,6 +524,11 @@ const PRESETS_BY_ENGINE: Readonly<Record<string, readonly SkinPreset[]>> = {
   "golden-egg": GOLDEN_EGG_PRESETS,
   "flip-card": FLIP_CARD_PRESETS,
   gashapon: GASHAPON_PRESETS,
+  "slot-machine": SLOT_MACHINE_PRESETS,
+  "shake-gift": SHAKE_GIFT_PRESETS,
+  "fortune-stick": FORTUNE_STICK_PRESETS,
+  "dice-bobing": DICE_BOBING_PRESETS,
+  "whack-mole": WHACK_MOLE_PRESETS,
 };
 
 export function resolveSkinPresetsForEngine(

@@ -65,7 +65,7 @@ describe("@h5-games/api HTTP behavior", () => {
     const warmup = await createApiServer();
     await warmup.inject({ method: "GET", url: "/health" });
     await warmup.close();
-  }, 15_000);
+  }, 30_000);
 
   it("lists seeded activities publicly and initializes with guest fallback or participant headers", async () => {
     const app = await createApiServer({
@@ -92,7 +92,9 @@ describe("@h5-games/api HTTP behavior", () => {
       expect(listRes.statusCode).toBe(200);
       const list = ActivityListResponseSchema.parse(listRes.json());
       expect(list.activities.map((a) => a.activityId)).toEqual([
+        "act-dice-bobing",
         "act-flip-card",
+        "act-fortune-stick",
         "act-gashapon",
         "act-golden-egg",
         "act-knowledge-quiz",
@@ -101,7 +103,10 @@ describe("@h5-games/api HTTP behavior", () => {
         "act-mystery-blindbox",
         "act-nine-grid",
         "act-redpacket-rain",
+        "act-shake-gift",
+        "act-slot-machine",
         "act-spring-wheel",
+        "act-whack-mole",
       ]);
 
       // Direct browser visit without auth headers falls back to guest_preview
