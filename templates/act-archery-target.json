@@ -1,0 +1,77 @@
+{
+  "activityId": "act-archery-target",
+  "engineId": "archery-target",
+  "title": "神箭手射靶 · 百步穿杨赢好礼",
+  "subtitle": "25 秒精准放箭命中移动靶心，红心十环连击抽大礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#15803D",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#38BDF8",
+    "themeBgBottom": "#14532D",
+    "arrowImage": "/assets/nano-banana/prop-archery-arrow.png",
+    "targetRingColor": "#DC2626",
+    "bgImage": "/assets/nano-banana/archery-target-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "gameDurationSec": 25,
+    "minScoreToDraw": 60,
+    "rulesText": [
+      "1. 每局限时 25 秒，看准移动靶心点击屏幕或按空格键放箭。",
+      "2. 10 环红心 +30 分（连中红心再享 +5 连击加分），8 环 +20 分，5 环 +10 分。",
+      "3. 单局得分满 60 分即可解锁幸运抽奖，冲击神箭手排行榜。"
+    ]
+  },
+  "share": {
+    "title": "神箭手射靶 · 百步穿杨赢好礼",
+    "description": "25 秒森系箭场挑战，一箭十环满 60 分抽惊喜大奖！",
+    "imageUrl": "/assets/saas/cover-archery-target.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "at-prize-giftbox",
+      "kind": "lead_capture",
+      "name": "一等奖 森林露营礼盒",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 10,
+      "totalStock": 8,
+      "requiredFields": ["name", "phone", "address"]
+    },
+    {
+      "prizeId": "at-prize-vip",
+      "kind": "redeem_code",
+      "name": "二等奖 年度游侠 VIP 卡",
+      "imageUrl": "/assets/nano-banana/prize-vip.jpg",
+      "weight": 22,
+      "totalStock": 35,
+      "instructions": "复制兑换码至会员中心激活",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "at-prize-voucher",
+      "kind": "redeem_code",
+      "name": "三等奖 50元装备立减券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 42,
+      "totalStock": 90,
+      "instructions": "结账输入兑换码立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "at-prize-miss",
+      "kind": "none",
+      "name": "拉弓蓄势 · 再射一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 26
+    }
+  ],
+  "engineParams": {
+    "bullseyePoints": 30,
+    "innerPoints": 20,
+    "outerPoints": 10,
+    "targetSpeed": 180
+  }
+}
