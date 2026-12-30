@@ -1286,3 +1286,119 @@
     padding: 4px 8px;
   }
 }
+
+/* ==========================================
+   Unified Component Library Layer (shadcn/ui-style tokens, zero blur)
+   ========================================== */
+:root {
+  --h5s-ring: 0 0 0 3px rgba(59, 130, 246, 0.35);
+  --h5s-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --h5s-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08);
+  --h5s-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.14);
+  --h5s-shadow-lg: 0 20px 48px rgba(15, 23, 42, 0.28);
+}
+
+.h5s-modal-card {
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: var(--h5s-shadow-lg);
+  transition: transform 0.2s var(--h5s-ease), opacity 0.2s var(--h5s-ease);
+}
+
+.h5s-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: var(--h5s-shadow-sm);
+  transition: background-color 0.15s ease, transform 0.12s var(--h5s-ease);
+}
+
+.h5s-modal-close:active {
+  transform: scale(0.92);
+}
+
+.h5s-btn {
+  letter-spacing: 0.01em;
+  transition:
+    transform 0.14s var(--h5s-ease),
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.h5s-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.h5s-btn:focus-visible,
+.h5s-icon-btn:focus-visible,
+.h5s-tab:focus-visible,
+.h5s-link-pill:focus-visible,
+.h5s-modal-close:focus-visible,
+.h5s-input:focus-visible {
+  outline: none;
+  box-shadow: var(--h5s-ring);
+}
+
+.h5s-tabs {
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.h5s-tab {
+  border-radius: 9px;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.h5s-tab-active {
+  box-shadow: var(--h5s-shadow-sm);
+}
+
+.h5s-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.h5s-prize-record-card,
+.h5s-rank-row,
+.h5s-redeem-card,
+.h5s-submitted-box {
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: var(--h5s-shadow-sm);
+}
+
+.h5s-status-chip {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border: 1px solid transparent;
+}
+
+.h5s-miss-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  color: #b45309;
+  border: 1px solid rgba(217, 119, 6, 0.2);
+  box-shadow: var(--h5s-shadow-sm);
+}
+
+.h5s-prize-thumb-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #b45309;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border: 1px solid rgba(217, 119, 6, 0.18);
+}
+
+.h5s-score-hero-num,
+.h5s-rank-score {
+  font-variant-numeric: tabular-nums;
+}
