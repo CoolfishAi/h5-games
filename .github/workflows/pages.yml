@@ -41,6 +41,8 @@ jobs:
         run: |
           pnpm --filter "./packages/**" build
           pnpm --filter @h5-games/h5-player build
+          cp apps/h5-player/dist/index.html apps/h5-player/dist/player.html
+          cp apps/h5-player/dist/workbench.html apps/h5-player/dist/index.html
           touch apps/h5-player/dist/.nojekyll
 
       - name: Configure Pages
