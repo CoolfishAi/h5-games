@@ -57,6 +57,12 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../packages/contract
+      '@h5-games/game-archery-target':
+        specifier: workspace:*
+        version: link:../../packages/games/archery-target
+      '@h5-games/game-basketball-shot':
+        specifier: workspace:*
+        version: link:../../packages/games/basketball-shot
       '@h5-games/game-claw-crane':
         specifier: workspace:*
         version: link:../../packages/games/claw-crane
@@ -72,6 +78,9 @@ importers:
       '@h5-games/game-fortune-stick':
         specifier: workspace:*
         version: link:../../packages/games/fortune-stick
+      '@h5-games/game-fruit-slice':
+        specifier: workspace:*
+        version: link:../../packages/games/fruit-slice
       '@h5-games/game-gashapon':
         specifier: workspace:*
         version: link:../../packages/games/gashapon
@@ -93,9 +102,15 @@ importers:
       '@h5-games/game-piano-tiles':
         specifier: workspace:*
         version: link:../../packages/games/piano-tiles
+      '@h5-games/game-pinball-drop':
+        specifier: workspace:*
+        version: link:../../packages/games/pinball-drop
       '@h5-games/game-quiz-standard':
         specifier: workspace:*
         version: link:../../packages/games/quiz-standard
+      '@h5-games/game-ring-toss':
+        specifier: workspace:*
+        version: link:../../packages/games/ring-toss
       '@h5-games/game-scratch-card':
         specifier: workspace:*
         version: link:../../packages/games/scratch-card
@@ -168,6 +183,38 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  packages/games/archery-target:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/basketball-shot:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   packages/games/claw-crane:
     dependencies:
       '@h5-games/canvas-kit':
@@ -228,6 +275,22 @@ importers:
 
   packages/games/fortune-stick:
     dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/fruit-slice:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
@@ -330,7 +393,36 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  packages/games/pinball-drop:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   packages/games/quiz-standard:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/ring-toss:
     dependencies:
       '@h5-games/contract':
         specifier: workspace:*

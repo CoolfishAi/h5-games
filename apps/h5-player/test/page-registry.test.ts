@@ -136,8 +136,8 @@ describe("resolvePageEntry", () => {
     expect(matched).toBeNull();
   });
 
-  it("auto-discovers all 20 real Wave 1–4 game pages via Vite glob", () => {
-    expect(REGISTERED_GAME_PAGES).toHaveLength(20);
+  it("auto-discovers all 25 real Wave 1–5 game pages via Vite glob", () => {
+    expect(REGISTERED_GAME_PAGES).toHaveLength(25);
     const expected: readonly [string, string][] = [
       ["act-spring-wheel", "wheel"],
       ["act-nine-grid", "nine-grid"],
@@ -159,6 +159,11 @@ describe("resolvePageEntry", () => {
       ["act-piano-tiles", "piano-tiles"],
       ["act-merge-2048", "merge-2048"],
       ["act-match-three", "match-three"],
+      ["act-pinball-drop", "pinball-drop"],
+      ["act-ring-toss", "ring-toss"],
+      ["act-fruit-slice", "fruit-slice"],
+      ["act-basketball-shot", "basketball-shot"],
+      ["act-archery-target", "archery-target"],
     ];
     for (const [activityId, pageId] of expected) {
       expect(

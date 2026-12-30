@@ -3,8 +3,10 @@ import {
   Banknote,
   Brain,
   Candy,
+  CircleDot,
   Coins,
   Dices,
+  Disc,
   Egg,
   Flame,
   Gamepad2,
@@ -17,7 +19,10 @@ import {
   ScrollText,
   Smartphone,
   Sparkles,
+  Target,
   Ticket,
+  Trophy,
+  Zap,
 } from "lucide-react";
 import {
   parseActivityId,
@@ -56,6 +61,11 @@ const CATEGORIES = [
 
 const HOT_KEYWORDS = [
   "大转盘",
+  "弹珠台",
+  "套圈圈",
+  "切水果",
+  "灌篮",
+  "射箭",
   "老虎机",
   "摇一摇",
   "上上签",
@@ -73,6 +83,11 @@ const HOT_KEYWORDS = [
 
 const ENGINE_FILTERS = [
   { id: "all", label: "全部引擎", icon: null },
+  { id: "pinball-drop", label: "幸运弹珠台", icon: CircleDot },
+  { id: "ring-toss", label: "庙会套圈圈", icon: Disc },
+  { id: "fruit-slice", label: "疯狂切水果", icon: Zap },
+  { id: "basketball-shot", label: "街头灌篮王", icon: Trophy },
+  { id: "archery-target", label: "神箭手射靶", icon: Target },
   { id: "wheel-lottery", label: "幸运大转盘", icon: Dices },
   { id: "slot-machine", label: "幸运老虎机", icon: Coins },
   { id: "shake-gift", label: "摇一摇送礼", icon: Smartphone },

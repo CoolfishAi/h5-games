@@ -244,6 +244,7 @@ export const pinballDropModule: GameModule = {
         } else if (loop.getState() === "idle") {
           loop.start();
         }
+        triggerLaunch();
       },
       pause(): void {
         paused = true;

@@ -92,10 +92,13 @@ describe("@h5-games/api HTTP behavior", () => {
       expect(listRes.statusCode).toBe(200);
       const list = ActivityListResponseSchema.parse(listRes.json());
       expect(list.activities.map((a) => a.activityId)).toEqual([
+        "act-archery-target",
+        "act-basketball-shot",
         "act-claw-crane",
         "act-dice-bobing",
         "act-flip-card",
         "act-fortune-stick",
+        "act-fruit-slice",
         "act-gashapon",
         "act-golden-egg",
         "act-knowledge-quiz",
@@ -107,7 +110,9 @@ describe("@h5-games/api HTTP behavior", () => {
         "act-mystery-blindbox",
         "act-nine-grid",
         "act-piano-tiles",
+        "act-pinball-drop",
         "act-redpacket-rain",
+        "act-ring-toss",
         "act-shake-gift",
         "act-slot-machine",
         "act-spring-wheel",

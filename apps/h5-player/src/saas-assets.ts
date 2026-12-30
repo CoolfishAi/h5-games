@@ -179,6 +179,46 @@ const VISUAL_BY_ACTIVITY_ID: Readonly<Record<string, ActivityVisualMeta>> = {
     featureNote: "6×6连消",
     fallbackBg: "#9D174D",
   },
+  "act-pinball-drop": {
+    coverUrl: assetUrl("/assets/saas/cover-pinball-drop.jpg"),
+    category: "现场活动",
+    engineTag: "弹珠台 · 60fps",
+    heatLabel: "15.8w",
+    featureNote: "钉阵落珠",
+    fallbackBg: "#3B0764",
+  },
+  "act-ring-toss": {
+    coverUrl: assetUrl("/assets/saas/cover-ring-toss.jpg"),
+    category: "节日",
+    engineTag: "套圈圈引擎",
+    heatLabel: "14.5w",
+    featureNote: "庙会抛环",
+    fallbackBg: "#7F1D1D",
+  },
+  "act-fruit-slice": {
+    coverUrl: assetUrl("/assets/saas/cover-fruit-slice.jpg"),
+    category: "AR活动",
+    engineTag: "切水果 · 60fps",
+    heatLabel: "17.4w",
+    featureNote: "刀光连切",
+    fallbackBg: "#78350F",
+  },
+  "act-basketball-shot": {
+    coverUrl: assetUrl("/assets/saas/cover-basketball-shot.jpg"),
+    category: "现场活动",
+    engineTag: "灌篮 · 60fps",
+    heatLabel: "16.1w",
+    featureNote: "空心三分",
+    fallbackBg: "#581C87",
+  },
+  "act-archery-target": {
+    coverUrl: assetUrl("/assets/saas/cover-archery-target.jpg"),
+    category: "商业促销",
+    engineTag: "射靶 · 60fps",
+    heatLabel: "15.2w",
+    featureNote: "一箭十环",
+    fallbackBg: "#14532D",
+  },
 };
 
 const VISUAL_BY_ENGINE_ID: Readonly<Record<string, ActivityVisualMeta>> = {
@@ -200,6 +240,11 @@ const VISUAL_BY_ENGINE_ID: Readonly<Record<string, ActivityVisualMeta>> = {
   "piano-tiles": VISUAL_BY_ACTIVITY_ID["act-piano-tiles"]!,
   "merge-2048": VISUAL_BY_ACTIVITY_ID["act-merge-2048"]!,
   "match-three": VISUAL_BY_ACTIVITY_ID["act-match-three"]!,
+  "pinball-drop": VISUAL_BY_ACTIVITY_ID["act-pinball-drop"]!,
+  "ring-toss": VISUAL_BY_ACTIVITY_ID["act-ring-toss"]!,
+  "fruit-slice": VISUAL_BY_ACTIVITY_ID["act-fruit-slice"]!,
+  "basketball-shot": VISUAL_BY_ACTIVITY_ID["act-basketball-shot"]!,
+  "archery-target": VISUAL_BY_ACTIVITY_ID["act-archery-target"]!,
 };
 
 const DEFAULT_VISUAL_META: ActivityVisualMeta = {

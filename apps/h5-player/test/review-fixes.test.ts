@@ -8,16 +8,21 @@ import {
   ActivitySnapshotSchema,
   parseActivityId,
 } from "@h5-games/contract";
+import { archeryTargetManifest } from "@h5-games/game-archery-target/manifest";
+import { basketballShotManifest } from "@h5-games/game-basketball-shot/manifest";
 import { clawCraneManifest } from "@h5-games/game-claw-crane/manifest";
 import { diceBobingManifest } from "@h5-games/game-dice-bobing/manifest";
 import { flipCardManifest } from "@h5-games/game-flip-card/manifest";
 import { fortuneStickManifest } from "@h5-games/game-fortune-stick/manifest";
+import { fruitSliceManifest } from "@h5-games/game-fruit-slice/manifest";
 import { gashaponManifest } from "@h5-games/game-gashapon/manifest";
 import { goldenEggManifest } from "@h5-games/game-golden-egg/manifest";
 import { matchThreeManifest } from "@h5-games/game-match-three/manifest";
 import { merge2048Manifest } from "@h5-games/game-merge-2048/manifest";
 import { moneyCountManifest } from "@h5-games/game-money-count/manifest";
 import { pianoTilesManifest } from "@h5-games/game-piano-tiles/manifest";
+import { pinballDropManifest } from "@h5-games/game-pinball-drop/manifest";
+import { ringTossManifest } from "@h5-games/game-ring-toss/manifest";
 import { shakeGiftManifest } from "@h5-games/game-shake-gift/manifest";
 import { slotMachineManifest } from "@h5-games/game-slot-machine/manifest";
 import { whackMoleManifest } from "@h5-games/game-whack-mole/manifest";
@@ -130,7 +135,7 @@ function makeReadyController(
 }
 
 describe("review fix regressions", () => {
-  it("provides dedicated valid presets for all 13 Wave 2–4 engines and empty list for unknown engines", () => {
+  it("provides dedicated valid presets for all 18 Wave 2–5 engines and empty list for unknown engines", () => {
     const cases = [
       { id: "golden-egg", manifest: goldenEggManifest },
       { id: "flip-card", manifest: flipCardManifest },
@@ -145,6 +150,11 @@ describe("review fix regressions", () => {
       { id: "piano-tiles", manifest: pianoTilesManifest },
       { id: "merge-2048", manifest: merge2048Manifest },
       { id: "match-three", manifest: matchThreeManifest },
+      { id: "pinball-drop", manifest: pinballDropManifest },
+      { id: "ring-toss", manifest: ringTossManifest },
+      { id: "fruit-slice", manifest: fruitSliceManifest },
+      { id: "basketball-shot", manifest: basketballShotManifest },
+      { id: "archery-target", manifest: archeryTargetManifest },
     ] as const;
 
     for (const { id, manifest } of cases) {
@@ -250,7 +260,7 @@ describe("review fix regressions", () => {
     expect(html).toContain('data-testid="leaderboard-btn"');
   });
 
-  it("renders dynamic 18-engine copy on MarketingHome without stale 5-engine text", () => {
+  it("renders dynamic 23-engine copy on MarketingHome without stale 5-engine text", () => {
     const html = renderToStaticMarkup(
       createElement(MarketingHome, {
         activities: [],
@@ -258,8 +268,8 @@ describe("review fix regressions", () => {
         onSelectActivity: () => {},
       }),
     );
-    expect(html).toContain("18 大自研互动游戏引擎");
-    expect(html).toContain("18 大引擎即选即用");
+    expect(html).toContain("23 大自研互动游戏引擎");
+    expect(html).toContain("23 大引擎即选即用");
     expect(html).not.toContain("5 大引擎");
   });
 });

@@ -698,6 +698,192 @@ const MATCH_THREE_PRESETS: readonly SkinPreset[] = [
   },
 ];
 
+const PINBALL_DROP_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "霓虹紫金",
+    swatch: "#7C3AED",
+    skin: {
+      themePrimary: "#7C3AED",
+      accentColor: "#FACC15",
+      themeBgTop: "#3B0764",
+      themeBgBottom: "#0F0728",
+      pegColor: "#FDE047",
+      centerButtonText: "发射幸运弹珠",
+    },
+  },
+  {
+    label: "电玩赛博",
+    swatch: "#0284C7",
+    skin: {
+      themePrimary: "#0284C7",
+      accentColor: "#38BDF8",
+      themeBgTop: "#0C4A6E",
+      themeBgBottom: "#020617",
+      pegColor: "#7DD3FC",
+      centerButtonText: "极速发球",
+    },
+  },
+  {
+    label: "红金贺岁",
+    swatch: "#DC2626",
+    skin: {
+      themePrimary: "#DC2626",
+      accentColor: "#FDE047",
+      themeBgTop: "#7F1D1D",
+      themeBgBottom: "#2A0808",
+      pegColor: "#FACC15",
+      centerButtonText: "福珠落袋",
+    },
+  },
+];
+
+const RING_TOSS_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "朱红灯会",
+    swatch: "#DC2626",
+    skin: {
+      themePrimary: "#DC2626",
+      accentColor: "#FACC15",
+      themeBgTop: "#7F1D1D",
+      themeBgBottom: "#2A0A0A",
+      boothAccent: "#F59E0B",
+      centerButtonText: "抛环套好礼",
+    },
+  },
+  {
+    label: "青花国潮",
+    swatch: "#1D4ED8",
+    skin: {
+      themePrimary: "#1D4ED8",
+      accentColor: "#FDE047",
+      themeBgTop: "#1E3A8A",
+      themeBgBottom: "#0F172A",
+      boothAccent: "#38BDF8",
+      centerButtonText: "抛出幸运环",
+    },
+  },
+  {
+    label: "春日市集",
+    swatch: "#059669",
+    skin: {
+      themePrimary: "#059669",
+      accentColor: "#FDE68A",
+      themeBgTop: "#065F46",
+      themeBgBottom: "#022C22",
+      boothAccent: "#34D399",
+      centerButtonText: "春日套大奖",
+    },
+  },
+];
+
+const FRUIT_SLICE_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "盛夏果吧",
+    swatch: "#16A34A",
+    skin: {
+      themePrimary: "#16A34A",
+      accentColor: "#FACC15",
+      themeBgTop: "#92400E",
+      themeBgBottom: "#451A03",
+      bladeColor: "#38BDF8",
+    },
+  },
+  {
+    label: "炽焰切斩",
+    swatch: "#EA580C",
+    skin: {
+      themePrimary: "#EA580C",
+      accentColor: "#FEF08A",
+      themeBgTop: "#7C2D12",
+      themeBgBottom: "#1C0A04",
+      bladeColor: "#FB923C",
+    },
+  },
+  {
+    label: "冰爽薄荷",
+    swatch: "#0891B2",
+    skin: {
+      themePrimary: "#0891B2",
+      accentColor: "#A5F3FC",
+      themeBgTop: "#164E63",
+      themeBgBottom: "#082F49",
+      bladeColor: "#22D3EE",
+    },
+  },
+];
+
+const BASKETBALL_SHOT_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "落日霓虹",
+    swatch: "#EA580C",
+    skin: {
+      themePrimary: "#EA580C",
+      accentColor: "#FACC15",
+      themeBgTop: "#581C87",
+      themeBgBottom: "#1E1B4B",
+      hoopAccent: "#F43F5E",
+    },
+  },
+  {
+    label: "紫金王朝",
+    swatch: "#7C3AED",
+    skin: {
+      themePrimary: "#7C3AED",
+      accentColor: "#FDE047",
+      themeBgTop: "#3B0764",
+      themeBgBottom: "#0F0728",
+      hoopAccent: "#FACC15",
+    },
+  },
+  {
+    label: "冰蓝球馆",
+    swatch: "#0284C7",
+    skin: {
+      themePrimary: "#0284C7",
+      accentColor: "#38BDF8",
+      themeBgTop: "#0C4A6E",
+      themeBgBottom: "#082F49",
+      hoopAccent: "#FB923C",
+    },
+  },
+];
+
+const ARCHERY_TARGET_PRESETS: readonly SkinPreset[] = [
+  {
+    label: "森系游侠",
+    swatch: "#15803D",
+    skin: {
+      themePrimary: "#15803D",
+      accentColor: "#FACC15",
+      themeBgTop: "#38BDF8",
+      themeBgBottom: "#14532D",
+      targetRingColor: "#DC2626",
+    },
+  },
+  {
+    label: "金秋狩猎",
+    swatch: "#B45309",
+    skin: {
+      themePrimary: "#B45309",
+      accentColor: "#FDE047",
+      themeBgTop: "#D97706",
+      themeBgBottom: "#451A03",
+      targetRingColor: "#E11D48",
+    },
+  },
+  {
+    label: "暗夜星弓",
+    swatch: "#4338CA",
+    skin: {
+      themePrimary: "#4338CA",
+      accentColor: "#FDE047",
+      themeBgTop: "#1E1B4B",
+      themeBgBottom: "#090D1F",
+      targetRingColor: "#F43F5E",
+    },
+  },
+];
+
 const PRESETS_BY_ENGINE: Readonly<Record<string, readonly SkinPreset[]>> = {
   "wheel-lottery": WHEEL_PRESETS,
   "falling-catch": FALLING_CATCH_PRESETS,
@@ -717,6 +903,11 @@ const PRESETS_BY_ENGINE: Readonly<Record<string, readonly SkinPreset[]>> = {
   "piano-tiles": PIANO_TILES_PRESETS,
   "merge-2048": MERGE_2048_PRESETS,
   "match-three": MATCH_THREE_PRESETS,
+  "pinball-drop": PINBALL_DROP_PRESETS,
+  "ring-toss": RING_TOSS_PRESETS,
+  "fruit-slice": FRUIT_SLICE_PRESETS,
+  "basketball-shot": BASKETBALL_SHOT_PRESETS,
+  "archery-target": ARCHERY_TARGET_PRESETS,
 };
 
 export function resolveSkinPresetsForEngine(

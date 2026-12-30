@@ -2,6 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  ActivitySnapshotSchema,
+  type GameEvent,
+} from "@h5-games/contract";
+import {
   pinballDropEngineParamsSchema,
   pinballDropManifest,
   resolvePinballDropSkin,
@@ -11,6 +15,7 @@ import {
   type PinballPrizeSlot,
 } from "../src/simulation.js";
 import {
+  pinballDropModule,
   resolvePinballBackdropMode,
   shouldAcceptPinballLaunchTrigger,
   shouldAssignPinballRelativePosition,
@@ -171,5 +176,75 @@ describe("@h5-games/game-pinball-drop", () => {
       "utf8",
     );
     expect(rendererSrc).not.toContain("ctx.roundRect(");
+  });
+
+  it("emits draw_request when host page triggers runtime.start() (lottery-draw-btn)", async () => {
+    const stubCanvas = {
+      style: {} as Record<string, string>,
+      width: 0,
+      height: 0,
+      parentElement: null as unknown,
+      setAttribute: () => {},
+      getContext: () => null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const stubContainer = {
+      style: { position: "relative" },
+      textContent: "",
+      ownerDocument: {
+        defaultView: null,
+        createElement: () => stubCanvas,
+      },
+      appendChild: (el: typeof stubCanvas) => {
+        el.parentElement = stubContainer;
+      },
+      removeChild: (el: typeof stubCanvas) => {
+        el.parentElement = null;
+      },
+      getBoundingClientRect: () => ({ width: 340, height: 450 }),
+    };
+
+    const emitted: GameEvent[] = [];
+    const snapshot = ActivitySnapshotSchema.parse({
+      activityId: "act-pinball-drop",
+      engineId: "pinball-drop",
+      title: "幸运弹珠台",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: { themePrimary: "#7C3AED" },
+      rules: { maxPlaysPerDay: 5, rulesText: ["规则"] },
+      share: {
+        title: "弹珠台",
+        description: "描述",
+        imageUrl: "/assets/saas/cover-pinball-drop.jpg",
+      },
+      prizes: [
+        {
+          prizeId: "p-1",
+          kind: "none",
+          name: "谢谢参与",
+          imageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
+          weight: 100,
+        },
+      ],
+      engineParams: { dropDurationMs: 2200, pegRows: 6 },
+    });
+
+    const runtime = await pinballDropModule.mount({
+      container: stubContainer as unknown as HTMLElement,
+      snapshot,
+      hostEnv: "browser",
+      muted: true,
+      emit: (ev) => emitted.push(ev),
+    });
+
+    try {
+      runtime.start();
+      expect(emitted).toEqual([{ kind: "draw_request", source: "wheel_spin" }]);
+    } finally {
+      runtime.destroy();
+    }
   });
 });
