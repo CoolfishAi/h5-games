@@ -133,10 +133,10 @@ function buildPockets(prizes: readonly PinballPrizeSlot[]): PinballPocket[] {
   const count = basePrizes.length;
   const totalWidth = BOARD_RIGHT - BOARD_LEFT;
   const gap =
-    count > 1
-      ? Math.min(8, Math.max(0, (totalWidth * 0.15) / (count - 1)))
+    count > 1 && totalWidth / count > 24
+      ? Math.min(8, (totalWidth * 0.15) / (count - 1))
       : 0;
-  const slotWidth = Math.max(1, (totalWidth - gap * (count - 1)) / count);
+  const slotWidth = (totalWidth - gap * (count - 1)) / count;
   return basePrizes.map((prize, index) => ({
     index,
     prizeId: prize.prizeId,

@@ -324,6 +324,16 @@ describe("word-link Chinese poetry DOM puzzle engine", () => {
       expect(ctrl2.phase).toBe("playing");
       expect(ctrl2.elapsedMs).toBe(5000);
 
+      // Post-deadline input before next interval callback must expire cleanly with 0 extra points
+      const ctrlLate = new WordLinkController(10, () => {}, undefined, 202619, () => wallMs);
+      ctrlLate.start();
+      wallMs += 10_001;
+      const lateTile = ctrlLate.tiles.find((t) => t.char === ctrlLate.expectedChar())!;
+      expect(ctrlLate.tapTile(lateTile.index)).toBe(false);
+      expect(ctrlLate.phase).toBe("ended");
+      expect(ctrlLate.score).toBe(0);
+      ctrlLate.destroy();
+
       // Destroy while paused must permanently prevent resume() timer resurrection
       ctrl2.pause();
       ctrl2.destroy();

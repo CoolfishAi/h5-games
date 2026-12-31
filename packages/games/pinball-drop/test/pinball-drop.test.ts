@@ -532,29 +532,35 @@ describe("@h5-games/game-pinball-drop", () => {
       soldOutSim.destroy();
     }
 
-    // Even with 75 win-only prizes, pocket widths stay strictly positive and contain the fallback miss landing
-    const manyPrizes: PinballPrizeSlot[] = Array.from({ length: 75 }, (_, i) => ({
-      prizeId: `many-${i}`,
-      label: `奖${i}`,
-      isMiss: false,
-    }));
-    const manySim = createPinballDropSimulation({
-      prizes: manyPrizes,
-      dropDurationMs: 1200,
-      pegRows: 6,
-    });
-    try {
-      expect(manySim.requestLaunch()).toBe(true);
-      expect(manySim.beginDrop(null, "miss")).toBe(true);
-      manySim.step(1300);
-      const snap = manySim.getSnapshot();
-      const target = snap.pockets[snap.targetPocketIndex];
-      expect(target?.isMiss).toBe(true);
-      expect(target!.width).toBeGreaterThan(0);
-      expect(snap.ballX).toBeGreaterThanOrEqual(target!.x);
-      expect(snap.ballX).toBeLessThanOrEqual(target!.x + target!.width);
-    } finally {
-      manySim.destroy();
+    // Even with 75 or 600 win-only prizes, pockets stay strictly inside [86, 664] with positive width
+    for (const prizeCount of [75, 600]) {
+      const manyPrizes: PinballPrizeSlot[] = Array.from(
+        { length: prizeCount },
+        (_, i) => ({
+          prizeId: `many-${i}`,
+          label: `奖${i}`,
+          isMiss: false,
+        }),
+      );
+      const manySim = createPinballDropSimulation({
+        prizes: manyPrizes,
+        dropDurationMs: 1200,
+        pegRows: 6,
+      });
+      try {
+        expect(manySim.requestLaunch()).toBe(true);
+        expect(manySim.beginDrop(null, "miss")).toBe(true);
+        manySim.step(1300);
+        const snap = manySim.getSnapshot();
+        const target = snap.pockets[snap.targetPocketIndex];
+        expect(target?.isMiss).toBe(true);
+        expect(target!.width).toBeGreaterThan(0);
+        expect(target!.x + target!.width).toBeLessThanOrEqual(664.001);
+        expect(snap.ballX).toBeGreaterThanOrEqual(target!.x);
+        expect(snap.ballX).toBeLessThanOrEqual(target!.x + target!.width);
+      } finally {
+        manySim.destroy();
+      }
     }
   });
 });

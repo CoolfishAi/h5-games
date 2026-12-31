@@ -217,12 +217,16 @@ describe("cake-decor DOM score engine", () => {
       const ctrl = new CakeDecorController(10, (e) => events.push(e), undefined, () => wallMs);
       ctrl.start();
       ctrl.nozzleIndex = ctrl.currentOrder.targetIndices[0]!;
+      // +1ms wall advance before click must preserve manual nozzleIndex without mid-click snap
+      wallMs += 1;
       expect(ctrl.pipeCurrentSlot()).toBe("placed");
       expect(ctrl.pipeCurrentSlot()).toBe("duplicate");
       expect(events[events.length - 1]).toEqual({ kind: "score", score: ctrl.score, delta: 0, combo: 0 });
 
-      // Coincident input + interval tick must not fabricate extra elapsed time
-      wallMs += 4000;
+      // Coincident zero-delta interval tick must not fabricate extra elapsed time
+      wallMs += 3999;
+      vi.advanceTimersByTime(40);
+      expect(ctrl.elapsedMs).toBe(4000);
       vi.advanceTimersByTime(40);
       expect(ctrl.elapsedMs).toBe(4000);
 
@@ -237,6 +241,16 @@ describe("cake-decor DOM score engine", () => {
       vi.advanceTimersByTime(40);
       expect(ctrl.phase).toBe("playing");
       expect(ctrl.elapsedMs).toBe(6000);
+
+      // Post-deadline input before interval callback expires immediately without adding score
+      const ctrlLate = new CakeDecorController(10, () => {}, undefined, () => wallMs);
+      ctrlLate.start();
+      wallMs += 10_001;
+      ctrlLate.nozzleIndex = ctrlLate.currentOrder.targetIndices[0]!;
+      expect(ctrlLate.pipeCurrentSlot()).toBe("ignored");
+      expect(ctrlLate.phase).toBe("ended");
+      expect(ctrlLate.score).toBe(0);
+      ctrlLate.destroy();
 
       // Destroy while paused must permanently prevent resume() timer resurrection
       ctrl.pause();

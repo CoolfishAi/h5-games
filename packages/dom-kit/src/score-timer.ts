@@ -97,6 +97,10 @@ export class DomScoreTimer {
   }
 
   pause(): void {
+    if (this.destroyed || this.phase !== "playing") {
+      return;
+    }
+    this.syncWallClock();
     if (this.phase !== "playing") {
       return;
     }
@@ -132,7 +136,8 @@ export class DomScoreTimer {
   }
 
   addScore(delta: number, nextCombo?: number): number {
-    if (this.phase !== "playing" || !Number.isFinite(delta)) {
+    this.syncWallClock();
+    if (this.destroyed || this.phase !== "playing" || !Number.isFinite(delta)) {
       return 0;
     }
     const previous = this.score;
@@ -155,6 +160,10 @@ export class DomScoreTimer {
   }
 
   resetCombo(): void {
+    this.syncWallClock();
+    if (this.phase !== "playing") {
+      return;
+    }
     this.combo = 0;
   }
 
@@ -186,10 +195,27 @@ export class DomScoreTimer {
   }
 
   finishEarly(metrics?: Readonly<Record<string, number>>): void {
+    this.syncWallClock();
     if (this.destroyed || this.phase !== "playing") {
       return;
     }
     this.finishRound(metrics, 0);
+  }
+
+  private syncWallClock(): void {
+    if (
+      this.destroyed ||
+      this.phase !== "playing" ||
+      this.lastIntervalWallMs === null
+    ) {
+      return;
+    }
+    const currentWallMs = this.now();
+    const wallDeltaMs = currentWallMs - this.lastIntervalWallMs;
+    this.lastIntervalWallMs = currentWallMs;
+    if (Number.isFinite(wallDeltaMs) && wallDeltaMs > 0) {
+      this.tick(wallDeltaMs);
+    }
   }
 
   private finishRound(

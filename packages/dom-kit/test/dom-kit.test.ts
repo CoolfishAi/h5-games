@@ -200,6 +200,20 @@ describe("DomScoreTimer", () => {
       wallMs += 50;
       vi.advanceTimersByTime(50);
       expect(timer.getSnapshot().elapsedMs).toBe(310);
+
+      // Pausing after un-delivered active wall time must preserve that elapsed time
+      wallMs += 2500;
+      timer.pause();
+      expect(timer.getSnapshot().elapsedMs).toBe(2810);
+
+      // Resume and jump past the 10,000ms deadline without an interval callback firing:
+      // addScore() must expire immediately and award 0 points
+      timer.resume();
+      wallMs += 7500;
+      expect(timer.addScore(20, 1)).toBe(0);
+      expect(timer.getSnapshot().phase).toBe("ended");
+      expect(timer.getSnapshot().score).toBe(0);
+      expect(timer.getSnapshot().elapsedMs).toBe(10_000);
       timer.destroy();
     } finally {
       vi.useRealTimers();
