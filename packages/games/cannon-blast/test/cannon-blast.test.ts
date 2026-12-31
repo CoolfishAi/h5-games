@@ -1,21 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
+  ARENA_LEFT,
+  ARENA_RIGHT,
+  BALL_SPEED,
   CANNON_X,
   DEFAULT_CANNON_BLAST_SKIN,
   aimCannonAt,
   cannonBlastManifest,
   createCannonBlastState,
+  destroyCannonBlast,
   engineParamsSchema,
   fireCannonBall,
   resolveCannonBlastSkin,
   startCannonBlast,
   stepCannonBlast,
 } from "../src/index.js";
+import { renderCannonBlast } from "../src/renderer.js";
 
 describe("cannon-blast score engine", () => {
-  it("declares score manifest, strict params schema, and resolves canonical skin", () => {
+  it("declares heavy score manifest, strict params schema, and resolves canonical skin", () => {
     expect(cannonBlastManifest.engineId).toBe("cannon-blast");
     expect(cannonBlastManifest.mode).toBe("score");
+    expect(cannonBlastManifest.tier).toBe("heavy");
     expect(cannonBlastManifest.logicalWidth).toBe(750);
     expect(cannonBlastManifest.logicalHeight).toBe(900);
     expect(engineParamsSchema.safeParse({}).success).toBe(true);
@@ -90,5 +96,112 @@ describe("cannon-blast score engine", () => {
     expect(state.phase).toBe("ended");
     expect(state.score).toBeGreaterThanOrEqual(0);
     expect(state.score).toBeLessThanOrEqual(2000);
+  });
+
+  it("ricochets cannonballs off Matter.js arena walls and spawns rotating gravity-driven debris on shatter", () => {
+    const state = createCannonBlastState(30);
+    try {
+      startCannonBlast(state);
+      // Keep one distant crate so wave doesn't auto-clear during wall ricochet test
+      state.blocks = [
+        { id: 50, kind: "crate", x: 590, y: 220, w: 90, h: 48, color: "#38BDF8", destroyed: false },
+      ];
+      aimCannonAt(state, ARENA_LEFT, 540);
+      expect(fireCannonBall(state)).toBe(true);
+      expect(state.balls[0]!.vx).toBeLessThan(0);
+
+      let bouncedLeft = false;
+      for (let i = 0; i < 60; i += 1) {
+        const res = stepCannonBlast(state, 1 / 60);
+        if (res.bouncedWall) {
+          bouncedLeft = true;
+          break;
+        }
+      }
+      expect(bouncedLeft).toBe(true);
+      const ball = state.balls[0]!;
+      expect(ball.vx).toBeGreaterThan(0);
+      expect(ball.bouncesLeft).toBe(6);
+      expect(ball.x).toBeGreaterThanOrEqual(ARENA_LEFT);
+      expect(ball.x).toBeLessThanOrEqual(ARENA_RIGHT);
+      expect(Math.hypot(ball.vx, ball.vy)).toBeCloseTo(BALL_SPEED, -1);
+
+      // Shatter a crate and verify Matter.js debris tumbles and falls under gravity
+      state.balls = [];
+      state.fireCooldown = 0;
+      state.blocks = [
+        { id: 51, kind: "crate", x: CANNON_X - 45, y: 460, w: 90, h: 48, color: "#38BDF8", destroyed: false },
+        { id: 52, kind: "chest", x: 590, y: 200, w: 90, h: 48, color: "#FACC15", destroyed: false },
+      ];
+      aimCannonAt(state, CANNON_X, 200);
+      expect(fireCannonBall(state)).toBe(true);
+
+      let shattered = false;
+      for (let i = 0; i < 40; i += 1) {
+        const res = stepCannonBlast(state, 1 / 60);
+        if (res.destroyedCrate) {
+          shattered = true;
+          break;
+        }
+      }
+      expect(shattered).toBe(true);
+      expect(state.debris.length).toBeGreaterThanOrEqual(4);
+
+      const initialDebris = new Map(
+        state.debris.map((d) => [d.id, { y: d.y, angle: d.angle }]),
+      );
+      for (let i = 0; i < 30; i += 1) {
+        stepCannonBlast(state, 1 / 60);
+      }
+
+      let maxDropY = 0;
+      let maxAngleDelta = 0;
+      for (const piece of state.debris) {
+        const init = initialDebris.get(piece.id);
+        if (!init) continue;
+        maxDropY = Math.max(maxDropY, piece.y - init.y);
+        maxAngleDelta = Math.max(maxAngleDelta, Math.abs(piece.angle - init.angle));
+      }
+      expect(maxDropY).toBeGreaterThan(20);
+      expect(maxAngleDelta).toBeGreaterThan(0.05);
+
+      // Verify rendering works cleanly without ctx.roundRect while debris and balls are active
+      const noop = () => {};
+      const grad = { addColorStop: noop };
+      const ctxWithoutRoundRect = {
+        save: noop,
+        restore: noop,
+        clearRect: noop,
+        createLinearGradient: () => grad,
+        createRadialGradient: () => grad,
+        fillRect: noop,
+        beginPath: noop,
+        moveTo: noop,
+        lineTo: noop,
+        arcTo: noop,
+        closePath: noop,
+        arc: noop,
+        fill: noop,
+        stroke: noop,
+        translate: noop,
+        rotate: noop,
+        fillText: noop,
+        strokeText: noop,
+        fillStyle: "",
+        strokeStyle: "",
+        lineWidth: 1,
+        font: "",
+        textAlign: "center",
+        textBaseline: "middle",
+        globalAlpha: 1,
+      } as unknown as CanvasRenderingContext2D;
+
+      expect(() =>
+        renderCannonBlast(ctxWithoutRoundRect, state, DEFAULT_CANNON_BLAST_SKIN),
+      ).not.toThrow();
+    } finally {
+      destroyCannonBlast(state);
+      destroyCannonBlast(state);
+    }
   });
 });

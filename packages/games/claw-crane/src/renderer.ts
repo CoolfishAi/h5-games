@@ -1,4 +1,10 @@
-import type { AssetImageLike } from "@h5-games/canvas-kit";
+import {
+  drawRoundedRectPath,
+  isDrawableImage,
+  type AssetImageLike,
+  type DrawableImageLike,
+  type ParticleSystem,
+} from "@h5-games/canvas-kit";
 import type { ClawCraneSkinConfig } from "./manifest.js";
 import type { ClawCraneState, PlushItem } from "./simulation.js";
 
@@ -44,7 +50,16 @@ export function computeContainRect(
   return { x: -width / 2, y: -height / 2, width, height };
 }
 
-function drawRoundedRectPath(
+function readImageDimensions(
+  image: DrawableImageLike,
+): { readonly width: number; readonly height: number } {
+  if ("naturalWidth" in image && "naturalHeight" in image) {
+    return { width: image.naturalWidth, height: image.naturalHeight };
+  }
+  return { width: image.width, height: image.height };
+}
+
+function traceRoundedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -52,7 +67,11 @@ function drawRoundedRectPath(
   h: number,
   r: number,
 ): void {
-  const radius = Math.min(r, w / 2, h / 2);
+  if (typeof ctx.arcTo === "function") {
+    drawRoundedRectPath(ctx, x, y, w, h, r);
+    return;
+  }
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
   ctx.beginPath();
   ctx.moveTo(x + radius, y);
   ctx.lineTo(x + w - radius, y);
@@ -64,18 +83,6 @@ function drawRoundedRectPath(
   ctx.lineTo(x, y + radius);
   ctx.quadraticCurveTo(x, y, x + radius, y);
   ctx.closePath();
-}
-
-function isDrawableImage(
-  image: AssetImageLike | undefined,
-): image is HTMLImageElement {
-  return (
-    typeof HTMLImageElement !== "undefined" &&
-    image instanceof HTMLImageElement &&
-    image.complete &&
-    image.naturalWidth > 0 &&
-    image.naturalHeight > 0
-  );
 }
 
 function drawPlushVector(
@@ -121,11 +128,11 @@ function drawPlush(
   clockSec: number,
   bob: boolean,
 ): void {
-  const dy = bob ? Math.sin(clockSec * 2.4 + plush.bobPhase) * 3.5 : 0;
+  const dy = bob ? Math.sin(clockSec * 2.4 + plush.bobPhase) * 2.5 : 0;
   ctx.save();
   ctx.translate(plush.x, plush.y + dy);
 
-  // Soft pit floor shadow
+  // Soft pit floor shadow stays horizontal under tilted plushie
   if (bob) {
     ctx.beginPath();
     ctx.ellipse(0, plush.radius * 0.78, plush.radius * 0.72, 11, 0, 0, Math.PI * 2);
@@ -140,10 +147,14 @@ function drawPlush(
         ? "plushBearImage"
         : "plushStarImage";
   const sprite = images.get(key);
+
+  ctx.save();
+  ctx.rotate(plush.angle ?? 0);
   if (isDrawableImage(sprite)) {
+    const dims = readImageDimensions(sprite);
     const fitted = computeContainRect(
-      sprite.naturalWidth,
-      sprite.naturalHeight,
+      dims.width,
+      dims.height,
       plush.radius * 2.25,
       plush.radius * 2.25,
     );
@@ -151,11 +162,12 @@ function drawPlush(
   } else {
     drawPlushVector(ctx, plush);
   }
+  ctx.restore();
 
   // Value pill tag under high-value koi
   if (plush.kind === "koi" && bob) {
     ctx.fillStyle = "rgba(220, 38, 38, 0.9)";
-    drawRoundedRectPath(ctx, -30, plush.radius * 0.56, 60, 22, 11);
+    traceRoundedRect(ctx, -30, plush.radius * 0.56, 60, 22, 11);
     ctx.fill();
     ctx.fillStyle = "#FEF08A";
     ctx.font = '800 13px "PingFang SC", "Microsoft YaHei", sans-serif';
@@ -184,12 +196,12 @@ function drawClawAssembly(
   railGrad.addColorStop(0.5, "#94A3B8");
   railGrad.addColorStop(1, "#475569");
   ctx.fillStyle = railGrad;
-  drawRoundedRectPath(ctx, minX - 65, railY - 20, maxX - minX + 130, 14, 7);
+  traceRoundedRect(ctx, minX - 65, railY - 20, maxX - minX + 130, 14, 7);
   ctx.fill();
 
   // Trolley carriage
   ctx.fillStyle = skin.themePrimary;
-  drawRoundedRectPath(ctx, cx - 34, railY - 26, 68, 28, 10);
+  traceRoundedRect(ctx, cx - 34, railY - 26, 68, 28, 10);
   ctx.fill();
   ctx.lineWidth = 3;
   ctx.strokeStyle = skin.accentColor;
@@ -222,12 +234,8 @@ function drawClawAssembly(
   // Articulated claw prongs
   ctx.translate(cx, cy);
   if (isDrawableImage(clawImg)) {
-    const fitted = computeContainRect(
-      clawImg.naturalWidth,
-      clawImg.naturalHeight,
-      116,
-      116,
-    );
+    const dims = readImageDimensions(clawImg);
+    const fitted = computeContainRect(dims.width, dims.height, 116, 116);
     ctx.drawImage(clawImg, fitted.x, fitted.y + 24, fitted.width, fitted.height);
   } else {
     const spread = 0.22 + state.clawOpenRatio * 0.56;
@@ -282,10 +290,11 @@ export interface RenderClawCraneParams {
   readonly popups: readonly ClawScorePopup[];
   readonly images: ReadonlyMap<string, AssetImageLike>;
   readonly clockSec: number;
+  readonly particles?: ParticleSystem;
 }
 
 export function renderClawCraneCanvas(params: RenderClawCraneParams): void {
-  const { ctx, state, skin, popups, images, clockSec } = params;
+  const { ctx, state, skin, popups, images, clockSec, particles } = params;
   const { logicalWidth, logicalHeight } = state.config;
   const backdropMode = resolveClawCraneBackdropMode(skin);
 
@@ -310,7 +319,7 @@ export function renderClawCraneCanvas(params: RenderClawCraneParams): void {
   // Fallback cabinet glass frame only when bgImage is empty
   if (backdropMode === "gradient") {
     ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
-    drawRoundedRectPath(ctx, 76, 178, logicalWidth - 152, 640, 26);
+    traceRoundedRect(ctx, 76, 178, logicalWidth - 152, 640, 26);
     ctx.fill();
     ctx.lineWidth = 6;
     ctx.strokeStyle = skin.accentColor;
@@ -330,6 +339,9 @@ export function renderClawCraneCanvas(params: RenderClawCraneParams): void {
 
   // Claw gantry + prongs
   drawClawAssembly(ctx, state, skin, images.get("clawImage"));
+
+  // Catch / miss particles
+  particles?.render(ctx);
 
   // Floating popups
   for (const popup of popups) {

@@ -50,8 +50,15 @@ describe("@h5-games/game-tower-stack", () => {
       ),
     ).toBe("transparent");
     expect(shouldAssignTowerStackRelativePosition("static")).toBe(true);
+    expect(shouldAcceptTowerStackInput("running", true)).toBe(false);
     expect(
       shouldAcceptTowerStackInput("running", false, { isContentEditable: true }),
+    ).toBe(false);
+    expect(
+      shouldAcceptTowerStackInput("running", false, { tagName: "BUTTON" }),
+    ).toBe(false);
+    expect(
+      shouldAcceptTowerStackInput("running", false, { tagName: "A" }),
     ).toBe(false);
   });
 
@@ -129,5 +136,101 @@ describe("@h5-games/game-tower-stack", () => {
       "utf8",
     );
     expect(rendererSrc).not.toContain("ctx.roundRect(");
+    sim.destroy();
+  });
+
+  it("declares heavy tier and tumbles sliced overhang & missed blocks via Matter.js physics", () => {
+    expect(towerStackManifest.tier).toBe("heavy");
+
+    const sim = createTowerStackSimulation({
+      durationSec: 30,
+      stackPoints: 15,
+      perfectPoints: 30,
+      swingSpeed: 210,
+    });
+    try {
+      sim.start();
+
+      // Drop #1: partial overlap (+70px right of base center 375) slices an overhang debris block
+      sim.setCraneXForTest(375 + 70);
+      expect(sim.drop()).toBe(true);
+
+      let initialOverhang:
+        | { readonly id: number; readonly y: number; readonly angle: number; readonly width: number }
+        | null = null;
+      let maxOverhangAngleDelta = 0;
+      let maxOverhangFallDy = 0;
+
+      for (let i = 0; i < 45; i += 1) {
+        sim.step(20);
+        const snap = sim.getSnapshot();
+        const piece = snap.debris.find((d) => d.kind === "overhang");
+        if (piece) {
+          if (!initialOverhang) {
+            initialOverhang = {
+              id: piece.id,
+              y: piece.y,
+              angle: piece.angle,
+              width: piece.width,
+            };
+          } else if (piece.id === initialOverhang.id) {
+            maxOverhangAngleDelta = Math.max(
+              maxOverhangAngleDelta,
+              Math.abs(piece.angle - initialOverhang.angle),
+            );
+            maxOverhangFallDy = Math.max(
+              maxOverhangFallDy,
+              piece.y - initialOverhang.y,
+            );
+          }
+        }
+      }
+
+      expect(initialOverhang).not.toBeNull();
+      expect(initialOverhang!.width).toBeGreaterThan(20);
+      expect(maxOverhangAngleDelta).toBeGreaterThan(0.15);
+      expect(maxOverhangFallDy).toBeGreaterThan(40);
+
+      // Drop #2: complete miss bounces/tumbles off tower edge or pedestal with real Matter.js rotation
+      const top = sim.getSnapshot().blocks.at(-1)!;
+      // Aim just past the left edge so it misses and clips/bounces physically
+      sim.setCraneXForTest(top.x - top.width - 28);
+      expect(sim.drop()).toBe(true);
+
+      let missedEventSeen = false;
+      let initialMissedAngle: number | null = null;
+      let maxMissedAngleDelta = 0;
+      let missedObserved = false;
+
+      for (let i = 0; i < 60; i += 1) {
+        const evs = sim.step(20);
+        if (evs.some((e) => e.kind === "missed")) {
+          missedEventSeen = true;
+        }
+        const snap = sim.getSnapshot();
+        const missedPiece = snap.debris.find((d) => d.kind === "missed");
+        if (missedPiece) {
+          missedObserved = true;
+          if (initialMissedAngle === null) {
+            initialMissedAngle = missedPiece.angle;
+          } else {
+            maxMissedAngleDelta = Math.max(
+              maxMissedAngleDelta,
+              Math.abs(missedPiece.angle - initialMissedAngle),
+            );
+          }
+        }
+      }
+
+      expect(missedEventSeen).toBe(true);
+      expect(missedObserved).toBe(true);
+      expect(maxMissedAngleDelta).toBeGreaterThan(0.1);
+    } finally {
+      sim.destroy();
+      // Destroy is idempotent and cleanly halts simulation stepping
+      sim.destroy();
+      expect(sim.drop()).toBe(false);
+      expect(sim.step(30)).toEqual([]);
+    }
   });
 });

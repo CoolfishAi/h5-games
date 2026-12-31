@@ -1,4 +1,9 @@
-import type { AssetImageLike } from "@h5-games/canvas-kit";
+import {
+  drawRoundedRectPath,
+  isDrawableImage,
+  type AssetImageLike,
+  type ParticleSystem,
+} from "@h5-games/canvas-kit";
 import type { CannonBlastSkinConfig } from "./manifest.js";
 import {
   ARENA_LEFT,
@@ -10,29 +15,8 @@ import {
   type CannonBall,
   type CannonBlastState,
   type CannonBlock,
+  type CannonDebris,
 } from "./simulation.js";
-
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-): void {
-  const rad = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.lineTo(x + w - rad, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-  ctx.lineTo(x + w, y + h - rad);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-  ctx.lineTo(x + rad, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-  ctx.lineTo(x, y + rad);
-  ctx.quadraticCurveTo(x, y, x + rad, y);
-  ctx.closePath();
-}
 
 function drawBlock(
   ctx: CanvasRenderingContext2D,
@@ -83,6 +67,31 @@ function drawBlock(
     ctx.closePath();
     ctx.fill();
   }
+  ctx.restore();
+}
+
+function drawDebrisPiece(
+  ctx: CanvasRenderingContext2D,
+  piece: CannonDebris,
+): void {
+  const alpha = Math.max(0, Math.min(1, piece.timer / (piece.maxTimer * 0.45)));
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(piece.x, piece.y);
+  ctx.rotate(piece.angle);
+  drawRoundedRectPath(
+    ctx,
+    -piece.width / 2,
+    -piece.height / 2,
+    piece.width,
+    piece.height,
+    4,
+  );
+  ctx.fillStyle = piece.color;
+  ctx.fill();
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = piece.accent;
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -179,8 +188,8 @@ function drawCannon(
   ctx.rotate(state.aimAngle + Math.PI / 2);
   const kick = state.recoil * 12;
 
-  if (img) {
-    ctx.drawImage(img as CanvasImageSource, -52, -62 + kick, 104, 104);
+  if (isDrawableImage(img)) {
+    ctx.drawImage(img, -52, -62 + kick, 104, 104);
   } else {
     drawRoundedRectPath(ctx, -20, -64 + kick, 40, 68, 12);
     const barrelGrad = ctx.createLinearGradient(-20, 0, 20, 0);
@@ -221,6 +230,7 @@ export function renderCannonBlast(
   state: CannonBlastState,
   skin: CannonBlastSkinConfig,
   img?: AssetImageLike,
+  particles?: ParticleSystem,
 ): void {
   ctx.clearRect(0, 0, 750, 900);
 
@@ -266,22 +276,17 @@ export function renderCannonBlast(
   // Crystal crates & golden chests
   for (const blk of state.blocks) drawBlock(ctx, blk, skin);
 
+  // Tumbling Matter.js shattered debris shards
+  for (const piece of state.debris) drawDebrisPiece(ctx, piece);
+
   // Active rainbow balls
   for (const ball of state.balls) drawBall(ctx, ball);
 
   // Swivel cannon
   drawCannon(ctx, state, skin, img);
 
-  // Sparks
-  for (const sp of state.sparks) {
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, sp.timer / sp.maxTimer);
-    ctx.fillStyle = sp.color;
-    ctx.beginPath();
-    ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
+  // Particle bursts
+  particles?.render(ctx);
 
   // Popups
   for (const pop of state.popups) {

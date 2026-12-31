@@ -80,6 +80,7 @@ export const towerStackManifest: GameEngineManifest = {
   name: "摩天叠叠乐",
   version: "1.0.0",
   mode: "score",
+  tier: "heavy",
   logicalWidth: 750,
   logicalHeight: 1000,
   description: "吊臂摆动投放礼盒积木，精准居中叠塔赢完美暴击高分",

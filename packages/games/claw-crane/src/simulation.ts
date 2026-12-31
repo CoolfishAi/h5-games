@@ -1,3 +1,5 @@
+import { createPhysicsWorld2D, type PhysicsWorld2D } from "@h5-games/physics-2d";
+
 const MAX_PLAUSIBLE_SCORE = 2000;
 
 export type PlushKind = "bear" | "koi" | "star";
@@ -9,6 +11,7 @@ export interface PlushItem {
   readonly kind: PlushKind;
   x: number;
   y: number;
+  angle?: number;
   readonly radius: number;
   readonly bobPhase: number;
 }
@@ -72,6 +75,20 @@ export type ClawStepEvent =
       readonly maxCombo: number;
     };
 
+interface SyncedPlushRecord {
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+}
+
+interface ClawPhysicsBinding {
+  readonly world: PhysicsWorld2D;
+  readonly bodyIdByPlushId: Map<number, number>;
+  readonly lastSynced: Map<number, SyncedPlushRecord>;
+}
+
+const physicsBindings = new WeakMap<ClawCraneState, ClawPhysicsBinding>();
+
 export function createClawCraneConfig(
   overrides: Partial<ClawCraneConfig> = {},
 ): ClawCraneConfig {
@@ -90,6 +107,168 @@ export function createClawCraneConfig(
     descendSpeed: overrides.descendSpeed ?? 640,
     retractSpeed: overrides.retractSpeed ?? 560,
   };
+}
+
+function createPitPhysicsBinding(config: ClawCraneConfig): ClawPhysicsBinding {
+  const world = createPhysicsWorld2D({
+    gravityX: 0,
+    gravityY: 1.4,
+  });
+
+  const wallT = 44;
+  const pitLeft = config.minX - 58;
+  const pitRight = config.maxX + 58;
+  const pitTop = Math.max(40, config.railY - 20);
+  const pitFloor = config.floorY + 54;
+  const pitW = pitRight - pitLeft;
+  const pitH = pitFloor - pitTop;
+  const centerX = (pitLeft + pitRight) / 2;
+  const centerY = (pitTop + pitFloor) / 2;
+
+  const wallOpts = {
+    isStatic: true,
+    restitution: 0.24,
+    friction: 0.52,
+  };
+
+  world.addRect({
+    ...wallOpts,
+    label: "pit-floor",
+    x: centerX,
+    y: pitFloor + wallT / 2,
+    width: pitW + wallT * 2,
+    height: wallT,
+  });
+  world.addRect({
+    ...wallOpts,
+    label: "pit-left",
+    x: pitLeft - wallT / 2,
+    y: centerY,
+    width: wallT,
+    height: pitH + wallT * 2,
+  });
+  world.addRect({
+    ...wallOpts,
+    label: "pit-right",
+    x: pitRight + wallT / 2,
+    y: centerY,
+    width: wallT,
+    height: pitH + wallT * 2,
+  });
+  world.addRect({
+    ...wallOpts,
+    label: "pit-top",
+    x: centerX,
+    y: pitTop - wallT / 2,
+    width: pitW + wallT * 2,
+    height: wallT,
+  });
+
+  return {
+    world,
+    bodyIdByPlushId: new Map(),
+    lastSynced: new Map(),
+  };
+}
+
+function ensureBinding(state: ClawCraneState): ClawPhysicsBinding {
+  let binding = physicsBindings.get(state);
+  if (!binding) {
+    binding = createPitPhysicsBinding(state.config);
+    physicsBindings.set(state, binding);
+  }
+  return binding;
+}
+
+function resetBinding(state: ClawCraneState): ClawPhysicsBinding {
+  const existing = physicsBindings.get(state);
+  if (existing) {
+    existing.world.destroy();
+    physicsBindings.delete(state);
+  }
+  const next = createPitPhysicsBinding(state.config);
+  physicsBindings.set(state, next);
+  return next;
+}
+
+function registerPlushBody(
+  binding: ClawPhysicsBinding,
+  plush: PlushItem,
+  initialVx = 0,
+  initialVy = 0,
+): number {
+  const bodyId = binding.world.addCircle({
+    x: plush.x,
+    y: plush.y,
+    radius: plush.radius,
+    label: `plush-${plush.id}`,
+    restitution: 0.28,
+    friction: 0.45,
+    frictionAir: 0.045,
+    density: 0.0014,
+  });
+  if (initialVx !== 0 || initialVy !== 0) {
+    binding.world.setVelocity(bodyId, initialVx, initialVy);
+  }
+  binding.bodyIdByPlushId.set(plush.id, bodyId);
+  binding.lastSynced.set(plush.id, {
+    x: plush.x,
+    y: plush.y,
+    radius: plush.radius,
+  });
+  return bodyId;
+}
+
+function removePlushBody(binding: ClawPhysicsBinding, plushId: number): void {
+  const bodyId = binding.bodyIdByPlushId.get(plushId);
+  if (bodyId !== undefined) {
+    binding.world.removeBody(bodyId);
+    binding.bodyIdByPlushId.delete(plushId);
+  }
+  binding.lastSynced.delete(plushId);
+}
+
+function syncPlushiesToWorld(
+  state: ClawCraneState,
+  binding: ClawPhysicsBinding,
+): void {
+  const activeIds = new Set<number>();
+  for (const plush of state.plushies) {
+    activeIds.add(plush.id);
+    const bodyId = binding.bodyIdByPlushId.get(plush.id);
+    const prev = binding.lastSynced.get(plush.id);
+
+    if (bodyId === undefined) {
+      registerPlushBody(binding, plush);
+      continue;
+    }
+
+    if (prev && prev.radius !== plush.radius) {
+      removePlushBody(binding, plush.id);
+      registerPlushBody(binding, plush);
+      continue;
+    }
+
+    if (
+      !prev ||
+      Math.abs(plush.x - prev.x) > 0.05 ||
+      Math.abs(plush.y - prev.y) > 0.05
+    ) {
+      binding.world.setPosition(bodyId, plush.x, plush.y);
+      binding.world.setVelocity(bodyId, 0, 0);
+      binding.lastSynced.set(plush.id, {
+        x: plush.x,
+        y: plush.y,
+        radius: plush.radius,
+      });
+    }
+  }
+
+  for (const trackedId of [...binding.bodyIdByPlushId.keys()]) {
+    if (!activeIds.has(trackedId)) {
+      removePlushBody(binding, trackedId);
+    }
+  }
 }
 
 function nextRandom(state: ClawCraneState): number {
@@ -111,19 +290,26 @@ function pointsForPlush(config: ClawCraneConfig, kind: PlushKind): number {
 }
 
 function populatePitPlushies(state: ClawCraneState): void {
-  const slots: readonly { readonly x: number; readonly y: number; readonly kind: PlushKind }[] = [
-    { x: 185, y: 742, kind: "bear" },
-    { x: 278, y: 696, kind: "star" },
-    { x: 375, y: 736, kind: "koi" },
-    { x: 472, y: 698, kind: "bear" },
-    { x: 565, y: 742, kind: "star" },
-    { x: 325, y: 758, kind: "koi" },
+  const floorRestY = state.config.floorY - 10;
+  const upperRowY = floorRestY - 98;
+  const slots: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly kind: PlushKind;
+  }[] = [
+    { x: 185, y: floorRestY, kind: "bear" },
+    { x: 310, y: floorRestY, kind: "koi" },
+    { x: 440, y: floorRestY, kind: "bear" },
+    { x: 565, y: floorRestY, kind: "star" },
+    { x: 248, y: upperRowY, kind: "star" },
+    { x: 502, y: upperRowY, kind: "koi" },
   ];
   state.plushies = slots.map((slot, idx) => ({
     id: state.nextPlushId++,
     kind: slot.kind,
     x: slot.x,
     y: slot.y,
+    angle: 0,
     radius: 56,
     bobPhase: idx * 1.1,
   }));
@@ -151,7 +337,17 @@ export function createInitialClawCraneState(
     rngState: 20261230,
   };
   populatePitPlushies(state);
+  const binding = ensureBinding(state);
+  syncPlushiesToWorld(state, binding);
   return state;
+}
+
+export function destroyClawCraneSimulation(state: ClawCraneState): void {
+  const binding = physicsBindings.get(state);
+  if (binding) {
+    binding.world.destroy();
+    physicsBindings.delete(state);
+  }
 }
 
 export function startClawCraneSimulation(state: ClawCraneState): void {
@@ -168,6 +364,8 @@ export function startClawCraneSimulation(state: ClawCraneState): void {
   state.clawOpenRatio = 0.72;
   state.grabbedPlush = null;
   populatePitPlushies(state);
+  const binding = resetBinding(state);
+  syncPlushiesToWorld(state, binding);
 }
 
 export function resetClawCraneSimulation(state: ClawCraneState): void {
@@ -184,6 +382,8 @@ export function resetClawCraneSimulation(state: ClawCraneState): void {
   state.clawOpenRatio = 0.72;
   state.grabbedPlush = null;
   populatePitPlushies(state);
+  const binding = resetBinding(state);
+  syncPlushiesToWorld(state, binding);
 }
 
 export function triggerClawDrop(state: ClawCraneState): boolean {
@@ -214,20 +414,54 @@ function findIntersectingPlush(state: ClawCraneState): number {
   return bestIndex;
 }
 
-function respawnSinglePlush(state: ClawCraneState): void {
+function jostleNeighborsAfterGrab(
+  state: ClawCraneState,
+  binding: ClawPhysicsBinding,
+  originX: number,
+  originY: number,
+  radius: number,
+): void {
+  const reach = radius * 2.8;
+  for (const neighbor of state.plushies) {
+    const dx = neighbor.x - originX;
+    const dy = neighbor.y - originY;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 0.001 && dist < reach) {
+      const bodyId = binding.bodyIdByPlushId.get(neighbor.id);
+      if (bodyId !== undefined) {
+        const strength = (1 - dist / reach) * 0.045;
+        binding.world.applyForce(
+          bodyId,
+          (dx / dist) * strength,
+          -Math.abs(strength) * 0.55,
+        );
+      }
+    }
+  }
+}
+
+function respawnSinglePlush(
+  state: ClawCraneState,
+  binding: ClawPhysicsBinding,
+): void {
   const x =
     state.config.minX +
     30 +
     nextRandom(state) * (state.config.maxX - state.config.minX - 60);
-  const y = 694 + nextRandom(state) * 62;
-  state.plushies.push({
+  const dropY =
+    Math.max(state.config.railY + 140, 420) + nextRandom(state) * 56;
+  const plush: PlushItem = {
     id: state.nextPlushId++,
     kind: pickPlushKind(state),
     x,
-    y,
+    y: dropY,
+    angle: (nextRandom(state) - 0.5) * 0.5,
     radius: 56,
     bobPhase: nextRandom(state) * Math.PI * 2,
-  });
+  };
+  state.plushies.push(plush);
+  const initialVx = (nextRandom(state) - 0.5) * 3.2;
+  registerPlushBody(binding, plush, initialVx, 0.8);
 }
 
 export function stepClawCraneSimulation(
@@ -241,6 +475,30 @@ export function stepClawCraneSimulation(
   const events: ClawStepEvent[] = [];
 
   state.elapsedSec = Math.min(state.config.durationSec, state.elapsedSec + dt);
+
+  const binding = ensureBinding(state);
+  syncPlushiesToWorld(state, binding);
+
+  // Step the Matter.js plushie pit so plushies settle, rotate, and tumble into gaps
+  const substeps = dt > 1 / 45 ? 2 : 1;
+  const subDt = dt / substeps;
+  for (let s = 0; s < substeps; s += 1) {
+    binding.world.step(subDt);
+  }
+  for (const plush of state.plushies) {
+    const bodyId = binding.bodyIdByPlushId.get(plush.id);
+    if (bodyId === undefined) continue;
+    const snap = binding.world.getBody(bodyId);
+    if (!snap) continue;
+    plush.x = snap.x;
+    plush.y = snap.y;
+    plush.angle = snap.angle;
+    binding.lastSynced.set(plush.id, {
+      x: plush.x,
+      y: plush.y,
+      radius: plush.radius,
+    });
+  }
 
   if (state.clawPhase === "sweeping") {
     state.clawOpenRatio = 0.72;
@@ -257,6 +515,16 @@ export function stepClawCraneSimulation(
     const hitIdx = findIntersectingPlush(state);
     if (hitIdx >= 0) {
       const [caught] = state.plushies.splice(hitIdx, 1);
+      if (caught) {
+        removePlushBody(binding, caught.id);
+        jostleNeighborsAfterGrab(
+          state,
+          binding,
+          caught.x,
+          caught.y,
+          caught.radius,
+        );
+      }
       state.grabbedPlush = caught ?? null;
       state.clawPhase = "retracting";
       state.clawOpenRatio = 0.28;
@@ -270,6 +538,8 @@ export function stepClawCraneSimulation(
     if (state.grabbedPlush) {
       state.grabbedPlush.x = state.clawX;
       state.grabbedPlush.y = state.clawY + 56;
+      const curAngle = state.grabbedPlush.angle ?? 0;
+      state.grabbedPlush.angle = curAngle * Math.max(0, 1 - dt * 5);
     }
     if (state.clawY <= state.config.railY) {
       state.clawY = state.config.railY;
@@ -285,7 +555,7 @@ export function stepClawCraneSimulation(
         state.combo += 1;
         state.maxCombo = Math.max(state.maxCombo, state.combo);
         state.caughtTotal += 1;
-        respawnSinglePlush(state);
+        respawnSinglePlush(state, binding);
         events.push({
           kind: "caught",
           plushKind: caught.kind,

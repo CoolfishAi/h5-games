@@ -77,6 +77,7 @@ export const basketballShotManifest: GameEngineManifest = {
   name: "街头灌篮王",
   version: "1.0.0",
   mode: "score",
+  tier: "heavy",
   logicalWidth: 750,
   logicalHeight: 1000,
   description: "经典 60fps 霓虹街头投篮大赛，上滑抛物线空心入网连击赢大奖",

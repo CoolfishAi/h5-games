@@ -43,6 +43,7 @@ export const cannonBlastManifest: GameEngineManifest = {
   name: "彩虹大炮轰砖块",
   version: "1.0.0",
   mode: "score",
+  tier: "heavy",
   logicalWidth: 750,
   logicalHeight: 900,
   description: "瞄准发射彩虹炮弹撞碎悬空宝箱，连爆满 60 分解锁抽奖",

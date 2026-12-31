@@ -1,9 +1,9 @@
 import {
-  AssetLoader,
   AudioController,
   FixedTimestepLoop,
-  ViewportScaler,
-  type AssetImageLike,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
 } from "@h5-games/canvas-kit";
 import type {
   GameModule,
@@ -26,6 +26,14 @@ import {
   type BasketballShotStatus,
 } from "./simulation.js";
 
+const BLOCKED_INPUT_TAGS: ReadonlySet<string> = new Set([
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "BUTTON",
+  "A",
+]);
+
 export function shouldAssignBasketballRelativePosition(
   computedPosition: string | undefined,
 ): boolean {
@@ -39,32 +47,41 @@ export function shouldAcceptBasketballInput(
 ): boolean {
   if (status !== "running" || paused) return false;
   if (target && typeof target === "object") {
-    const el = target as {
-      tagName?: string;
-      isContentEditable?: boolean;
-      getAttribute?: (name: string) => string | null;
-      closest?: (selector: string) => unknown;
-    };
-    if (el.isContentEditable) return false;
-    const tag = (el.tagName ?? "").toUpperCase();
+    if (Reflect.get(target, "isContentEditable") === true) return false;
+    const rawTag = Reflect.get(target, "tagName");
     if (
-      tag === "INPUT" ||
-      tag === "TEXTAREA" ||
-      tag === "SELECT" ||
-      tag === "BUTTON" ||
-      tag === "A"
+      typeof rawTag === "string" &&
+      BLOCKED_INPUT_TAGS.has(rawTag.toUpperCase())
     ) {
       return false;
     }
-    if (el.getAttribute?.("role")?.toLowerCase() === "button") return false;
+    const getAttr = Reflect.get(target, "getAttribute");
     if (
-      typeof el.closest === "function" &&
-      el.closest("button,a,[role='button'],input,textarea,select,[contenteditable]")
+      typeof getAttr === "function" &&
+      String(getAttr.call(target, "role") ?? "").toLowerCase() === "button"
+    ) {
+      return false;
+    }
+    const closest = Reflect.get(target, "closest");
+    if (
+      typeof closest === "function" &&
+      closest.call(
+        target,
+        "button,a,[role='button'],input,textarea,select,[contenteditable]",
+      )
     ) {
       return false;
     }
   }
   return true;
+}
+
+function collectBasketballImages(
+  skin: BasketballShotSkinConfig,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (skin.ballImage) out.ballImage = skin.ballImage;
+  return out;
 }
 
 export const basketballShotModule: GameModule = {
@@ -79,27 +96,8 @@ export const basketballShotModule: GameModule = {
       context.container.style.position = "relative";
     }
 
-    const canvas = doc.createElement("canvas");
-    canvas.style.position = "absolute";
-    canvas.style.inset = "0";
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    canvas.style.touchAction = "none";
-    canvas.style.userSelect = "none";
-    canvas.setAttribute("aria-label", basketballShotManifest.name);
-
-    context.container.textContent = "";
-    context.container.appendChild(canvas);
-
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({
-      logicalWidth: basketballShotManifest.logicalWidth,
-      logicalHeight: basketballShotManifest.logicalHeight,
-      fit: "contain",
-    });
     const audio = new AudioController({ muted: context.muted });
-    const assetLoader = new AssetLoader({ timeoutMs: 4000 });
+    const particles = new ParticleSystem({ maxParticles: 140 });
 
     const durationSec = context.snapshot.rules.gameDurationSec ?? 25;
     const parsedParams = basketballShotEngineParamsSchema.safeParse(
@@ -113,7 +111,9 @@ export const basketballShotModule: GameModule = {
       ...(params.swishPoints !== undefined
         ? { swishPoints: params.swishPoints }
         : {}),
-      ...(params.bankPoints !== undefined ? { bankPoints: params.bankPoints } : {}),
+      ...(params.bankPoints !== undefined
+        ? { bankPoints: params.bankPoints }
+        : {}),
       ...(params.hoopMoveSpeed !== undefined
         ? { hoopMoveSpeed: params.hoopMoveSpeed }
         : {}),
@@ -122,83 +122,139 @@ export const basketballShotModule: GameModule = {
     let skin: BasketballShotSkinConfig = resolveBasketballShotSkin(
       context.snapshot.skin,
     );
-    let loadedImages: ReadonlyMap<string, AssetImageLike> = new Map();
-    let loadSeq = 0;
     let paused = false;
     let destroyed = false;
     let lastProgressEmitSec = -1;
     let dragging = false;
+    let pointerDownId: number | null = null;
     let dragStartX = 0;
     let dragStartY = 0;
-    let lastMeasuredWidth = 0;
-    let lastMeasuredHeight = 0;
-    let lastMeasuredDpr = 0;
-    let pendingResizeRaf: number | null = null;
 
     const renderFrame = (): void => {
-      if (!ctx || destroyed) return;
+      if (!stage.ctx || destroyed) return;
+      stage.applyTransform();
       renderBasketballShotCanvas({
-        ctx,
+        ctx: stage.ctx,
         snapshot: sim.getSnapshot(),
         skin,
-        images: loadedImages,
+        images: spriteBank.getAll(),
+        particles,
       });
     };
 
-    const loadSkinImages = (targetSkin: BasketballShotSkinConfig): void => {
-      const seq = ++loadSeq;
-      if (!targetSkin.ballImage) {
-        loadedImages = new Map();
+    const spriteBank = new SkinSpriteBank({
+      timeoutMs: 4000,
+      onUpdate: () => {
+        if (!destroyed) renderFrame();
+      },
+    });
+
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: basketballShotManifest.logicalWidth,
+      logicalHeight: basketballShotManifest.logicalHeight,
+      maxDpr: 2,
+      fit: "contain",
+      ariaLabel: basketballShotManifest.name,
+      onResize: () => {
         renderFrame();
-        return;
-      }
-      void assetLoader.load({ ballImage: targetSkin.ballImage }).then((report) => {
-        if (!destroyed && seq === loadSeq) {
-          loadedImages = report.images;
-          renderFrame();
+      },
+      onPointerDown: (pt, event) => {
+        if (destroyed) return;
+        if (!shouldAcceptBasketballInput(sim.getSnapshot().status, paused)) {
+          return;
         }
-      });
-    };
-
-    const syncCanvasSize = (): void => {
-      if (!ctx || destroyed) return;
-      const rect = context.container.getBoundingClientRect();
-      const width = Math.round(rect.width > 0 ? rect.width : 375);
-      const height = Math.round(rect.height > 0 ? rect.height : 560);
-      const rawDpr = win?.devicePixelRatio ?? 1;
-      const dpr = Number.isFinite(rawDpr) ? rawDpr : 1;
-      if (
-        width === lastMeasuredWidth &&
-        height === lastMeasuredHeight &&
-        dpr === lastMeasuredDpr
-      ) {
-        return;
-      }
-      lastMeasuredWidth = width;
-      lastMeasuredHeight = height;
-      lastMeasuredDpr = dpr;
-      scaler.applyToCanvas(canvas, ctx, width, height, dpr);
-    };
-
-    const toLogical = (
-      event: PointerEvent,
-    ): { readonly x: number; readonly y: number } => {
-      const rect = canvas.getBoundingClientRect();
-      return scaler.toLogicalPoint(event.clientX, event.clientY, {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width || 375,
-        height: rect.height || 560,
-      });
-    };
+        void audio.unlock();
+        dragging = true;
+        pointerDownId = event.pointerId;
+        dragStartX = pt.x;
+        dragStartY = pt.y;
+        try {
+          stage.canvas.setPointerCapture?.(event.pointerId);
+        } catch {
+          // Ignore synthetic PointerEvents without active capture pointerId
+        }
+      },
+      onPointerMove: (pt, event) => {
+        if (destroyed || !dragging) return;
+        if (pointerDownId !== null && event.pointerId !== pointerDownId) return;
+        const dy = pt.y - dragStartY;
+        if (dy < -12) {
+          sim.setDragAim((pt.x - dragStartX) * 1.45);
+        } else {
+          sim.setDragAim(null);
+        }
+      },
+      onPointerUp: (pt, event) => {
+        if (destroyed || !dragging) return;
+        if (pointerDownId !== null && event.pointerId !== pointerDownId) return;
+        dragging = false;
+        pointerDownId = null;
+        sim.setDragAim(null);
+        if (!shouldAcceptBasketballInput(sim.getSnapshot().status, paused)) {
+          return;
+        }
+        const dy = pt.y - dragStartY;
+        if (dy <= -28) {
+          if (sim.shoot((pt.x - dragStartX) * 1.45, 1)) {
+            audio.play("tick");
+          }
+        } else {
+          if (sim.quickShoot()) {
+            audio.play("tick");
+          }
+        }
+      },
+      onPointerCancel: (_pt, event) => {
+        if (pointerDownId === null || event.pointerId === pointerDownId) {
+          dragging = false;
+          pointerDownId = null;
+          sim.setDragAim(null);
+        }
+      },
+      onKeyDown: (event) => {
+        if (destroyed) return;
+        if (event.code === "Space" || event.code === "ArrowUp") {
+          if (
+            shouldAcceptBasketballInput(
+              sim.getSnapshot().status,
+              paused,
+              event.target,
+            )
+          ) {
+            event.preventDefault();
+            void audio.unlock();
+            if (sim.quickShoot()) {
+              audio.play("tick");
+            }
+          }
+        }
+      },
+    });
+    stage.canvas.style.cursor = "pointer";
 
     const loop = new FixedTimestepLoop({
       update: (dt) => {
+        particles.update(dt);
         const events = sim.step(dt * 1000);
         for (const ev of events) {
           if (destroyed) return;
           if (ev.kind === "scored") {
-            audio.play(ev.shotKind === "swish" ? "win" : "catch");
+            const isSwish = ev.shotKind === "swish";
+            audio.play(isSwish ? "win" : "catch");
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: isSwish ? 26 : 16,
+              colors: isSwish
+                ? [skin.accentColor, skin.hoopAccent, "#FFFFFF"]
+                : [skin.themePrimary, skin.accentColor, "#FFFFFF"],
+              speedMin: isSwish ? 110 : 80,
+              speedMax: isSwish ? 320 : 240,
+              gravity: 420,
+              drag: 0.95,
+              shapes: isSwish ? ["star", "circle"] : ["circle", "rect"],
+            });
             context.emit({
               kind: "score",
               score: ev.score,
@@ -207,6 +263,17 @@ export const basketballShotModule: GameModule = {
             });
           } else if (ev.kind === "missed") {
             audio.play("lose");
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: 10,
+              colors: ["#FCA5A5", skin.hoopAccent, "#FFFFFF"],
+              speedMin: 70,
+              speedMax: 210,
+              gravity: 480,
+              drag: 0.94,
+              shapes: ["circle", "rect"],
+            });
           } else {
             context.emit({
               kind: "progress",
@@ -247,93 +314,7 @@ export const basketballShotModule: GameModule = {
       },
     });
 
-    const handlePointerDown = (event: PointerEvent): void => {
-      if (!shouldAcceptBasketballInput(sim.getSnapshot().status, paused)) return;
-      void audio.unlock();
-      const pt = toLogical(event);
-      dragging = true;
-      dragStartX = pt.x;
-      dragStartY = pt.y;
-    };
-
-    const handlePointerMove = (event: PointerEvent): void => {
-      if (!dragging) return;
-      const pt = toLogical(event);
-      const dy = pt.y - dragStartY;
-      if (dy < -12) {
-        sim.setDragAim((pt.x - dragStartX) * 1.45);
-      } else {
-        sim.setDragAim(null);
-      }
-    };
-
-    const handlePointerUp = (event: PointerEvent): void => {
-      if (!dragging) return;
-      dragging = false;
-      sim.setDragAim(null);
-      if (!shouldAcceptBasketballInput(sim.getSnapshot().status, paused)) return;
-      const pt = toLogical(event);
-      const dy = pt.y - dragStartY;
-      if (dy <= -28) {
-        if (sim.shoot((pt.x - dragStartX) * 1.45, 1)) {
-          audio.play("tick");
-        }
-      } else {
-        if (sim.quickShoot()) {
-          audio.play("tick");
-        }
-      }
-    };
-
-    const handlePointerCancel = (): void => {
-      dragging = false;
-      sim.setDragAim(null);
-    };
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.code === "Space" || event.code === "ArrowUp") {
-        if (
-          shouldAcceptBasketballInput(
-            sim.getSnapshot().status,
-            paused,
-            event.target,
-          )
-        ) {
-          event.preventDefault();
-          void audio.unlock();
-          if (sim.quickShoot()) {
-            audio.play("tick");
-          }
-        }
-      }
-    };
-
-    canvas.addEventListener("pointerdown", handlePointerDown);
-    canvas.addEventListener("pointermove", handlePointerMove);
-    win?.addEventListener("pointerup", handlePointerUp);
-    win?.addEventListener("pointercancel", handlePointerCancel);
-    win?.addEventListener("keydown", handleKeyDown);
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      resizeObserver = new ResizeObserver(() => {
-        if (destroyed || pendingResizeRaf !== null) return;
-        if (win && typeof win.requestAnimationFrame === "function") {
-          pendingResizeRaf = win.requestAnimationFrame(() => {
-            pendingResizeRaf = null;
-            syncCanvasSize();
-            renderFrame();
-          });
-        } else {
-          syncCanvasSize();
-          renderFrame();
-        }
-      });
-      resizeObserver.observe(context.container);
-    }
-
-    loadSkinImages(skin);
-    syncCanvasSize();
+    void spriteBank.sync(collectBasketballImages(skin));
     renderFrame();
 
     return {
@@ -341,7 +322,9 @@ export const basketballShotModule: GameModule = {
         if (destroyed) return;
         paused = false;
         dragging = false;
+        pointerDownId = null;
         lastProgressEmitSec = -1;
+        particles.clear();
         void audio.unlock();
         sim.start();
         if (loop.getState() === "idle") {
@@ -360,6 +343,7 @@ export const basketballShotModule: GameModule = {
       pause(): void {
         paused = true;
         dragging = false;
+        pointerDownId = null;
         sim.setDragAim(null);
         sim.pause();
         loop.pause();
@@ -374,8 +358,11 @@ export const basketballShotModule: GameModule = {
       reset(): void {
         paused = false;
         dragging = false;
+        pointerDownId = null;
         lastProgressEmitSec = -1;
+        particles.clear();
         sim.reset();
+        loop.pause();
         renderFrame();
       },
       setMuted(muted: boolean): void {
@@ -383,7 +370,7 @@ export const basketballShotModule: GameModule = {
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
         skin = resolveBasketballShotSkin(nextSkin);
-        loadSkinImages(skin);
+        void spriteBank.sync(collectBasketballImages(skin));
         renderFrame();
       },
       dispatch(_command: ShellCommand): void {
@@ -393,26 +380,13 @@ export const basketballShotModule: GameModule = {
         if (destroyed) return;
         destroyed = true;
         dragging = false;
+        pointerDownId = null;
         loop.destroy();
-        resizeObserver?.disconnect();
-        if (
-          pendingResizeRaf !== null &&
-          win &&
-          typeof win.cancelAnimationFrame === "function"
-        ) {
-          win.cancelAnimationFrame(pendingResizeRaf);
-          pendingResizeRaf = null;
-        }
-        canvas.removeEventListener("pointerdown", handlePointerDown);
-        canvas.removeEventListener("pointermove", handlePointerMove);
-        win?.removeEventListener("pointerup", handlePointerUp);
-        win?.removeEventListener("pointercancel", handlePointerCancel);
-        win?.removeEventListener("keydown", handleKeyDown);
-        assetLoader.clear();
+        particles.clear();
+        spriteBank.dispose();
+        sim.destroy();
+        stage.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) {
-          context.container.removeChild(canvas);
-        }
       },
     };
   },

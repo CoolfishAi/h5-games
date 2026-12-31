@@ -553,6 +553,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/physics-2d':
+        specifier: workspace:*
+        version: link:../../physics-2d
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -703,6 +706,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/physics-2d':
+        specifier: workspace:*
+        version: link:../../physics-2d
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -780,6 +786,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/physics-2d':
+        specifier: workspace:*
+        version: link:../../physics-2d
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -2230,6 +2239,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/physics-2d':
+        specifier: workspace:*
+        version: link:../../physics-2d
     devDependencies:
       typescript:
         specifier: ^5.8.2

@@ -1,21 +1,28 @@
 import {
-  AssetLoader,
-  type AssetImageLike,
   AudioController,
   FixedTimestepLoop,
-  ViewportScaler,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
 } from "@h5-games/canvas-kit";
-import type { GameModule, GameRuntime, GameRuntimeContext, ShellCommand } from "@h5-games/contract";
+import type {
+  GameModule,
+  GameRuntime,
+  GameRuntimeContext,
+  ShellCommand,
+} from "@h5-games/contract";
 import {
-  cannonBlastEngineParamsSchema,
   cannonBlastManifest,
   resolveCannonBlastSkin,
   type CannonBlastSkinConfig,
 } from "./manifest.js";
 import { renderCannonBlast } from "./renderer.js";
 import {
+  CANNON_X,
+  CANNON_Y,
   aimCannonAt,
   createCannonBlastState,
+  destroyCannonBlast,
   fireCannonBall,
   setCannonTurnDir,
   startCannonBlast,
@@ -25,80 +32,137 @@ import {
 export const cannonBlastModule: GameModule = {
   manifest: cannonBlastManifest,
   mount(context: GameRuntimeContext): GameRuntime {
-    const doc = context.container.ownerDocument;
-    const win = doc.defaultView;
-    if (!context.container.style.position || context.container.style.position === "static") {
-      context.container.style.position = "relative";
-    }
-    const canvas = doc.createElement("canvas");
-    canvas.style.cssText =
-      "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;";
-    canvas.setAttribute("aria-label", cannonBlastManifest.name);
-    context.container.textContent = "";
-    context.container.appendChild(canvas);
-
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({ logicalWidth: 750, logicalHeight: 900, maxDpr: 2, fit: "contain" });
     const audio = new AudioController({ muted: context.muted });
-    const loader = new AssetLoader({ timeoutMs: 4000 });
+    const particles = new ParticleSystem({ maxParticles: 160 });
     const durationSec = context.snapshot.rules.gameDurationSec ?? 30;
     const state = createCannonBlastState(durationSec);
     let skin: CannonBlastSkinConfig = resolveCannonBlastSkin(context.snapshot.skin);
-    let cachedRect = context.container.getBoundingClientRect();
     let destroyed = false;
     let paused = false;
     let pointerDownId: number | null = null;
     let leftPressed = false;
     let rightPressed = false;
-    let spriteImg: AssetImageLike | undefined;
-    let skinLoadSeq = 0;
-
-    const loadSprite = (next: CannonBlastSkinConfig): void => {
-      skinLoadSeq += 1;
-      const seq = skinLoadSeq;
-      if (!next.cannonImage) {
-        spriteImg = undefined;
-        return;
-      }
-      void loader.load({ s: next.cannonImage }).then((r) => {
-        if (!destroyed && seq === skinLoadSeq) {
-          spriteImg = r.images.get("s");
-          render();
-        }
-      });
-    };
-
-    const syncSize = (): void => {
-      if (!ctx || destroyed) return;
-      cachedRect = context.container.getBoundingClientRect();
-      const dpr = win && Number.isFinite(win.devicePixelRatio) ? win.devicePixelRatio : 1;
-      scaler.applyToCanvas(
-        canvas,
-        ctx,
-        Math.max(1, Math.round(cachedRect.width || 340)),
-        Math.max(1, Math.round(cachedRect.height || 400)),
-        dpr,
-      );
-    };
-
-    const toLogical = (e: PointerEvent): { x: number; y: number } => {
-      const rect = cachedRect.width > 0 && cachedRect.height > 0 ? cachedRect : context.container.getBoundingClientRect();
-      return scaler.toLogicalPoint(e.clientX, e.clientY, {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width || 340,
-        height: rect.height || 400,
-      });
-    };
 
     const syncTurnKeys = (): void => {
-      const dir = (rightPressed ? 1 : 0) - (leftPressed ? 1 : 0);
-      setCannonTurnDir(state, dir as -1 | 0 | 1);
+      const dir: -1 | 0 | 1 =
+        rightPressed === leftPressed ? 0 : rightPressed ? 1 : -1;
+      setCannonTurnDir(state, dir);
     };
 
     const render = (): void => {
-      if (ctx && !destroyed) renderCannonBlast(ctx, state, skin, spriteImg);
+      if (stage.ctx && !destroyed) {
+        stage.applyTransform();
+        renderCannonBlast(
+          stage.ctx,
+          state,
+          skin,
+          spriteBank.get("cannon"),
+          particles,
+        );
+      }
     };
+
+    const spriteBank = new SkinSpriteBank({
+      timeoutMs: 4000,
+      onUpdate: () => {
+        if (!destroyed) render();
+      },
+    });
+
+    const emitMuzzleBurst = (): void => {
+      const mx = CANNON_X + Math.cos(state.aimAngle) * 56;
+      const my = CANNON_Y + Math.sin(state.aimAngle) * 56;
+      particles.burst({
+        x: mx,
+        y: my,
+        count: 8,
+        colors: [skin.accentColor, "#FFFFFF", skin.themePrimary],
+        speedMin: 80,
+        speedMax: 220,
+        angleMin: state.aimAngle - 0.55,
+        angleMax: state.aimAngle + 0.55,
+        lifeMin: 0.18,
+        lifeMax: 0.36,
+        gravity: 220,
+        drag: 0.94,
+        shapes: ["circle", "star"],
+      });
+    };
+
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: 750,
+      logicalHeight: 900,
+      maxDpr: 2,
+      fit: "contain",
+      ariaLabel: cannonBlastManifest.name,
+      onResize: () => {
+        render();
+      },
+      onPointerDown: (pt, e) => {
+        if (destroyed || paused || state.phase !== "playing") return;
+        void audio.unlock();
+        pointerDownId = e.pointerId;
+        try {
+          stage.canvas.setPointerCapture?.(e.pointerId);
+        } catch {
+          // Ignore synthetic PointerEvents without active capture pointerId
+        }
+        aimCannonAt(state, pt.x, pt.y);
+        render();
+      },
+      onPointerMove: (pt, e) => {
+        if (destroyed || paused || state.phase !== "playing") return;
+        if (pointerDownId !== null && e.pointerId !== pointerDownId) return;
+        if (pointerDownId !== null || e.pointerType === "mouse") {
+          aimCannonAt(state, pt.x, pt.y);
+        }
+      },
+      onPointerUp: (pt, e) => {
+        if (destroyed || paused || state.phase !== "playing") return;
+        if (pointerDownId === null || e.pointerId !== pointerDownId) return;
+        pointerDownId = null;
+        aimCannonAt(state, pt.x, pt.y);
+        if (fireCannonBall(state)) {
+          audio.play("tick");
+          emitMuzzleBurst();
+        }
+      },
+      onPointerCancel: (_pt, e) => {
+        if (pointerDownId === null || e.pointerId === pointerDownId) {
+          pointerDownId = null;
+        }
+      },
+      onKeyDown: (e) => {
+        if (destroyed || paused || state.phase !== "playing") return;
+        if (e.code === "Space" || e.code === "Enter") {
+          e.preventDefault();
+          void audio.unlock();
+          if (fireCannonBall(state)) {
+            audio.play("tick");
+            emitMuzzleBurst();
+          }
+        } else if (e.code === "ArrowLeft" || e.code === "KeyA") {
+          e.preventDefault();
+          leftPressed = true;
+          syncTurnKeys();
+        } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+          e.preventDefault();
+          rightPressed = true;
+          syncTurnKeys();
+        }
+      },
+      onKeyUp: (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") {
+          leftPressed = false;
+          syncTurnKeys();
+        } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+          rightPressed = false;
+          syncTurnKeys();
+        }
+      },
+    });
+    stage.canvas.style.cursor = "crosshair";
 
     const emitScore = (delta: number): void => {
       if (delta !== 0 && !destroyed) {
@@ -124,101 +188,38 @@ export const cannonBlastModule: GameModule = {
 
     const loop = new FixedTimestepLoop({
       update: (dt) => {
+        particles.update(dt);
         const res = stepCannonBlast(state, dt);
+        for (const pt of res.burstPoints) {
+          particles.burst({
+            x: pt.x,
+            y: pt.y,
+            count: pt.major ? 22 : 12,
+            colors: [pt.color, skin.accentColor, "#FFFFFF"],
+            gravity: 300,
+            drag: 0.95,
+            shapes: pt.major ? ["star", "circle"] : ["circle", "rect"],
+          });
+        }
         if (res.destroyedChest || res.waveCleared) audio.play("catch");
         else if (res.destroyedCrate || res.bouncedWall) audio.play("tick");
         emitScore(res.scoreDelta);
         emitProgress();
         if (res.ended && !destroyed) {
           audio.play("win");
-          context.emit({ kind: "finish", score: state.score, durationMs: Math.round(state.elapsedSec * 1000) });
+          context.emit({
+            kind: "finish",
+            score: state.score,
+            durationMs: Math.round(state.elapsedSec * 1000),
+          });
           loop.pause();
         }
       },
       render,
     });
 
-    const onPointerDown = (e: PointerEvent): void => {
-      if (destroyed || paused || state.phase !== "playing") return;
-      void audio.unlock();
-      pointerDownId = e.pointerId;
-      const pt = toLogical(e);
-      aimCannonAt(state, pt.x, pt.y);
-      render();
-    };
-
-    const onPointerMove = (e: PointerEvent): void => {
-      if (destroyed || paused || state.phase !== "playing") return;
-      if (pointerDownId !== null && e.pointerId !== pointerDownId) return;
-      if (pointerDownId !== null || e.pointerType === "mouse") {
-        const pt = toLogical(e);
-        aimCannonAt(state, pt.x, pt.y);
-      }
-    };
-
-    const onPointerUp = (e: PointerEvent): void => {
-      if (destroyed || paused || state.phase !== "playing") return;
-      if (pointerDownId === null || e.pointerId !== pointerDownId) return;
-      pointerDownId = null;
-      const pt = toLogical(e);
-      aimCannonAt(state, pt.x, pt.y);
-      if (fireCannonBall(state)) {
-        audio.play("tick");
-      }
-    };
-
-    const onPointerCancel = (): void => {
-      pointerDownId = null;
-    };
-
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (destroyed || paused || state.phase !== "playing") return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (e.code === "Space" || e.code === "Enter") {
-        e.preventDefault();
-        void audio.unlock();
-        if (fireCannonBall(state)) audio.play("tick");
-      } else if (e.code === "ArrowLeft" || e.code === "KeyA") {
-        e.preventDefault();
-        leftPressed = true;
-        syncTurnKeys();
-      } else if (e.code === "ArrowRight" || e.code === "KeyD") {
-        e.preventDefault();
-        rightPressed = true;
-        syncTurnKeys();
-      }
-    };
-
-    const onKeyUp = (e: KeyboardEvent): void => {
-      if (e.code === "ArrowLeft" || e.code === "KeyA") {
-        leftPressed = false;
-        syncTurnKeys();
-      } else if (e.code === "ArrowRight" || e.code === "KeyD") {
-        rightPressed = false;
-        syncTurnKeys();
-      }
-    };
-
-    canvas.addEventListener("pointerdown", onPointerDown);
-    win?.addEventListener("pointermove", onPointerMove);
-    win?.addEventListener("pointerup", onPointerUp);
-    win?.addEventListener("pointercancel", onPointerCancel);
-    win?.addEventListener("keydown", onKeyDown);
-    win?.addEventListener("keyup", onKeyUp);
-
-    loadSprite(skin);
-    syncSize();
+    void spriteBank.sync({ cannon: skin.cannonImage });
     render();
-
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      ro = new ResizeObserver(() => {
-        syncSize();
-        render();
-      });
-      ro.observe(context.container);
-    }
 
     return {
       start(): void {
@@ -227,6 +228,7 @@ export const cannonBlastModule: GameModule = {
         pointerDownId = null;
         leftPressed = false;
         rightPressed = false;
+        particles.clear();
         startCannonBlast(state);
         lastProgressBucket = -1;
         emitProgress();
@@ -237,6 +239,10 @@ export const cannonBlastModule: GameModule = {
       },
       pause(): void {
         paused = true;
+        pointerDownId = null;
+        leftPressed = false;
+        rightPressed = false;
+        syncTurnKeys();
         loop.pause();
       },
       resume(): void {
@@ -247,6 +253,7 @@ export const cannonBlastModule: GameModule = {
         pointerDownId = null;
         leftPressed = false;
         rightPressed = false;
+        particles.clear();
         startCannonBlast(state);
         state.phase = "idle";
         loop.pause();
@@ -257,7 +264,7 @@ export const cannonBlastModule: GameModule = {
       },
       applySkin(next: Readonly<Record<string, string>>): void {
         skin = resolveCannonBlastSkin(next);
-        loadSprite(skin);
+        void spriteBank.sync({ cannon: skin.cannonImage });
         render();
       },
       dispatch(_cmd: ShellCommand): void {},
@@ -265,18 +272,11 @@ export const cannonBlastModule: GameModule = {
         if (destroyed) return;
         destroyed = true;
         loop.destroy();
-        ro?.disconnect();
-        canvas.removeEventListener("pointerdown", onPointerDown);
-        win?.removeEventListener("pointermove", onPointerMove);
-        win?.removeEventListener("pointerup", onPointerUp);
-        win?.removeEventListener("pointercancel", onPointerCancel);
-        win?.removeEventListener("keydown", onKeyDown);
-        win?.removeEventListener("keyup", onKeyUp);
-        loader.clear();
+        particles.clear();
+        spriteBank.dispose();
+        destroyCannonBlast(state);
+        stage.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) {
-          context.container.removeChild(canvas);
-        }
       },
     };
   },
@@ -303,6 +303,7 @@ export {
   aimCannonAt,
   buildCannonWave,
   createCannonBlastState,
+  destroyCannonBlast,
   fireCannonBall,
   setCannonTurnDir,
   startCannonBlast,
@@ -312,4 +313,6 @@ export {
   type CannonBlastStepResult,
   type CannonBlock,
   type CannonBlockKind,
+  type CannonBurstPoint,
+  type CannonDebris,
 } from "./simulation.js";

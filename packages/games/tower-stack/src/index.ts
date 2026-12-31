@@ -1,9 +1,9 @@
 import {
-  AssetLoader,
   AudioController,
   FixedTimestepLoop,
-  ViewportScaler,
-  type AssetImageLike,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
 } from "@h5-games/canvas-kit";
 import type {
   GameModule,
@@ -27,6 +27,14 @@ import {
   type TowerStackStatus,
 } from "./simulation.js";
 
+const BLOCKED_INPUT_TAGS: ReadonlySet<string> = new Set([
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "BUTTON",
+  "A",
+]);
+
 export function shouldAssignTowerStackRelativePosition(
   computedPosition: string | undefined,
 ): boolean {
@@ -40,10 +48,26 @@ export function shouldAcceptTowerStackInput(
 ): boolean {
   if (status !== "running" || paused) return false;
   if (target && typeof target === "object") {
-    const el = target as { tagName?: string; isContentEditable?: boolean };
-    if (el.isContentEditable) return false;
-    const tag = (el.tagName ?? "").toUpperCase();
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+    if (Reflect.get(target, "isContentEditable") === true) return false;
+    const rawTag = Reflect.get(target, "tagName");
+    if (typeof rawTag === "string" && BLOCKED_INPUT_TAGS.has(rawTag.toUpperCase())) {
+      return false;
+    }
+    const getAttr = Reflect.get(target, "getAttribute");
+    if (
+      typeof getAttr === "function" &&
+      String(getAttr.call(target, "role") ?? "").toLowerCase() === "button"
+    ) {
+      return false;
+    }
+    const closest = Reflect.get(target, "closest");
+    if (
+      typeof closest === "function" &&
+      closest.call(
+        target,
+        "button,a,[role='button'],input,textarea,select,[contenteditable]",
+      )
+    ) {
       return false;
     }
   }
@@ -70,27 +94,8 @@ export const towerStackModule: GameModule = {
       context.container.style.position = "relative";
     }
 
-    const canvas = doc.createElement("canvas");
-    canvas.style.position = "absolute";
-    canvas.style.inset = "0";
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    canvas.style.touchAction = "none";
-    canvas.style.userSelect = "none";
-    canvas.setAttribute("aria-label", towerStackManifest.name);
-
-    context.container.textContent = "";
-    context.container.appendChild(canvas);
-
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({
-      logicalWidth: towerStackManifest.logicalWidth,
-      logicalHeight: towerStackManifest.logicalHeight,
-      fit: "contain",
-    });
     const audio = new AudioController({ muted: context.muted });
-    const assetLoader = new AssetLoader({ timeoutMs: 4000 });
+    const particles = new ParticleSystem({ maxParticles: 140 });
 
     const durationSec = context.snapshot.rules.gameDurationSec ?? 30;
     const parsedParams = towerStackEngineParamsSchema.safeParse(
@@ -115,67 +120,89 @@ export const towerStackModule: GameModule = {
     let skin: TowerStackSkinConfig = resolveTowerStackSkin(
       context.snapshot.skin,
     );
-    let loadedImages: ReadonlyMap<string, AssetImageLike> = new Map();
-    let loadSeq = 0;
     let paused = false;
     let destroyed = false;
     let lastProgressEmitSec = -1;
-    let lastMeasuredWidth = 0;
-    let lastMeasuredHeight = 0;
-    let lastMeasuredDpr = 0;
-    let pendingResizeRaf: number | null = null;
 
     const renderFrame = (): void => {
-      if (!ctx || destroyed) return;
+      if (!stage.ctx || destroyed) return;
+      stage.applyTransform();
       renderTowerStackCanvas({
-        ctx,
+        ctx: stage.ctx,
         snapshot: sim.getSnapshot(),
         skin,
-        images: loadedImages,
+        images: spriteBank.getAll(),
+        particles,
       });
     };
 
-    const loadSkinImages = (targetSkin: TowerStackSkinConfig): void => {
-      const seq = ++loadSeq;
-      const manifest = collectTowerImages(targetSkin);
-      if (Object.keys(manifest).length === 0) {
-        loadedImages = new Map();
+    const spriteBank = new SkinSpriteBank({
+      timeoutMs: 4000,
+      onUpdate: () => {
+        if (!destroyed) renderFrame();
+      },
+    });
+
+    const triggerDrop = (): void => {
+      void audio.unlock();
+      if (sim.drop()) {
+        audio.play("tick");
+      }
+    };
+
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: towerStackManifest.logicalWidth,
+      logicalHeight: towerStackManifest.logicalHeight,
+      maxDpr: 2,
+      fit: "contain",
+      ariaLabel: towerStackManifest.name,
+      onResize: () => {
         renderFrame();
-        return;
-      }
-      void assetLoader.load(manifest).then((report) => {
-        if (!destroyed && seq === loadSeq) {
-          loadedImages = report.images;
-          renderFrame();
+      },
+      onPointerDown: () => {
+        if (destroyed) return;
+        if (!shouldAcceptTowerStackInput(sim.getSnapshot().status, paused)) {
+          return;
         }
-      });
-    };
-
-    const syncCanvasSize = (): void => {
-      if (!ctx || destroyed) return;
-      const rect = context.container.getBoundingClientRect();
-      const width = Math.round(rect.width > 0 ? rect.width : 375);
-      const height = Math.round(rect.height > 0 ? rect.height : 560);
-      const rawDpr = win?.devicePixelRatio ?? 1;
-      const dpr = Number.isFinite(rawDpr) ? rawDpr : 1;
-      if (
-        width === lastMeasuredWidth &&
-        height === lastMeasuredHeight &&
-        dpr === lastMeasuredDpr
-      ) {
-        return;
-      }
-      lastMeasuredWidth = width;
-      lastMeasuredHeight = height;
-      lastMeasuredDpr = dpr;
-      scaler.applyToCanvas(canvas, ctx, width, height, dpr);
-    };
+        triggerDrop();
+      },
+      onKeyDown: (event) => {
+        if (destroyed) return;
+        if (event.code === "Space") {
+          if (
+            shouldAcceptTowerStackInput(
+              sim.getSnapshot().status,
+              paused,
+              event.target,
+            )
+          ) {
+            event.preventDefault();
+            triggerDrop();
+          }
+        }
+      },
+    });
+    stage.canvas.style.cursor = "pointer";
 
     const handleSimEvents = (events: readonly TowerStackEvent[]): void => {
       for (const ev of events) {
         if (destroyed) return;
         if (ev.kind === "stacked") {
           audio.play(ev.perfect ? "win" : "catch");
+          particles.burst({
+            x: ev.x,
+            y: ev.y + 12,
+            count: ev.perfect ? 26 : 12,
+            colors: ev.perfect
+              ? [skin.perfectGlow, skin.accentColor, "#FFFFFF"]
+              : [skin.craneAccent, skin.accentColor, "#FFFFFF"],
+            speedMin: ev.perfect ? 120 : 70,
+            speedMax: ev.perfect ? 320 : 210,
+            gravity: 480,
+            drag: 0.96,
+            shapes: ev.perfect ? ["star", "circle"] : ["rect", "circle"],
+          });
           context.emit({
             kind: "score",
             score: ev.score,
@@ -184,6 +211,17 @@ export const towerStackModule: GameModule = {
           });
         } else if (ev.kind === "missed") {
           audio.play("bomb");
+          particles.burst({
+            x: ev.x,
+            y: ev.y,
+            count: 14,
+            colors: ["#FCA5A5", skin.themePrimary, "#FFFFFF"],
+            speedMin: 80,
+            speedMax: 240,
+            gravity: 540,
+            drag: 0.95,
+            shapes: ["rect", "circle"],
+          });
           context.emit({
             kind: "score",
             score: ev.score,
@@ -209,6 +247,7 @@ export const towerStackModule: GameModule = {
 
     const loop = new FixedTimestepLoop({
       update: (dt) => {
+        particles.update(dt);
         const events = sim.step(dt * 1000);
         handleSimEvents(events);
         const snap = sim.getSnapshot();
@@ -236,56 +275,7 @@ export const towerStackModule: GameModule = {
       },
     });
 
-    const triggerDrop = (): void => {
-      void audio.unlock();
-      if (sim.drop()) {
-        audio.play("tick");
-      }
-    };
-
-    const handlePointerDown = (): void => {
-      if (!shouldAcceptTowerStackInput(sim.getSnapshot().status, paused)) return;
-      triggerDrop();
-    };
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.code === "Space") {
-        if (
-          shouldAcceptTowerStackInput(
-            sim.getSnapshot().status,
-            paused,
-            event.target,
-          )
-        ) {
-          event.preventDefault();
-          triggerDrop();
-        }
-      }
-    };
-
-    canvas.addEventListener("pointerdown", handlePointerDown);
-    win?.addEventListener("keydown", handleKeyDown);
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      resizeObserver = new ResizeObserver(() => {
-        if (destroyed || pendingResizeRaf !== null) return;
-        if (win && typeof win.requestAnimationFrame === "function") {
-          pendingResizeRaf = win.requestAnimationFrame(() => {
-            pendingResizeRaf = null;
-            syncCanvasSize();
-            renderFrame();
-          });
-        } else {
-          syncCanvasSize();
-          renderFrame();
-        }
-      });
-      resizeObserver.observe(context.container);
-    }
-
-    loadSkinImages(skin);
-    syncCanvasSize();
+    void spriteBank.sync(collectTowerImages(skin));
     renderFrame();
 
     return {
@@ -293,6 +283,7 @@ export const towerStackModule: GameModule = {
         if (destroyed) return;
         paused = false;
         lastProgressEmitSec = -1;
+        particles.clear();
         void audio.unlock();
         sim.start();
         if (loop.getState() === "idle") {
@@ -323,7 +314,9 @@ export const towerStackModule: GameModule = {
       reset(): void {
         paused = false;
         lastProgressEmitSec = -1;
+        particles.clear();
         sim.reset();
+        loop.pause();
         renderFrame();
       },
       setMuted(muted: boolean): void {
@@ -331,7 +324,7 @@ export const towerStackModule: GameModule = {
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
         skin = resolveTowerStackSkin(nextSkin);
-        loadSkinImages(skin);
+        void spriteBank.sync(collectTowerImages(skin));
         renderFrame();
       },
       dispatch(_command: ShellCommand): void {
@@ -341,22 +334,11 @@ export const towerStackModule: GameModule = {
         if (destroyed) return;
         destroyed = true;
         loop.destroy();
-        resizeObserver?.disconnect();
-        if (
-          pendingResizeRaf !== null &&
-          win &&
-          typeof win.cancelAnimationFrame === "function"
-        ) {
-          win.cancelAnimationFrame(pendingResizeRaf);
-          pendingResizeRaf = null;
-        }
-        canvas.removeEventListener("pointerdown", handlePointerDown);
-        win?.removeEventListener("keydown", handleKeyDown);
-        assetLoader.clear();
+        particles.clear();
+        spriteBank.dispose();
+        sim.destroy();
+        stage.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) {
-          context.container.removeChild(canvas);
-        }
       },
     };
   },
@@ -379,6 +361,7 @@ export {
   createTowerStackSimulation,
   type FallingBlock,
   type TowerBlock,
+  type TowerDebris,
   type TowerStackConfig,
   type TowerStackEvent,
   type TowerStackSimulation,

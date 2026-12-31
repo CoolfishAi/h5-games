@@ -1,4 +1,9 @@
-import type { AssetImageLike } from "@h5-games/canvas-kit";
+import {
+  drawRoundedRectPath,
+  isDrawableImage,
+  type AssetImageLike,
+  type ParticleSystem,
+} from "@h5-games/canvas-kit";
 import type { TowerStackSkinConfig } from "./manifest.js";
 import type { TowerStackSnapshot } from "./simulation.js";
 
@@ -8,28 +13,6 @@ export function resolveTowerStackBackdropMode(
   skin: TowerStackSkinConfig,
 ): TowerStackBackdropMode {
   return skin.bgImage.trim().length > 0 ? "transparent" : "gradient";
-}
-
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-): void {
-  const r = Math.min(radius, width / 2, height / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + width - r, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-  ctx.lineTo(x + width, y + height - r);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-  ctx.lineTo(x + r, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
 }
 
 function drawGiftBlock(
@@ -43,12 +26,8 @@ function drawGiftBlock(
   blockImg: AssetImageLike | undefined,
 ): void {
   const left = x - width / 2;
-  if (
-    blockImg &&
-    (blockImg.naturalWidth ?? 0) > 0 &&
-    (blockImg.naturalHeight ?? 0) > 0
-  ) {
-    ctx.drawImage(blockImg as CanvasImageSource, left, y - 6, width, height + 12);
+  if (isDrawableImage(blockImg)) {
+    ctx.drawImage(blockImg, left, y - 6, width, height + 12);
     if (perfect) {
       drawRoundedRectPath(ctx, left, y, width, height, 10);
       ctx.lineWidth = 3.5;
@@ -68,10 +47,13 @@ function drawGiftBlock(
   ctx.strokeStyle = perfect ? "#FFFFFF" : "rgba(255, 255, 255, 0.65)";
   ctx.stroke();
 
-  // Ribbon stripes
+  // Ribbon stripes scaled gracefully for sliced overhang pieces
+  const vRibbonW = Math.min(20, Math.max(6, width * 0.16));
   ctx.fillStyle = skin.accentColor;
-  ctx.fillRect(x - 10, y, 20, height);
-  ctx.fillRect(left + 4, y + height * 0.42, width - 8, 12);
+  ctx.fillRect(x - vRibbonW / 2, y, vRibbonW, height);
+  if (width > 12) {
+    ctx.fillRect(left + 4, y + height * 0.42, width - 8, 12);
+  }
 }
 
 export interface TowerStackRenderArgs {
@@ -79,10 +61,11 @@ export interface TowerStackRenderArgs {
   readonly snapshot: TowerStackSnapshot;
   readonly skin: TowerStackSkinConfig;
   readonly images: ReadonlyMap<string, AssetImageLike>;
+  readonly particles?: ParticleSystem;
 }
 
 export function renderTowerStackCanvas(args: TowerStackRenderArgs): void {
-  const { ctx, snapshot, skin, images } = args;
+  const { ctx, snapshot, skin, images, particles } = args;
   const { logicalWidth: w, logicalHeight: h } = snapshot;
   const blockImg = images.get("blockImage");
 
@@ -129,6 +112,25 @@ export function renderTowerStackCanvas(args: TowerStackRenderArgs): void {
     );
   }
 
+  // Tumbling Matter.js overhang & missed debris blocks
+  for (const piece of snapshot.debris) {
+    ctx.save();
+    ctx.globalAlpha = piece.alpha;
+    ctx.translate(piece.x, piece.y);
+    ctx.rotate(piece.angle);
+    drawGiftBlock(
+      ctx,
+      0,
+      -piece.height / 2,
+      piece.width,
+      piece.height,
+      false,
+      skin,
+      blockImg,
+    );
+    ctx.restore();
+  }
+
   // Crane cable & hook
   const topCableY = -snapshot.cameraY - 40;
   ctx.save();
@@ -140,7 +142,14 @@ export function renderTowerStackCanvas(args: TowerStackRenderArgs): void {
   ctx.stroke();
 
   // Hook clamp
-  drawRoundedRectPath(ctx, snapshot.craneX - 24, snapshot.craneY + 12, 48, 22, 8);
+  drawRoundedRectPath(
+    ctx,
+    snapshot.craneX - 24,
+    snapshot.craneY + 12,
+    48,
+    22,
+    8,
+  );
   ctx.fillStyle = skin.craneAccent;
   ctx.fill();
   ctx.lineWidth = 2.5;
@@ -162,18 +171,23 @@ export function renderTowerStackCanvas(args: TowerStackRenderArgs): void {
     );
   }
 
-  // Falling block
+  // Falling block (with real Matter.js tilt/rotation)
   if (snapshot.falling) {
+    const f = snapshot.falling;
+    ctx.save();
+    ctx.translate(f.x, f.y + f.height / 2);
+    ctx.rotate(f.angle);
     drawGiftBlock(
       ctx,
-      snapshot.falling.x,
-      snapshot.falling.y,
-      snapshot.falling.width,
-      snapshot.falling.height,
-      snapshot.falling.isPerfect,
+      0,
+      -f.height / 2,
+      f.width,
+      f.height,
+      f.isPerfect,
       skin,
       blockImg,
     );
+    ctx.restore();
   }
 
   // Perfect glow rings
@@ -188,6 +202,9 @@ export function renderTowerStackCanvas(args: TowerStackRenderArgs): void {
     ctx.stroke();
     ctx.restore();
   }
+
+  // World-space particles
+  particles?.render(ctx);
 
   // Score popups
   for (const pop of snapshot.popups) {
