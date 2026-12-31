@@ -111,6 +111,7 @@ export {
   resolveGridSkin,
   resolveGridSubtitleColor,
   resolveGridSurfaceInk,
+  withHexAlpha,
   type GridSkinConfig,
   type GridSurfaceInk,
   type RgbColor,

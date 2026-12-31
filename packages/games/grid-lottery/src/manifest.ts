@@ -149,7 +149,17 @@ export interface GridSurfaceInk {
 }
 
 export function withHexAlpha(color: string, hexAlpha: string): string {
-  return SIX_DIGIT_HEX_COLOR.test(color) ? `${color}${hexAlpha}` : color;
+  const trimmed = color.trim();
+  if (SIX_DIGIT_HEX_COLOR.test(trimmed)) {
+    return `${trimmed}${hexAlpha}`;
+  }
+  if (THREE_DIGIT_HEX_COLOR.test(trimmed)) {
+    const r = trimmed.slice(1, 2);
+    const g = trimmed.slice(2, 3);
+    const b = trimmed.slice(3, 4);
+    return `#${r}${r}${g}${g}${b}${b}${hexAlpha}`;
+  }
+  return color;
 }
 
 export function parseHexRgb(color: string): RgbColor | null {

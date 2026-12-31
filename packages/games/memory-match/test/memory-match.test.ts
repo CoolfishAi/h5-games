@@ -258,6 +258,44 @@ describe("@h5-games/game-memory-match", () => {
       expect(ctrl2.flipCard(0)).toBe(false);
       expect(events2.length).toBe(eventsAfterDestroy);
       expect(stateCount2).toBe(statesAfterDestroy);
+
+      // Reentrant pause or destroy inside zero-delta combo-reset score callback must leave 0 pending timers
+      for (const mode of ["pause", "destroy"] as const) {
+        vi.clearAllTimers();
+        let reClock = 0;
+        let ctrlRef!: ReturnType<typeof createMemoryMatchController>;
+        ctrlRef = createMemoryMatchController({
+          durationSec: 5,
+          pairPoints: 20,
+          clearBonus: 40,
+          peekMs: 600,
+          now: () => reClock,
+          onEmit: (ev) => {
+            if (ev.kind === "score" && ev.delta === 0 && ev.combo === 0 && ev.score > 0) {
+              if (mode === "pause") ctrlRef.pause();
+              else ctrlRef.destroy();
+            }
+          },
+        });
+        ctrlRef.start();
+        reClock = 600;
+        vi.advanceTimersByTime(600);
+        const deck = ctrlRef.getSnapshot().cards;
+        const pIdx = deck.findIndex((c, i) => i !== 0 && c.pairId === deck[0]!.pairId);
+        expect(ctrlRef.flipCard(0)).toBe(true);
+        expect(ctrlRef.flipCard(pIdx)).toBe(true);
+        const openDeck = ctrlRef.getSnapshot().cards;
+        const firstUnmatched = openDeck.findIndex((c) => !c.matched);
+        const mismatchIdx = openDeck.findIndex(
+          (c, i) => i !== firstUnmatched && !c.matched && c.pairId !== openDeck[firstUnmatched]!.pairId,
+        );
+        expect(ctrlRef.flipCard(firstUnmatched)).toBe(true);
+        reClock = 4999;
+        expect(ctrlRef.flipCard(mismatchIdx)).toBe(true);
+        expect(ctrlRef.getSnapshot().mismatchPending).toBe(false);
+        expect(vi.getTimerCount()).toBe(0);
+        ctrlRef.destroy();
+      }
     } finally {
       vi.useRealTimers();
     }

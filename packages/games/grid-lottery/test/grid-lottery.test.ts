@@ -29,6 +29,7 @@ import {
   resolveGridStageBackground,
   resolveGridSubtitleColor,
   resolveGridSurfaceInk,
+  withHexAlpha,
 } from "../src/index.js";
 
 function makePrizes(count: number): readonly PrizeConfig[] {
@@ -267,6 +268,15 @@ describe("grid-lottery manifest and skin resolution", () => {
       expect(getContrastRatio(glowInk.textColor, preset.activeGlowColor) ?? 0).toBeGreaterThanOrEqual(4.5);
       expect(getContrastRatio(subtitleColor, preset.cellBg) ?? 0).toBeGreaterThanOrEqual(4.5);
     }
+
+    // Equivalent shorthand (#666) and 6-digit (#666666) themePrimary produce identical composited inactive badge contrast
+    expect(withHexAlpha("#666", "CC")).toBe("#666666CC");
+    expect(withHexAlpha(" #abc ", "CC")).toBe("#aabbccCC");
+    const shortComposite = compositeHexOver("#666", 0xcc / 255, "#FFF7ED");
+    const longComposite = compositeHexOver("#666666", 0xcc / 255, "#FFF7ED");
+    expect(shortComposite).toBe(longComposite);
+    expect(resolveGridSurfaceInk(shortComposite)).toEqual(resolveGridSurfaceInk(longComposite));
+    expect(getContrastRatio(resolveGridSurfaceInk(shortComposite).textColor, shortComposite) ?? 0).toBeGreaterThanOrEqual(4.5);
   });
 });
 

@@ -372,6 +372,11 @@ export function createLinkMatchController(
       clearTimeout(pathTimer);
       pathTimer = null;
     }
+    if (timer.isDestroyed || timer.getSnapshot().phase !== "playing") {
+      pathRemainingMs = 0;
+      activePath = null;
+      return;
+    }
     if (ms <= 0) {
       pathRemainingMs = 0;
       activePath = null;

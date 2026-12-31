@@ -181,14 +181,8 @@ export class DomScoreTimer {
     return !this.destroyed && this.phase === "playing";
   }
 
-  setScore(
-    nextScore: number,
-    nextCombo?: number,
-    options?: { readonly syncClock?: boolean },
-  ): boolean {
-    if (options?.syncClock !== false) {
-      this.syncWallClock();
-    }
+  setScore(nextScore: number, nextCombo?: number): boolean {
+    this.syncWallClock();
     if (
       this.destroyed ||
       this.phase !== "playing" ||

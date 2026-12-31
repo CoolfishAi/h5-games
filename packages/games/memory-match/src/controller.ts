@@ -152,6 +152,8 @@ export function createMemoryMatchController(
     getFinishMetrics: () => ({ matchesTotal, clears, maxCombo }),
     onTick: (snap) => {
       if (snap.phase === "ended") {
+        peeking = false;
+        mismatchPending = false;
         clearSecondaryTimers();
       }
       notify();
@@ -184,6 +186,11 @@ export function createMemoryMatchController(
       clearTimeout(peekTimer);
       peekTimer = null;
     }
+    if (timer.isDestroyed || timer.getSnapshot().phase !== "playing") {
+      peekRemainingMs = 0;
+      peeking = false;
+      return;
+    }
     if (ms <= 0) {
       peekRemainingMs = 0;
       peeking = false;
@@ -205,6 +212,11 @@ export function createMemoryMatchController(
     if (mismatchTimer !== null) {
       clearTimeout(mismatchTimer);
       mismatchTimer = null;
+    }
+    if (timer.isDestroyed || timer.getSnapshot().phase !== "playing") {
+      mismatchRemainingMs = 0;
+      mismatchPending = false;
+      return;
     }
     if (ms <= 0) {
       mismatchRemainingMs = 0;
@@ -321,8 +333,10 @@ export function createMemoryMatchController(
           timer.addScore(rawGain, nextCombo, { syncClock: false });
         } else {
           timer.resetCombo({ emit: true, syncClock: false });
-          mismatchPending = true;
-          scheduleMismatch(MISMATCH_DELAY_MS);
+          if (!timer.isDestroyed && timer.getSnapshot().phase === "playing") {
+            mismatchPending = true;
+            scheduleMismatch(MISMATCH_DELAY_MS);
+          }
         }
       }
 
