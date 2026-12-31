@@ -1,5 +1,7 @@
 import {
+  drawImageCover,
   drawRoundedRectPath,
+  isDrawableImage,
   type AssetImageLike,
   type ParticleSystem,
 } from "@h5-games/canvas-kit";
@@ -33,7 +35,7 @@ function drawFruit(
     ctx.rotate(angle);
   }
 
-  if (tier === 6 && melonImg) {
+  if (tier === 6 && melonImg && isDrawableImage(melonImg)) {
     ctx.beginPath();
     ctx.arc(0, 0, r + 4, 0, Math.PI * 2);
     ctx.strokeStyle = skin.accentColor;
@@ -42,7 +44,7 @@ function drawFruit(
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.clip();
-    ctx.drawImage(melonImg as CanvasImageSource, -r, -r, r * 2, r * 2);
+    drawImageCover(ctx, melonImg, { x: -r, y: -r, width: r * 2, height: r * 2 });
     ctx.restore();
     return;
   }

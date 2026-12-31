@@ -349,6 +349,8 @@ describe("createCanvasStage", () => {
     };
 
     const downPoints: Array<{ x: number; y: number }> = [];
+    const upPoints: Array<{ x: number; y: number }> = [];
+    const cancelPoints: Array<{ x: number; y: number }> = [];
     const keys: string[] = [];
     let resizeCalls = 0;
     const stage = createCanvasStage({
@@ -361,6 +363,8 @@ describe("createCanvasStage", () => {
         stage.applyTransform();
       },
       onPointerDown: (pt) => downPoints.push(pt),
+      onPointerUp: (pt) => upPoints.push(pt),
+      onPointerCancel: (pt) => cancelPoints.push(pt),
       onKeyDown: (ev) => keys.push(ev.key),
     });
 
@@ -378,6 +382,12 @@ describe("createCanvasStage", () => {
     }
     expect(downPoints).toEqual([{ x: 375, y: 667 }]);
 
+    for (const fn of canvasListeners.get("pointercancel") ?? []) {
+      fn({ clientX: 10 + 375 / 2, clientY: 20 + 667 / 2 });
+    }
+    expect(cancelPoints).toEqual([{ x: 375, y: 667 }]);
+    expect(upPoints).toEqual([]);
+
     for (const fn of winListeners.get("keydown") ?? []) {
       fn({ key: "a", target: { tagName: "INPUT" } });
       fn({ key: "Space", target: { tagName: "DIV" } });
@@ -387,6 +397,8 @@ describe("createCanvasStage", () => {
     stage.destroy();
     expect(fakeCanvas.parentElement).toBeNull();
     expect(canvasListeners.get("pointerdown")?.size ?? 0).toBe(0);
+    expect(canvasListeners.get("pointerup")?.size ?? 0).toBe(0);
+    expect(canvasListeners.get("pointercancel")?.size ?? 0).toBe(0);
     expect(winListeners.get("keydown")?.size ?? 0).toBe(0);
   });
 });

@@ -37,14 +37,6 @@ function pickGameModule(ns, engineId) {
   }
   throw new Error("No GameModule export found in @h5-games/game-" + engineId);
 }
-function pickManifest(ns, engineId) {
-  for (const val of Object.values(ns)) {
-    if (val && typeof val === "object" && "engineId" in val && "skinSlots" in val) {
-      return val;
-    }
-  }
-  throw new Error("No GameEngineManifest export found in @h5-games/game-" + engineId + "/manifest");
-}
 `;
 }
 
@@ -87,7 +79,6 @@ function autoGameRegistryPlugin(): Plugin {
       const entries = engineIds.map(
         (engineId) => `  {
     engineId: parseEngineId(${JSON.stringify(engineId)}),
-    loadManifest: () => import(${JSON.stringify(`@h5-games/game-${engineId}/manifest`)}).then((ns) => pickManifest(ns, ${JSON.stringify(engineId)})),
     load: () => import(${JSON.stringify(`@h5-games/game-${engineId}`)}).then((ns) => pickGameModule(ns, ${JSON.stringify(engineId)})),
   }`,
       );

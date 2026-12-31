@@ -25,6 +25,34 @@ export interface DrawBackdropOptions {
   readonly overlayColor?: string;
 }
 
+export function isDrawableImage(value: unknown): value is DrawableImageLike {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  if (
+    typeof HTMLImageElement === "function" &&
+    value instanceof HTMLImageElement
+  ) {
+    return value.complete && value.naturalWidth > 0 && value.naturalHeight > 0;
+  }
+  if (
+    typeof HTMLCanvasElement === "function" &&
+    value instanceof HTMLCanvasElement
+  ) {
+    return value.width > 0 && value.height > 0;
+  }
+  if (typeof ImageBitmap === "function" && value instanceof ImageBitmap) {
+    return value.width > 0 && value.height > 0;
+  }
+  if (
+    typeof OffscreenCanvas === "function" &&
+    value instanceof OffscreenCanvas
+  ) {
+    return value.width > 0 && value.height > 0;
+  }
+  return false;
+}
+
 function resolveDrawableSize(image: DrawableImageLike): {
   readonly width: number;
   readonly height: number;

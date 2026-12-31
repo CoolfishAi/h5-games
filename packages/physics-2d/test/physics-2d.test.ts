@@ -83,4 +83,20 @@ describe("PhysicsWorld2D", () => {
     expect(targetAfter!.y).toBeLessThan(330);
     world.destroy();
   });
+
+  it("ignores non-positive and non-finite step durations", () => {
+    const world = createPhysicsWorld2D({ gravityY: 1, fixedDtMs: 8 });
+    const ball = world.addCircle({ x: 100, y: 100, radius: 16 });
+    const before = world.getBody(ball)!;
+
+    world.step(0);
+    world.step(-0.016);
+    world.step(Number.NaN);
+
+    const after = world.getBody(ball)!;
+    expect(after.x).toBe(before.x);
+    expect(after.y).toBe(before.y);
+    expect(after.vy).toBe(before.vy);
+    world.destroy();
+  });
 });

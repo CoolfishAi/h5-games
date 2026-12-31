@@ -17,25 +17,22 @@ export interface DomScoreTimerOptions {
   readonly tickIntervalMs?: number;
   readonly progressEmitIntervalMs?: number;
   readonly maxScore?: number;
-  readonly minFinishDurationMs?: number;
   readonly onEmit: (event: GameEvent) => void;
-  readonly onTick?: (snapshot: ScoreTimerSnapshot) => void;
+  readonly onTick?: (snapshot: ScoreTimerSnapshot, deltaMs: number) => void;
   readonly onFinish?: (snapshot: ScoreTimerSnapshot) => void;
 }
 
 const DEFAULT_TICK_MS = 100;
 const DEFAULT_PROGRESS_EMIT_MS = 200;
 const DEFAULT_MAX_SCORE = 2000;
-const DEFAULT_MIN_FINISH_DURATION_MS = 1600;
 
 export class DomScoreTimer {
   private readonly totalMs: number;
   private readonly tickIntervalMs: number;
   private readonly progressEmitIntervalMs: number;
   private readonly maxScore: number;
-  private readonly minFinishDurationMs: number;
   private readonly onEmit: (event: GameEvent) => void;
-  private readonly onTick?: (snapshot: ScoreTimerSnapshot) => void;
+  private readonly onTick?: (snapshot: ScoreTimerSnapshot, deltaMs: number) => void;
   private readonly onFinish?: (snapshot: ScoreTimerSnapshot) => void;
 
   private phase: ScoreTimerPhase = "idle";
@@ -54,10 +51,6 @@ export class DomScoreTimer {
       Math.round(options.progressEmitIntervalMs ?? DEFAULT_PROGRESS_EMIT_MS),
     );
     this.maxScore = Math.max(1, Math.round(options.maxScore ?? DEFAULT_MAX_SCORE));
-    this.minFinishDurationMs = Math.max(
-      0,
-      Math.round(options.minFinishDurationMs ?? DEFAULT_MIN_FINISH_DURATION_MS),
-    );
     this.onEmit = options.onEmit;
     this.onTick = options.onTick;
     this.onFinish = options.onFinish;
@@ -96,7 +89,7 @@ export class DomScoreTimer {
     });
     this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
     this.startInterval();
-    this.onTick?.(this.getSnapshot());
+    this.onTick?.(this.getSnapshot(), 0);
   }
 
   pause(): void {
@@ -122,7 +115,7 @@ export class DomScoreTimer {
     this.combo = 0;
     this.elapsedMs = 0;
     this.sinceProgressEmitMs = 0;
-    this.onTick?.(this.getSnapshot());
+    this.onTick?.(this.getSnapshot(), 0);
   }
 
   stop(): void {
@@ -162,14 +155,16 @@ export class DomScoreTimer {
   }
 
   tick(deltaMs: number): void {
-    if (this.destroyed || this.phase !== "playing" || deltaMs <= 0) {
+    if (this.destroyed || this.phase !== "playing" || !Number.isFinite(deltaMs) || deltaMs <= 0) {
       return;
     }
+    const prevElapsed = this.elapsedMs;
     this.elapsedMs = Math.min(this.totalMs, this.elapsedMs + deltaMs);
-    this.sinceProgressEmitMs += deltaMs;
+    const appliedDelta = this.elapsedMs - prevElapsed;
+    this.sinceProgressEmitMs += appliedDelta;
 
     if (this.elapsedMs >= this.totalMs) {
-      this.finishRound();
+      this.finishRound(undefined, appliedDelta);
       return;
     }
 
@@ -183,37 +178,36 @@ export class DomScoreTimer {
         progress: snap.progress,
       });
     }
-    this.onTick?.(this.getSnapshot());
+    this.onTick?.(this.getSnapshot(), appliedDelta);
   }
 
   finishEarly(metrics?: Readonly<Record<string, number>>): void {
     if (this.destroyed || this.phase !== "playing") {
       return;
     }
-    this.finishRound(metrics);
+    this.finishRound(metrics, 0);
   }
 
-  private finishRound(metrics?: Readonly<Record<string, number>>): void {
+  private finishRound(
+    metrics?: Readonly<Record<string, number>>,
+    deltaMs = 0,
+  ): void {
     this.stopInterval();
     this.phase = "ended";
-    const safeDurationMs = Math.max(
-      Math.min(this.totalMs, this.minFinishDurationMs),
-      Math.min(this.totalMs, this.elapsedMs),
-    );
     const snap = this.getSnapshot();
     this.onEmit({
       kind: "progress",
-      remainingMs: 0,
-      elapsedMs: this.totalMs,
-      progress: 1,
+      remainingMs: snap.remainingMs,
+      elapsedMs: snap.elapsedMs,
+      progress: snap.progress,
     });
     this.onEmit({
       kind: "finish",
       score: this.score,
-      durationMs: safeDurationMs,
+      durationMs: snap.elapsedMs,
       ...(metrics ? { metrics } : {}),
     });
-    this.onTick?.(snap);
+    this.onTick?.(snap, deltaMs);
     this.onFinish?.(snap);
   }
 

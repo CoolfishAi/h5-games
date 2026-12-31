@@ -18,7 +18,10 @@ import {
 } from "@h5-games/contract";
 import { createApiServer } from "../src/app.js";
 import { RedisRateLimiter } from "../src/http/rate-limiter.js";
-import { PostgresRedisGameStore } from "../src/store/postgres-redis-store.js";
+import {
+  ACTIVITY_UPSERT_SQL,
+  PostgresRedisGameStore,
+} from "../src/store/postgres-redis-store.js";
 
 const DATABASE_URL =
   process.env.DATABASE_URL ??
@@ -55,6 +58,7 @@ function makeTestActivity(input: {
   readonly activityId: string;
   readonly engineId: string;
   readonly minScoreToDraw?: number;
+  readonly engineParams?: Readonly<Record<string, unknown>>;
   readonly share?: {
     readonly title: string;
     readonly description: string;
@@ -83,7 +87,7 @@ function makeTestActivity(input: {
       imageUrl: "/assets/test.png",
     },
     prizes: input.prizes,
-    engineParams: {},
+    engineParams: input.engineParams ?? {},
   });
 }
 
@@ -134,6 +138,14 @@ if (REQUIRE_DOCKER_DB && !dockerReady) {
     `REQUIRE_DOCKER_DB=1 but PostgreSQL (${DATABASE_URL}) or Redis (${REDIS_URL}) is unreachable. Run 'docker compose up -d' first.`,
   );
 }
+
+describe("PostgresRedisGameStore activity upsert SQL", () => {
+  it("updates engine_id on conflict so consolidated activities migrate off deleted engine packages", () => {
+    expect(ACTIVITY_UPSERT_SQL).toContain("ON CONFLICT (activity_id) DO UPDATE SET");
+    expect(ACTIVITY_UPSERT_SQL).toMatch(/engine_id\s*=\s*EXCLUDED\.engine_id/);
+    expect(ACTIVITY_UPSERT_SQL).toMatch(/engine_params\s*=\s*EXCLUDED\.engine_params/);
+  });
+});
 
 describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", () => {
   const runId = randomBytes(4).toString("hex");
@@ -1044,10 +1056,10 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
     }
   }, 15_000);
 
-  it("refreshes prizes_config and share_config on re-initialize without resetting decremented remaining_stock", async () => {
+  it("refreshes engine_id, engine_params, prizes_config, and share_config on re-initialize without resetting decremented remaining_stock", async () => {
     const v1Activity = makeTestActivity({
       activityId: syncId,
-      engineId: "wheel-lottery",
+      engineId: "candy-jar",
       share: {
         title: "Old Share",
         description: "Old desc",
@@ -1085,7 +1097,8 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
 
       const v2Activity = makeTestActivity({
         activityId: syncId,
-        engineId: "wheel-lottery",
+        engineId: "prop-tap-lottery",
+        engineParams: { animPreset: "shake" },
         share: {
           title: "New Share",
           description: "Updated cover",
@@ -1126,6 +1139,8 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
         });
         expect(initRes.statusCode).toBe(200);
         const init = ActivityInitResponseSchema.parse(initRes.json());
+        expect(init.activity.engineId).toBe("prop-tap-lottery");
+        expect(init.activity.engineParams).toEqual({ animPreset: "shake" });
         expect(init.activity.share.imageUrl).toBe(
           "/assets/saas/cover-spring-wheel.jpg",
         );

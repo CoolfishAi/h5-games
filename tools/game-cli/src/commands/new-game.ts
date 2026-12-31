@@ -616,7 +616,7 @@ function buildCanvas2dIndexTs(params: {
   const triggerActionBody =
     mode === "lottery"
       ? `    const triggerAction = (x: number, y: number): void => {
-      if (destroyed || phase === "awaiting_draw") {
+      if (destroyed || paused || phase === "awaiting_draw") {
         return;
       }
       void audio.unlock();
@@ -631,6 +631,7 @@ function buildCanvas2dIndexTs(params: {
       if (destroyed) {
         return;
       }
+      paused = false;
       void audio.unlock();
       phase = "running";
       score = 0;
@@ -649,7 +650,7 @@ function buildCanvas2dIndexTs(params: {
     };
 
     const triggerAction = (x: number, y: number): void => {
-      if (destroyed) {
+      if (destroyed || paused) {
         return;
       }
       if (phase !== "running") {
@@ -658,11 +659,13 @@ function buildCanvas2dIndexTs(params: {
       }
       void audio.unlock();
       taps += 1;
-      score = Math.min(2000, score + 10);
+      const nextScore = Math.min(2000, score + 10);
+      const delta = nextScore - score;
+      score = nextScore;
       audio.play("catch");
       particles.burst({ x, y, count: 14, colors: [skin.accentColor, skin.themePrimary, "#FFFFFF"] });
       statusText = \`当前得分 \${score}\`;
-      context.emit({ kind: "score", score, delta: 10, combo: taps });
+      context.emit({ kind: "score", score, delta, combo: taps });
       renderFrame();
     };`;
 
@@ -756,7 +759,8 @@ ${durationLine}    let skin: ${names.pascal}SkinConfig = resolve${names.pascal}S
     let phase: CanvasPhase = "idle";
     let statusText = "点击画布开始互动";
     let clockSec = 0;
-${extraVars}    let destroyed = false;
+${extraVars}    let paused = false;
+    let destroyed = false;
 
     const stage = createCanvasStage({
       container: context.container,
@@ -834,15 +838,19 @@ ${triggerActionBody}
 
     return {
       start(): void {
+        paused = false;
         ${canvasStartCall}
       },
       pause(): void {
+        paused = true;
         loop.pause();
       },
       resume(): void {
+        paused = false;
         loop.resume();
       },
       reset(): void {
+        paused = false;
         phase = "idle";
         statusText = "点击画布开始互动";
         particles.clear();

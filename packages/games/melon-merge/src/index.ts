@@ -86,10 +86,15 @@ export const melonMergeModule: GameModule = {
       },
       onPointerUp: (point, e) => {
         if (destroyed || paused || state.phase !== "playing") return;
-        if (pointerActiveId !== null && e.pointerId !== pointerActiveId) return;
+        if (pointerActiveId === null || e.pointerId !== pointerActiveId) return;
         pointerActiveId = null;
         if (dropMelonFruit(state, point.x)) {
           audio.play("tick");
+        }
+      },
+      onPointerCancel: (_point, e) => {
+        if (pointerActiveId !== null && e.pointerId === pointerActiveId) {
+          pointerActiveId = null;
         }
       },
       onKeyDown: (e) => {
@@ -186,6 +191,7 @@ export const melonMergeModule: GameModule = {
       },
       pause(): void {
         paused = true;
+        pointerActiveId = null;
         loop.pause();
       },
       resume(): void {

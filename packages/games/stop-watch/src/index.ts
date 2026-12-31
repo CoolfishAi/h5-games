@@ -36,7 +36,12 @@ export class StopWatchController {
       tickIntervalMs: 50,
       progressEmitIntervalMs: 200,
       onEmit,
-      onTick: () => this.onUi?.(),
+      onTick: (_snap, deltaMs) => {
+        if (deltaMs > 0) {
+          this.currentMs = (this.currentMs + deltaMs) % 5000;
+        }
+        this.onUi?.();
+      },
     });
   }
 
@@ -52,9 +57,8 @@ export class StopWatchController {
     return this.timer.getSnapshot().elapsedMs;
   }
 
-  get phase(): "idle" | "playing" | "ended" {
-    const p = this.timer.getSnapshot().phase;
-    return p === "paused" ? "playing" : p;
+  get phase(): "idle" | "playing" | "paused" | "ended" {
+    return this.timer.getSnapshot().phase;
   }
 
   start(): void {
@@ -83,9 +87,6 @@ export class StopWatchController {
   }
 
   tick(ms: number): void {
-    if (this.phase === "playing") {
-      this.currentMs = (this.currentMs + ms) % 5000;
-    }
     this.timer.tick(ms);
   }
 

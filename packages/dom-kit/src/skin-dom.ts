@@ -77,10 +77,21 @@ export function createSafeImage(
     fallback.style.display = "flex";
   };
 
+  let currentSrc = "";
+  let hasFailed = false;
+
+  const handleLoad = (): void => {
+    hasFailed = false;
+    img.style.display = "block";
+    fallback.style.display = "none";
+  };
+
   const handleError = (): void => {
+    hasFailed = true;
     showFallback();
   };
 
+  img.onload = handleLoad;
   img.onerror = handleError;
 
   return {
@@ -89,14 +100,25 @@ export function createSafeImage(
     setSrc(url: string): void {
       const trimmed = url.trim();
       if (trimmed.length === 0) {
+        currentSrc = "";
+        hasFailed = false;
         showFallback();
         return;
       }
+      if (trimmed === currentSrc) {
+        if (hasFailed) {
+          showFallback();
+        } else {
+          img.style.display = "block";
+          fallback.style.display = "none";
+        }
+        return;
+      }
+      currentSrc = trimmed;
+      hasFailed = false;
       img.style.display = "block";
       fallback.style.display = "none";
-      if (img.getAttribute("src") !== trimmed) {
-        img.src = trimmed;
-      }
+      img.src = trimmed;
     },
     setFallbackStyle(styles): void {
       if (styles.background !== undefined) {

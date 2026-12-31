@@ -79,7 +79,6 @@ export const JAR_TOP = 195;
 export const JAR_BOTTOM = 830;
 export const DROP_Y = 132;
 export const DROP_COOLDOWN_SEC = 0.35;
-export const GRAVITY = 1380;
 export const MAX_SCORE = 2000;
 
 const DROP_TIER_PATTERN: readonly number[] = [0, 0, 1, 0, 2, 1, 0, 1, 2, 3, 0, 1, 2, 1];
@@ -88,8 +87,6 @@ const VELOCITY_SCALE = 1 / 60;
 interface PhysicsRuntimeBinding {
   readonly world: PhysicsWorld2D;
   readonly bodyIdByFruitId: Map<number, number>;
-  readonly fruitIdByBodyId: Map<number, number>;
-  readonly pendingCollisions: Array<readonly [number, number]>;
 }
 
 const physicsBindings = new WeakMap<MelonMergeState, PhysicsRuntimeBinding>();
@@ -154,25 +151,9 @@ function createJarPhysicsBinding(): PhysicsRuntimeBinding {
     friction: 0.12,
   });
 
-  const bodyIdByFruitId = new Map<number, number>();
-  const fruitIdByBodyId = new Map<number, number>();
-  const pendingCollisions: Array<readonly [number, number]> = [];
-
-  world.onCollisionStart((pairs) => {
-    for (const pair of pairs) {
-      const fruitA = fruitIdByBodyId.get(pair.bodyAId);
-      const fruitB = fruitIdByBodyId.get(pair.bodyBId);
-      if (fruitA !== undefined && fruitB !== undefined && fruitA !== fruitB) {
-        pendingCollisions.push([fruitA, fruitB]);
-      }
-    }
-  });
-
   return {
     world,
-    bodyIdByFruitId,
-    fruitIdByBodyId,
-    pendingCollisions,
+    bodyIdByFruitId: new Map<number, number>(),
   };
 }
 
@@ -216,7 +197,6 @@ function registerFruitBody(
     fruit.vy * VELOCITY_SCALE,
   );
   binding.bodyIdByFruitId.set(fruit.id, bodyId);
-  binding.fruitIdByBodyId.set(bodyId, fruit.id);
   return bodyId;
 }
 
@@ -229,7 +209,6 @@ function removeFruitBody(
     return;
   }
   binding.bodyIdByFruitId.delete(fruitId);
-  binding.fruitIdByBodyId.delete(bodyId);
   binding.world.removeBody(bodyId);
 }
 
@@ -426,7 +405,6 @@ export function stepMelonMerge(state: MelonMergeState, dt: number): MelonStepRes
   const subDt = dt / substeps;
 
   for (let step = 0; step < substeps; step += 1) {
-    binding.pendingCollisions.length = 0;
     binding.world.step(subDt);
 
     for (const fruit of state.fruits) {
@@ -445,22 +423,7 @@ export function stepMelonMerge(state: MelonMergeState, dt: number): MelonStepRes
       }
     }
 
-    const fruitById = new Map<number, MelonFruit>();
-    for (const fruit of state.fruits) {
-      if (!fruit.merged) {
-        fruitById.set(fruit.id, fruit);
-      }
-    }
-
     const candidatePairs: Array<readonly [MelonFruit, MelonFruit]> = [];
-    for (const [idA, idB] of binding.pendingCollisions) {
-      const a = fruitById.get(idA);
-      const b = fruitById.get(idB);
-      if (a && b && a.tier === b.tier) {
-        candidatePairs.push([a, b]);
-      }
-    }
-
     for (let i = 0; i < state.fruits.length; i += 1) {
       const a = state.fruits[i]!;
       if (a.merged) continue;

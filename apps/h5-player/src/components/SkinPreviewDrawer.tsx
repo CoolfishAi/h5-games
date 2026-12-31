@@ -13,6 +13,7 @@ export interface SkinPreviewDrawerProps {
   readonly activityId: ActivityId;
   readonly manifest: GameEngineManifest | undefined;
   readonly currentSkin: Readonly<Record<string, string>>;
+  readonly initialSkin?: Readonly<Record<string, string>>;
   readonly onClose: () => void;
 }
 
@@ -1256,6 +1257,21 @@ function readInitialSlotValue(
   return direct && direct.length > 0 ? direct : defaultValue;
 }
 
+export function buildResetSkinValues(
+  manifest: GameEngineManifest,
+  initialSkin?: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const defaults: Record<string, string> = {};
+  for (const slot of manifest.skinSlots) {
+    const activityDefault = initialSkin?.[slot.key]?.trim();
+    defaults[slot.key] =
+      activityDefault && activityDefault.length > 0
+        ? activityDefault
+        : slot.defaultValue;
+  }
+  return defaults;
+}
+
 export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [sentCount, setSentCount] = useState(0);
@@ -1303,10 +1319,7 @@ export function SkinPreviewDrawer(props: SkinPreviewDrawerProps) {
     if (!props.manifest) {
       return;
     }
-    const defaults: Record<string, string> = {};
-    for (const slot of props.manifest.skinSlots) {
-      defaults[slot.key] = slot.defaultValue;
-    }
+    const defaults = buildResetSkinValues(props.manifest, props.initialSkin);
     setDraft(defaults);
     sendSkinPatch(defaults);
   };

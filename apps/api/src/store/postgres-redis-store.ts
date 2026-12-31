@@ -63,6 +63,22 @@ import { executePostgresRedisDraw } from "./pg-redis-draw.js";
 const SCHEMA_SQL_URL = new URL("../../db/schema.sql", import.meta.url);
 const DRAW_LUA_URL = new URL("../../db/draw_atomic.lua", import.meta.url);
 
+export const ACTIVITY_UPSERT_SQL = `INSERT INTO activities (
+  activity_id, title, subtitle, engine_id, status,
+  starts_at, ends_at, skin_config, rules_config,
+  share_config, prizes_config, engine_params
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10::jsonb,$11::jsonb,$12::jsonb)
+ON CONFLICT (activity_id) DO UPDATE SET
+  engine_id = EXCLUDED.engine_id,
+  skin_config = EXCLUDED.skin_config,
+  title = EXCLUDED.title,
+  subtitle = EXCLUDED.subtitle,
+  rules_config = EXCLUDED.rules_config,
+  share_config = EXCLUDED.share_config,
+  prizes_config = EXCLUDED.prizes_config,
+  engine_params = EXCLUDED.engine_params,
+  updated_at = NOW()`;
+
 const CountRowSchema = z.object({
   used_today: z.coerce.number().int().nonnegative(),
   total_used: z.coerce.number().int().nonnegative(),
@@ -142,20 +158,7 @@ export class PostgresRedisGameStore implements GameStore {
 
       for (const activity of this.seedActivities) {
         await client.query(
-          `INSERT INTO activities (
-             activity_id, title, subtitle, engine_id, status,
-             starts_at, ends_at, skin_config, rules_config,
-             share_config, prizes_config, engine_params
-           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10::jsonb,$11::jsonb,$12::jsonb)
-           ON CONFLICT (activity_id) DO UPDATE SET
-             skin_config = EXCLUDED.skin_config,
-             title = EXCLUDED.title,
-             subtitle = EXCLUDED.subtitle,
-             rules_config = EXCLUDED.rules_config,
-             share_config = EXCLUDED.share_config,
-             prizes_config = EXCLUDED.prizes_config,
-             engine_params = EXCLUDED.engine_params,
-             updated_at = NOW()`,
+          ACTIVITY_UPSERT_SQL,
           [
             activity.activityId,
             activity.title,

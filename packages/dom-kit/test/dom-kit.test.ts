@@ -89,13 +89,15 @@ describe("DomLotteryController", () => {
 });
 
 describe("DomScoreTimer", () => {
-  it("throttles progress events, clamps scores to [0, 2000], and protects minimum finish duration", () => {
+  it("throttles progress events, clamps scores to [0, 2000], passes deltaMs to onTick, and reports real elapsed duration", () => {
     const events: GameEvent[] = [];
+    const tickDeltas: number[] = [];
     const timer = createScoreTimer({
       durationSec: 10,
       tickIntervalMs: 50,
       progressEmitIntervalMs: 200,
       onEmit: (e) => events.push(e),
+      onTick: (_snap, deltaMs) => tickDeltas.push(deltaMs),
     });
 
     timer.start();
@@ -112,13 +114,22 @@ describe("DomScoreTimer", () => {
 
     timer.tick(50);
     expect(events.filter((e) => e.kind === "progress").length).toBe(2);
+    expect(tickDeltas).toEqual([0, 50, 50, 50, 50]);
+
+    timer.pause();
+    expect(timer.getSnapshot().phase).toBe("paused");
+    expect(timer.addScore(10)).toBe(0);
+    timer.tick(500);
+    expect(timer.getSnapshot().elapsedMs).toBe(200);
+    timer.resume();
+    timer.stop();
 
     timer.finishEarly({ hits: 4 });
     const finishEvent = events.find((e) => e.kind === "finish");
     expect(finishEvent).toEqual({
       kind: "finish",
       score: 2000,
-      durationMs: 1600,
+      durationMs: 200,
       metrics: { hits: 4 },
     });
     timer.destroy();
@@ -126,7 +137,7 @@ describe("DomScoreTimer", () => {
 });
 
 describe("skin-dom helpers", () => {
-  it("binds CSS custom properties, data attributes, and toggles safe image fallback", () => {
+  it("binds CSS custom properties, data attributes, and preserves failed image fallback on repeated unchanged URLs", () => {
     const cssProps = new Map<string, string>();
     const attrs = new Map<string, string>();
     const fakeEl = {
@@ -188,6 +199,15 @@ describe("skin-dom helpers", () => {
     imgEl.onerror?.();
     expect(imgEl.style.display).toBe("none");
     expect(fallbackEl.style.display).toBe("flex");
+
+    handle.setSrc("/assets/box.png");
+    expect(imgEl.style.display).toBe("none");
+    expect(fallbackEl.style.display).toBe("flex");
+
+    handle.setSrc("/assets/box-v2.png");
+    expect(imgEl.src).toBe("/assets/box-v2.png");
+    expect(imgEl.style.display).toBe("block");
+    expect(fallbackEl.style.display).toBe("none");
 
     handle.setSrc("");
     expect(fallbackEl.style.display).toBe("flex");

@@ -70,7 +70,10 @@ import { skateboardJumpManifest } from "@h5-games/game-skateboard-jump/manifest"
 import { sudokuMiniManifest } from "@h5-games/game-sudoku-mini/manifest";
 import { createHostBridge } from "@h5-games/host-bridge";
 import { createGameApiClient, type ActivityControllerHandle } from "@h5-games/shell";
-import { resolveSkinPresetsForEngine } from "../src/components/SkinPreviewDrawer.js";
+import {
+  buildResetSkinValues,
+  resolveSkinPresetsForEngine,
+} from "../src/components/SkinPreviewDrawer.js";
 import { MarketingHome } from "../src/components/MarketingHome.js";
 import { FallbackGamePage } from "../src/pages/GamePageHost.js";
 import ColorStroopPage from "../src/pages/color-stroop/index.js";
@@ -505,6 +508,34 @@ describe("review fix regressions", () => {
     expect(html).toContain('data-testid="score-start-btn"');
     expect(html).toContain('data-testid="my-prizes-btn"');
     expect(html).toContain('data-testid="leaderboard-btn"');
+  });
+
+  it("restores per-activity initial skin values on workbench reset instead of shared engine defaults", () => {
+    const fortuneInitialSkin = {
+      themePrimary: "#D97706",
+      accentColor: "#FEF08A",
+      propImage: "/assets/nano-banana/fortune-cookie-prop.png",
+      bgImage: "/assets/nano-banana/fortune-cookie-stage-bg.jpg",
+      centerButtonText: "掰开签语饼",
+    };
+
+    const resetSkin = buildResetSkinValues(
+      propTapLotteryManifest,
+      fortuneInitialSkin,
+    );
+
+    expect(resetSkin["centerButtonText"]).toBe("掰开签语饼");
+    expect(resetSkin["propImage"]).toBe(
+      "/assets/nano-banana/fortune-cookie-prop.png",
+    );
+    expect(resetSkin["bgImage"]).toBe(
+      "/assets/nano-banana/fortune-cookie-stage-bg.jpg",
+    );
+    expect(resetSkin["themePrimary"]).toBe("#D97706");
+    expect(resetSkin["themeBgTop"]).toBe(
+      propTapLotteryManifest.skinSlots.find((s) => s.key === "themeBgTop")
+        ?.defaultValue,
+    );
   });
 
   it("renders dynamic engine count copy on MarketingHome without stale 5-engine text", () => {

@@ -886,10 +886,42 @@ describe("validate command", () => {
       [
         `import { createPhysicsWorld2D } from "@h5-games/physics-2d";`,
         `import { resolveGuardTestSkin } from "./manifest.js";`,
+        `import { leak } from "../../../shell/src/index.js";`,
+        `export const refs = [createPhysicsWorld2D, leak];`,
+        `let currentSkin = resolveGuardTestSkin({});`,
+        `export const assignOnlyRuntime = {`,
+        `  applySkin(s: Readonly<Record<string, string>>) { currentSkin = resolveGuardTestSkin(s); },`,
+        `};`,
+        `export const getSkin = () => currentSkin;`,
+      ].join("\n"),
+      "utf8",
+    );
+
+    const escapeAndNoRenderFail = await runValidate({ root });
+    expect(escapeAndNoRenderFail.ok).toBe(false);
+    expect(escapeAndNoRenderFail.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "FORBIDDEN_GAME_IMPORT",
+          file: "packages/games/guard-test/src/index.ts",
+        }),
+        expect.objectContaining({
+          code: "NOOP_APPLY_SKIN",
+          file: "packages/games/guard-test/src/index.ts",
+        }),
+      ]),
+    );
+
+    await writeFile(
+      indexPath,
+      [
+        `import { createPhysicsWorld2D } from "@h5-games/physics-2d";`,
+        `import { resolveGuardTestSkin } from "./manifest.js";`,
         `export const refs = [createPhysicsWorld2D];`,
         `let currentSkin = resolveGuardTestSkin({});`,
+        `const render = (): void => { void currentSkin; };`,
         `export const okRuntime = {`,
-        `  applySkin(s: Readonly<Record<string, string>>) { currentSkin = resolveGuardTestSkin(s); },`,
+        `  applySkin(s: Readonly<Record<string, string>>) { currentSkin = resolveGuardTestSkin(s); render(); },`,
         `};`,
         `export const getSkin = () => currentSkin;`,
       ].join("\n"),

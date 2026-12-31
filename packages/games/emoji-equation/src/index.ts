@@ -54,9 +54,8 @@ export class EmojiEquationController {
     return this.timer.getSnapshot().elapsedMs;
   }
 
-  get phase(): "idle" | "playing" | "ended" {
-    const p = this.timer.getSnapshot().phase;
-    return p === "paused" ? "playing" : p;
+  get phase(): "idle" | "playing" | "paused" | "ended" {
+    return this.timer.getSnapshot().phase;
   }
 
   cur() {

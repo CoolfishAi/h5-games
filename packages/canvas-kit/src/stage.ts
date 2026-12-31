@@ -16,6 +16,7 @@ export interface CanvasStageOptions {
   readonly onPointerDown?: (point: LogicalPoint, event: PointerEvent) => void;
   readonly onPointerMove?: (point: LogicalPoint, event: PointerEvent) => void;
   readonly onPointerUp?: (point: LogicalPoint, event: PointerEvent) => void;
+  readonly onPointerCancel?: (point: LogicalPoint, event: PointerEvent) => void;
   readonly onKeyDown?: (event: KeyboardEvent) => void;
   readonly onKeyUp?: (event: KeyboardEvent) => void;
 }
@@ -160,6 +161,16 @@ export function createCanvasStage(
     options.onPointerUp(clientToLogical(event.clientX, event.clientY), event);
   };
 
+  const handlePointerCancel = (event: PointerEvent): void => {
+    if (destroyed || !options.onPointerCancel) {
+      return;
+    }
+    options.onPointerCancel(
+      clientToLogical(event.clientX, event.clientY),
+      event,
+    );
+  };
+
   const handleKeyDown = (event: KeyboardEvent): void => {
     if (destroyed || !options.onKeyDown || isEditableTarget(event.target)) {
       return;
@@ -188,7 +199,9 @@ export function createCanvasStage(
   }
   if (options.onPointerUp) {
     canvas.addEventListener("pointerup", handlePointerUp);
-    canvas.addEventListener("pointercancel", handlePointerUp);
+  }
+  if (options.onPointerCancel) {
+    canvas.addEventListener("pointercancel", handlePointerCancel);
   }
   if (win && options.onKeyDown) {
     win.addEventListener("keydown", handleKeyDown);
@@ -245,7 +258,9 @@ export function createCanvasStage(
       }
       if (options.onPointerUp) {
         canvas.removeEventListener("pointerup", handlePointerUp);
-        canvas.removeEventListener("pointercancel", handlePointerUp);
+      }
+      if (options.onPointerCancel) {
+        canvas.removeEventListener("pointercancel", handlePointerCancel);
       }
       if (canvas.parentElement === container) {
         container.removeChild(canvas);

@@ -15,16 +15,32 @@ import {
 import { workbenchEngineRegistry } from "virtual:h5-workbench-engines";
 import { GamePageHost } from "./pages/GamePageHost.js";
 import { ActivityGallery } from "./components/ActivityGallery.js";
-import { CustomerCasesPage } from "./components/CustomerCasesPage.js";
-import { MarketingHome } from "./components/MarketingHome.js";
-import { PricingPage } from "./components/PricingPage.js";
-import { RedeemVerifyDesk } from "./components/RedeemVerifyDesk.js";
 import {
   BrandLogoSvg,
   FloatingServiceBar,
   QrCodeSvg,
   SiteFooter,
 } from "./components/SiteChrome.js";
+const LazyMarketingHome = lazy(() =>
+  import("./components/MarketingHome.js").then((mod) => ({
+    default: mod.MarketingHome,
+  })),
+);
+const LazyPricingPage = lazy(() =>
+  import("./components/PricingPage.js").then((mod) => ({
+    default: mod.PricingPage,
+  })),
+);
+const LazyCustomerCasesPage = lazy(() =>
+  import("./components/CustomerCasesPage.js").then((mod) => ({
+    default: mod.CustomerCasesPage,
+  })),
+);
+const LazyRedeemVerifyDesk = lazy(() =>
+  import("./components/RedeemVerifyDesk.js").then((mod) => ({
+    default: mod.RedeemVerifyDesk,
+  })),
+);
 const LazySkinPreviewDrawer = lazy(() =>
   import("./components/SkinPreviewDrawer.js").then((mod) => ({
     default: mod.SkinPreviewDrawer,
@@ -86,6 +102,9 @@ export function App() {
   const [activeSkin, setActiveSkin] = useState<Readonly<Record<string, string>>>(
     {},
   );
+  const [defaultSkinsByActivity, setDefaultSkinsByActivity] = useState<
+    Readonly<Record<string, Readonly<Record<string, string>>>>
+  >({});
   const [copiedLink, setCopiedLink] = useState(false);
 
   const api = useMemo(
@@ -147,6 +166,7 @@ export function App() {
 
   const handleOpenActivity = (activityId: ActivityId): void => {
     setSelectedActivityId(activityId);
+    setActiveSkin({});
     setView("player");
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
@@ -155,6 +175,21 @@ export function App() {
       window.history.replaceState(null, "", url.toString());
     }
   };
+
+  const handleSkinChange = useCallback(
+    (skin: Readonly<Record<string, string>>): void => {
+      setActiveSkin(skin);
+      if (Object.keys(skin).length === 0) {
+        return;
+      }
+      setDefaultSkinsByActivity((prev) =>
+        prev[selectedActivityId] !== undefined
+          ? prev
+          : { ...prev, [selectedActivityId]: skin },
+      );
+    },
+    [selectedActivityId],
+  );
 
   const handleBackToGallery = (): void => {
     navigateTo("gallery");
@@ -194,12 +229,20 @@ export function App() {
       setActiveManifest(cached);
       return;
     }
+    setActiveManifest(undefined);
     let cancelled = false;
-    void registry.resolveManifest(activeEngineId).then((loaded) => {
-      if (!cancelled) {
-        setActiveManifest(loaded);
-      }
-    });
+    void registry
+      .resolveManifest(activeEngineId)
+      .then((loaded) => {
+        if (!cancelled) {
+          setActiveManifest(loaded);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setActiveManifest(undefined);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -311,11 +354,13 @@ export function App() {
 
       <main className="app-main">
         {view === "home" ? (
-          <MarketingHome
-            activities={activities}
-            onNavigate={navigateTo}
-            onSelectActivity={handleOpenActivity}
-          />
+          <Suspense fallback={null}>
+            <LazyMarketingHome
+              activities={activities}
+              onNavigate={navigateTo}
+              onSelectActivity={handleOpenActivity}
+            />
+          </Suspense>
         ) : null}
 
         {view === "gallery" ? (
@@ -379,7 +424,7 @@ export function App() {
                       hostBridge={hostBridge}
                       embedded
                       onBack={handleBackToGallery}
-                      onSkinChange={setActiveSkin}
+                      onSkinChange={handleSkinChange}
                     />
                   </div>
 
@@ -427,6 +472,7 @@ export function App() {
                     activityId={selectedActivityId}
                     manifest={activeManifest}
                     currentSkin={activeSkin}
+                    initialSkin={defaultSkinsByActivity[selectedActivityId]}
                     onClose={() => setSkinDrawerOpen(false)}
                   />
                 </Suspense>
@@ -435,12 +481,22 @@ export function App() {
           </>
         ) : null}
 
-        {view === "verify" ? <RedeemVerifyDesk api={api} /> : null}
+        {view === "verify" ? (
+          <Suspense fallback={null}>
+            <LazyRedeemVerifyDesk api={api} />
+          </Suspense>
+        ) : null}
 
-        {view === "pricing" ? <PricingPage onNavigate={navigateTo} /> : null}
+        {view === "pricing" ? (
+          <Suspense fallback={null}>
+            <LazyPricingPage onNavigate={navigateTo} />
+          </Suspense>
+        ) : null}
 
         {view === "cases" ? (
-          <CustomerCasesPage onSelectActivity={handleOpenActivity} />
+          <Suspense fallback={null}>
+            <LazyCustomerCasesPage onSelectActivity={handleOpenActivity} />
+          </Suspense>
         ) : null}
       </main>
 

@@ -45,6 +45,7 @@ export {
   drawImageContain,
   drawImageCover,
   drawRoundedRectPath,
+  isDrawableImage,
   type DrawableImageLike,
   type DrawBackdropOptions,
   type ImageAlign,

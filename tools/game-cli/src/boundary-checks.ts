@@ -52,18 +52,80 @@ function isForbiddenGamePackage(specifier: string): boolean {
 }
 
 function isRelativeImport(specifier: string): boolean {
-  return specifier.startsWith("./") || specifier.startsWith("../") || specifier === "." || specifier === "..";
+  return (
+    specifier.startsWith("./") ||
+    specifier.startsWith("../") ||
+    specifier === "." ||
+    specifier === ".."
+  );
+}
+
+const FORBIDDEN_PATH_PREFIXES = [
+  "packages/shell/",
+  "packages/host-bridge/",
+  "apps/api/",
+] as const;
+
+function validateRelativeGameImport(params: {
+  readonly specifier: string;
+  readonly filePath: string;
+  readonly gameSrcDir: string;
+  readonly root: string;
+  readonly file: string;
+  readonly line: number;
+  readonly errors: ValidationIssue<ValidationErrorCode>[];
+}): void {
+  const { specifier, filePath, gameSrcDir, root, file, line, errors } = params;
+  const resolved = path.resolve(path.dirname(filePath), specifier);
+  const relToSrc = path.relative(gameSrcDir, resolved);
+  if (!relToSrc.startsWith("..") && !path.isAbsolute(relToSrc)) {
+    return;
+  }
+
+  const relToRoot = toPosixRelative(root, resolved);
+  const pointsToForbidden = FORBIDDEN_PATH_PREFIXES.some(
+    (prefix) =>
+      relToRoot === prefix.slice(0, -1) || relToRoot.startsWith(prefix),
+  );
+  if (pointsToForbidden) {
+    errors.push({
+      code: "FORBIDDEN_GAME_IMPORT",
+      file,
+      path: `L${line}`,
+      message: `Relative import "${specifier}" escapes game src into forbidden layer "${relToRoot}". Communicate via GameRuntimeContext.emit and ShellCommand.`,
+    });
+    return;
+  }
+  errors.push({
+    code: "UNAUTHORIZED_GAME_DEPENDENCY",
+    file,
+    path: `L${line}`,
+    message: `Relative import "${specifier}" escapes game src directory ("${relToRoot}"). Import allowed workspace packages by package name instead.`,
+  });
 }
 
 function validateGameImportSpecifier(params: {
   readonly specifier: string;
   readonly tier: GameEngineTier;
+  readonly filePath: string;
+  readonly gameSrcDir: string;
+  readonly root: string;
   readonly file: string;
   readonly line: number;
   readonly errors: ValidationIssue<ValidationErrorCode>[];
 }): void {
-  const { specifier, tier, file, line, errors } = params;
+  const { specifier, tier, filePath, gameSrcDir, root, file, line, errors } =
+    params;
   if (isRelativeImport(specifier)) {
+    validateRelativeGameImport({
+      specifier,
+      filePath,
+      gameSrcDir,
+      root,
+      file,
+      line,
+      errors,
+    });
     return;
   }
   if (isForbiddenGamePackage(specifier)) {
@@ -173,7 +235,8 @@ function hasEffectiveSkinEffect(body: ts.ConciseBody): boolean {
     }
     if (
       ts.isBinaryExpression(node) &&
-      node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isPropertyAccessExpression(node.left)
     ) {
       hasSideEffect = true;
       return;
@@ -236,11 +299,14 @@ function inspectApplySkinBehavior(params: {
 
 function inspectGameSourceFile(params: {
   readonly file: string;
+  readonly filePath: string;
+  readonly gameSrcDir: string;
+  readonly root: string;
   readonly tier: GameEngineTier;
   readonly sourceFile: ts.SourceFile;
   readonly errors: ValidationIssue<ValidationErrorCode>[];
 }): void {
-  const { file, tier, sourceFile, errors } = params;
+  const { file, filePath, gameSrcDir, root, tier, sourceFile, errors } = params;
 
   const visit = (node: ts.Node): void => {
     if (
@@ -251,6 +317,9 @@ function inspectGameSourceFile(params: {
       validateGameImportSpecifier({
         specifier: node.moduleSpecifier.text,
         tier,
+        filePath,
+        gameSrcDir,
+        root,
         file,
         line: getLineNumber(sourceFile, node),
         errors,
@@ -267,6 +336,9 @@ function inspectGameSourceFile(params: {
           validateGameImportSpecifier({
             specifier: firstArg.text,
             tier,
+            filePath,
+            gameSrcDir,
+            root,
             file,
             line: getLineNumber(sourceFile, node),
             errors,
@@ -430,7 +502,15 @@ export async function runArchitectureBoundaryChecks(params: {
         filePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
       );
       const file = toPosixRelative(params.root, filePath);
-      inspectGameSourceFile({ file, tier, sourceFile, errors });
+      inspectGameSourceFile({
+        file,
+        filePath,
+        gameSrcDir,
+        root: params.root,
+        tier,
+        sourceFile,
+        errors,
+      });
       inspectLegacySkinUsage({ file, sourceFile, errors });
       inspectApplySkinBehavior({ file, sourceFile, errors });
     }

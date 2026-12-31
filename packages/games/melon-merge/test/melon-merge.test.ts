@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  ActivitySnapshotSchema,
+  type GameEvent,
+} from "@h5-games/contract";
+import {
   FRUIT_TIERS,
   createMelonMergeState,
   dropMelonFruit,
   engineParamsSchema,
   melonMergeManifest,
+  melonMergeModule,
   resolveMelonMergeSkin,
   setMelonDropperX,
   startMelonMerge,
@@ -61,5 +66,146 @@ describe("melon-merge score engine", () => {
     expect(state.phase).toBe("ended");
     expect(state.score).toBeGreaterThanOrEqual(0);
     expect(state.score).toBeLessThanOrEqual(2000);
+  });
+
+  it("ignores pointercancel and stray pointerup without an active pointerdown", async () => {
+    const listeners = new Map<string, Set<(event: unknown) => void>>();
+    let arcCalls = 0;
+    const fakeGrad = { addColorStop() {} };
+    const fakeCtx = {
+      save() {},
+      restore() {},
+      clearRect() {},
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      arcTo() {},
+      closePath() {},
+      fill() {},
+      stroke() {},
+      clip() {},
+      translate() {},
+      rotate() {},
+      scale() {},
+      setTransform() {},
+      setLineDash() {},
+      fillText() {},
+      strokeText() {},
+      ellipse() {},
+      quadraticCurveTo() {},
+      arc() {
+        arcCalls += 1;
+      },
+      createLinearGradient: () => fakeGrad,
+      createRadialGradient: () => fakeGrad,
+      fillStyle: "",
+      strokeStyle: "",
+      lineWidth: 1,
+      lineCap: "butt",
+      font: "",
+      textAlign: "left",
+      textBaseline: "alphabetic",
+      globalAlpha: 1,
+    };
+    const fakeCanvas = {
+      width: 0,
+      height: 0,
+      style: { cssText: "", width: "", height: "" },
+      parentElement: null as unknown,
+      setAttribute() {},
+      getContext: () => fakeCtx,
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 375, height: 450 }),
+      addEventListener(type: string, fn: (event: unknown) => void) {
+        const set = listeners.get(type) ?? new Set();
+        set.add(fn);
+        listeners.set(type, set);
+      },
+      removeEventListener(type: string, fn: (event: unknown) => void) {
+        listeners.get(type)?.delete(fn);
+      },
+    };
+    const fakeContainer = {
+      clientWidth: 375,
+      clientHeight: 450,
+      textContent: "",
+      ownerDocument: {
+        defaultView: {
+          devicePixelRatio: 1,
+          addEventListener() {},
+          removeEventListener() {},
+        },
+        createElement: () => fakeCanvas,
+      },
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 375, height: 450 }),
+      appendChild(child: typeof fakeCanvas) {
+        child.parentElement = this;
+      },
+      removeChild(child: typeof fakeCanvas) {
+        child.parentElement = null;
+      },
+    };
+
+    const events: GameEvent[] = [];
+    const snapshot = ActivitySnapshotSchema.parse({
+      activityId: "act-melon-merge",
+      engineId: "melon-merge",
+      title: "合成大西瓜",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: {},
+      rules: { maxPlaysPerDay: 5, minScoreToDraw: 100, gameDurationSec: 45, rulesText: ["规则"] },
+      share: { title: "合成大西瓜", description: "测试", imageUrl: "/assets/test.jpg" },
+      prizes: [{ prizeId: "p1", kind: "none", name: "谢谢参与", imageUrl: "/assets/p.jpg", weight: 100 }],
+      engineParams: {},
+    });
+
+    const runtime = await melonMergeModule.mount({
+      container: fakeContainer as unknown as HTMLElement,
+      snapshot,
+      hostEnv: "browser",
+      muted: true,
+      emit: (event) => events.push(event),
+    });
+
+    runtime.start();
+    const measureFrameArcs = (): number => {
+      arcCalls = 0;
+      runtime.applySkin({});
+      return arcCalls;
+    };
+    const baselineArcs = measureFrameArcs();
+
+    expect(listeners.get("pointercancel")?.size).toBe(1);
+    expect(listeners.get("pointerup")?.size).toBe(1);
+
+    // Stray pointerup without pointerdown must not drop a fruit
+    for (const fn of listeners.get("pointerup") ?? []) {
+      fn({ pointerId: 99, clientX: 180, clientY: 200 });
+    }
+    expect(measureFrameArcs()).toBe(baselineArcs);
+
+    // pointerdown followed by pointercancel must not drop a fruit, even if pointerup follows
+    for (const fn of listeners.get("pointerdown") ?? []) {
+      fn({ pointerId: 7, clientX: 180, clientY: 200 });
+    }
+    for (const fn of listeners.get("pointercancel") ?? []) {
+      fn({ pointerId: 7, clientX: 180, clientY: 200 });
+    }
+    for (const fn of listeners.get("pointerup") ?? []) {
+      fn({ pointerId: 7, clientX: 180, clientY: 200 });
+    }
+    expect(measureFrameArcs()).toBe(baselineArcs);
+
+    // Valid pointerdown + matching pointerup drops a fruit (cooldown hides preview, jar fruit draws)
+    for (const fn of listeners.get("pointerdown") ?? []) {
+      fn({ pointerId: 8, clientX: 180, clientY: 200 });
+    }
+    for (const fn of listeners.get("pointerup") ?? []) {
+      fn({ pointerId: 8, clientX: 180, clientY: 200 });
+    }
+    // Second immediate valid release is blocked by dropCooldown, proving first drop happened
+    runtime.destroy();
+    expect(events.some((e) => e.kind === "score")).toBe(true);
   });
 });

@@ -287,10 +287,14 @@ export class PhysicsWorld2D {
       return;
     }
     const rawMs = dtSec !== undefined ? dtSec * 1000 : this.fixedDtMs;
-    const clampedMs = Math.max(1, Math.min(MAX_FRAME_MS, rawMs));
+    if (!Number.isFinite(rawMs) || rawMs <= 0) {
+      return;
+    }
+    const clampedMs = Math.min(MAX_FRAME_MS, rawMs);
+    const substepLimit = Math.min(this.fixedDtMs, MAX_SUBSTEP_MS);
     let remaining = clampedMs;
     while (remaining > 0.001) {
-      const slice = Math.min(MAX_SUBSTEP_MS, remaining);
+      const slice = Math.min(substepLimit, remaining);
       Matter.Engine.update(this.engine, slice);
       remaining -= slice;
     }

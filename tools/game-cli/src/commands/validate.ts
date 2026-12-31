@@ -373,9 +373,11 @@ function collectStaticAssetGraph(
 ): {
   readonly jsFiles: ReadonlySet<string>;
   readonly cssFiles: ReadonlySet<string>;
+  readonly dynamicImports: ReadonlySet<string>;
 } {
   const jsFiles = new Set<string>();
   const cssFiles = new Set<string>();
+  const dynamicImports = new Set<string>();
   const visited = new Set<string>();
   const queue: string[] = [entryKey];
 
@@ -397,6 +399,9 @@ function collectStaticAssetGraph(
     for (const css of entry.css ?? []) {
       cssFiles.add(css);
     }
+    for (const dyn of entry.dynamicImports ?? []) {
+      dynamicImports.add(dyn);
+    }
     for (const imp of entry.imports ?? []) {
       if (!visited.has(imp)) {
         queue.push(imp);
@@ -404,7 +409,7 @@ function collectStaticAssetGraph(
     }
   }
 
-  return { jsFiles, cssFiles };
+  return { jsFiles, cssFiles, dynamicImports };
 }
 
 async function measureAssetSizes(params: {
@@ -540,7 +545,11 @@ async function checkBundleBudget(params: {
 
         const lazyEngines: EngineChunkBudget[] = [];
         const engineChunkErrors: ValidationIssue<ValidationErrorCode>[] = [];
-        for (const dynKey of entry?.dynamicImports ?? []) {
+        for (const dynKey of cEndGraph.dynamicImports) {
+          const sourcePath = manifest[dynKey]?.src ?? dynKey;
+          if (!/packages\/games\/([^/]+)\//.test(sourcePath)) {
+            continue;
+          }
           const dynGraph = collectStaticAssetGraph(manifest, dynKey);
           const incrementalJs = [...dynGraph.jsFiles].filter(
             (rel) => !cEndGraph.jsFiles.has(rel),
@@ -584,6 +593,12 @@ async function checkBundleBudget(params: {
 
         let workbenchJsGzipKb: number | null = null;
         const workbenchErrors: ValidationIssue<ValidationErrorCode>[] = [];
+        const workbenchHtmlPath = path.join(
+          params.root,
+          "apps",
+          "h5-player",
+          "workbench.html",
+        );
         if (manifest["workbench.html"] !== undefined) {
           const wbGraph = collectStaticAssetGraph(manifest, "workbench.html");
           const wbMeasured = await measureAssetSizes({
@@ -600,6 +615,14 @@ async function checkBundleBudget(params: {
               message: `Workbench initial JS gzip size ${workbenchJsGzipKb} KB exceeds budget of ${params.maxWorkbenchJsGzipKb} KB`,
             });
           }
+        } else if (await pathExists(workbenchHtmlPath)) {
+          workbenchErrors.push({
+            code: "WORKBENCH_BUDGET_EXCEEDED",
+            file: toPosixRelative(params.root, viteManifestPath),
+            path: "workbench.html",
+            message:
+              'Workbench entry "workbench.html" is missing from Vite manifest.',
+          });
         }
 
         const totalGzipKb = roundKb(jsMeasured.totalGzipBytes);
