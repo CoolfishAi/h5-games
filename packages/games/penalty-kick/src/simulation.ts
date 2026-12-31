@@ -89,11 +89,14 @@ export interface PenaltyKickSnapshot {
   readonly ballScale: number;
   readonly ballSpin: number;
   readonly trail: readonly { readonly x: number; readonly y: number }[];
+  readonly trailFade: number;
   readonly popups: readonly PenaltyPopup[];
   readonly sparks: readonly PenaltySpark[];
   readonly shakeSec: number;
   readonly netRippleSec: number;
+  readonly netRippleMaxSec: number;
   readonly netRippleX: number;
+  readonly netRippleY: number;
 }
 
 export interface PenaltyKickSimulation {
@@ -164,7 +167,9 @@ export function createPenaltyKickSimulation(
   let curveOffset = 0;
   let shakeSec = 0;
   let netRippleSec = 0;
+  let netRippleMaxSec = 0.45;
   let netRippleX = spotX;
+  let netRippleY = 330;
   let rngState = 0x5f3759df;
 
   const trail: Array<{ x: number; y: number }> = [];
@@ -174,6 +179,16 @@ export function createPenaltyKickSimulation(
   const nextRand = (): number => {
     rngState = (Math.imul(rngState, 1664525) + 1013904223) >>> 0;
     return rngState / 4294967296;
+  };
+
+  const sampleBallCurve = (u: number): { readonly x: number; readonly y: number } => {
+    const ctrlX = (spotX + targetX) * 0.5 + curveOffset;
+    const ctrlY = (spotY + targetY) * 0.5 - 70;
+    const inv = 1 - u;
+    return {
+      x: inv * inv * spotX + 2 * inv * u * ctrlX + u * u * targetX,
+      y: inv * inv * spotY + 2 * inv * u * ctrlY + u * u * targetY,
+    };
   };
 
   const spawnBurst = (x: number, y: number, color: string, count: number): void => {
@@ -214,6 +229,9 @@ export function createPenaltyKickSimulation(
     keeperDir = 1;
     shakeSec = 0;
     netRippleSec = 0;
+    netRippleMaxSec = 0.45;
+    netRippleX = spotX;
+    netRippleY = 330;
     popups.length = 0;
     sparks.length = 0;
     resetBall();
@@ -227,6 +245,7 @@ export function createPenaltyKickSimulation(
     ballPhase = "flying";
     shotTimeSec = 0;
     trail.length = 0;
+    trail.push({ x: spotX, y: spotY });
     return true;
   };
 
@@ -277,17 +296,23 @@ export function createPenaltyKickSimulation(
       }
 
       if (ballPhase === "flying") {
+        const prevT = Math.min(1, shotTimeSec / flightSec);
         shotTimeSec += dt;
         const t = Math.min(1, shotTimeSec / flightSec);
-        const ctrlX = (spotX + targetX) * 0.5 + curveOffset;
-        const ctrlY = (spotY + targetY) * 0.5 - 70;
-        const inv = 1 - t;
-        ballX = inv * inv * spotX + 2 * inv * t * ctrlX + t * t * targetX;
-        ballY = inv * inv * spotY + 2 * inv * t * ctrlY + t * t * targetY;
+        if (t - prevT > 0.25) {
+          const steps = 4;
+          for (let s = 1; s < steps; s += 1) {
+            const sample = sampleBallCurve(prevT + ((t - prevT) * s) / steps);
+            trail.push({ x: sample.x, y: sample.y });
+          }
+        }
+        const pos = sampleBallCurve(t);
+        ballX = pos.x;
+        ballY = pos.y;
         ballScale = 1 - t * 0.42;
         ballSpin += dt * 18;
         trail.push({ x: ballX, y: ballY });
-        if (trail.length > 10) trail.shift();
+        while (trail.length > 14) trail.shift();
 
         if (t >= 1) {
           const hitKeeper = Math.abs(targetX - keeperX) <= keeperWidth * 0.56;
@@ -299,7 +324,7 @@ export function createPenaltyKickSimulation(
             popups.push({
               x: ballX,
               y: ballY - 26,
-              text: "门将扑救!",
+              text: "扑救!",
               color: "#FCA5A5",
               ageSec: 0,
               maxAgeSec: 0.72,
@@ -311,25 +336,51 @@ export function createPenaltyKickSimulation(
             if (combo > maxCombo) maxCombo = combo;
             const corner = isCornerGoalX(targetX, goal);
             const hatTrickBonus = corner && combo >= 3;
-            const rawPts = (corner ? cornerPoints : goalPoints) + (hatTrickBonus ? 5 : 0);
+            const rawPts =
+              (corner ? cornerPoints : goalPoints) + (hatTrickBonus ? 5 : 0);
             const prevScore = score;
             score = Math.min(MAX_SCORE, score + rawPts);
             const appliedDelta = score - prevScore;
-            netRippleSec = 0.4;
+            if (corner) {
+              shakeSec = hatTrickBonus ? 0.26 : 0.2;
+            }
+            netRippleMaxSec = corner ? 0.52 : 0.42;
+            netRippleSec = netRippleMaxSec;
             netRippleX = targetX;
-            spawnBurst(ballX, ballY, corner ? "#FACC15" : "#4ADE80", corner ? 14 : 10);
+            netRippleY = targetY;
+            spawnBurst(
+              ballX,
+              ballY,
+              corner ? "#FACC15" : "#4ADE80",
+              corner ? 14 : 10,
+            );
             popups.push({
               x: ballX,
               y: ballY - 28,
-              text: hatTrickBonus
-                ? `死角帽子 +${rawPts}`
-                : corner
-                  ? `死角世界波 +${rawPts}`
-                  : `破门 +${rawPts}`,
+              text: corner ? `+${rawPts} 死角绝杀!` : `+${rawPts} 破门!`,
               color: corner ? "#FDE047" : "#86EFAC",
               ageSec: 0,
-              maxAgeSec: 0.78,
+              maxAgeSec: 0.82,
             });
+            if (hatTrickBonus) {
+              popups.push({
+                x: ballX,
+                y: ballY - 72,
+                text: `x${combo} 帽子戏法`,
+                color: "#FB923C",
+                ageSec: 0,
+                maxAgeSec: 0.82,
+              });
+            } else if (combo >= 2) {
+              popups.push({
+                x: ballX,
+                y: ballY - 70,
+                text: `x${combo} 连进`,
+                color: "#38BDF8",
+                ageSec: 0,
+                maxAgeSec: 0.76,
+              });
+            }
             events.push({
               kind: "goal",
               x: ballX,
@@ -380,6 +431,10 @@ export function createPenaltyKickSimulation(
       return events;
     },
     getSnapshot(): PenaltyKickSnapshot {
+      const trailFade =
+        ballPhase === "reloading"
+          ? Math.max(0, reloadRemainSec / Math.max(0.01, reloadSec))
+          : 1;
       return {
         status,
         logicalWidth,
@@ -404,11 +459,14 @@ export function createPenaltyKickSimulation(
         ballScale,
         ballSpin,
         trail,
+        trailFade,
         popups,
         sparks,
         shakeSec,
         netRippleSec,
+        netRippleMaxSec,
         netRippleX,
+        netRippleY,
       };
     },
   };

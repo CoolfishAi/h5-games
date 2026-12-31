@@ -74,6 +74,7 @@ export const ringTossManifest: GameEngineManifest = {
   name: "庙会套圈圈",
   version: "1.0.0",
   mode: "lottery",
+  tier: "heavy",
   logicalWidth: 750,
   logicalHeight: 1000,
   description: "经典游园庙会套圈圈，抛环划弧套中陈列台上的心仪好礼",

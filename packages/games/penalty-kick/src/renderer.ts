@@ -1,4 +1,9 @@
-import type { AssetImageLike } from "@h5-games/canvas-kit";
+import {
+  drawRoundedRectPath,
+  isDrawableImage,
+  type AssetImageLike,
+  type ParticleSystem,
+} from "@h5-games/canvas-kit";
 import type { PenaltyKickSkinConfig } from "./manifest.js";
 import type { PenaltyKickSnapshot } from "./simulation.js";
 
@@ -8,28 +13,6 @@ export function resolvePenaltyBackdropMode(
   skin: PenaltyKickSkinConfig,
 ): PenaltyBackdropMode {
   return skin.bgImage.trim().length > 0 ? "transparent" : "gradient";
-}
-
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-): void {
-  const r = Math.min(radius, width / 2, height / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + width - r, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-  ctx.lineTo(x + width, y + height - r);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-  ctx.lineTo(x + r, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
 }
 
 function drawFallbackBall(ctx: CanvasRenderingContext2D, radius: number): void {
@@ -89,10 +72,11 @@ export interface PenaltyKickRenderArgs {
   readonly snapshot: PenaltyKickSnapshot;
   readonly skin: PenaltyKickSkinConfig;
   readonly images: ReadonlyMap<string, AssetImageLike>;
+  readonly particles?: ParticleSystem;
 }
 
 export function renderPenaltyKickCanvas(args: PenaltyKickRenderArgs): void {
-  const { ctx, snapshot, skin, images } = args;
+  const { ctx, snapshot, skin, images, particles } = args;
   const { logicalWidth: w, logicalHeight: h, goal } = snapshot;
 
   ctx.clearRect(0, 0, w, h);
@@ -107,7 +91,7 @@ export function renderPenaltyKickCanvas(args: PenaltyKickRenderArgs): void {
 
   ctx.save();
   if (snapshot.shakeSec > 0) {
-    const mag = (snapshot.shakeSec / 0.22) * 10;
+    const mag = Math.min(1, snapshot.shakeSec / 0.24) * 10;
     ctx.translate(
       Math.sin(snapshot.elapsedSec * 70) * mag,
       Math.cos(snapshot.elapsedSec * 58) * mag * 0.5,
@@ -126,14 +110,21 @@ export function renderPenaltyKickCanvas(args: PenaltyKickRenderArgs): void {
   ctx.fillRect(goal.left + 4, goal.top + 4, cornerW, goalH * 0.58);
   ctx.fillRect(goal.right - cornerW - 4, goal.top + 4, cornerW, goalH * 0.58);
 
-  // Net mesh lines
+  // Net mesh lines with goal impact flex
   ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
   ctx.lineWidth = 1.5;
+  const rippleProgress =
+    snapshot.netRippleSec > 0
+      ? 1 - snapshot.netRippleSec / Math.max(0.01, snapshot.netRippleMaxSec)
+      : 0;
+  const rippleFade = snapshot.netRippleSec > 0 ? Math.max(0, 1 - rippleProgress) : 0;
   const rippleShift =
-    snapshot.netRippleSec > 0 ? Math.sin(snapshot.elapsedSec * 55) * 6 : 0;
+    snapshot.netRippleSec > 0
+      ? Math.sin(snapshot.elapsedSec * 55) * 9 * rippleFade
+      : 0;
   for (let x = goal.left + 36; x < goal.right; x += 36) {
     const localShift =
-      snapshot.netRippleSec > 0 && Math.abs(x - snapshot.netRippleX) < 120
+      snapshot.netRippleSec > 0 && Math.abs(x - snapshot.netRippleX) < 130
         ? rippleShift
         : 0;
     ctx.beginPath();
@@ -142,15 +133,40 @@ export function renderPenaltyKickCanvas(args: PenaltyKickRenderArgs): void {
     ctx.stroke();
   }
   for (let y = goal.top + 36; y < goal.bottom; y += 36) {
+    const localYShift =
+      snapshot.netRippleSec > 0 && Math.abs(y - snapshot.netRippleY) < 90
+        ? rippleShift * 0.75
+        : rippleShift * 0.35;
     ctx.beginPath();
     ctx.moveTo(goal.left, y);
-    ctx.quadraticCurveTo(
+    ctx.quadraticCurveTo(snapshot.netRippleX, y + localYShift, goal.right, y);
+    ctx.stroke();
+  }
+
+  // Goal net ripple pulse ring on goal
+  if (snapshot.netRippleSec > 0) {
+    const pulseRadius = 18 + rippleProgress * 92;
+    ctx.save();
+    ctx.globalAlpha = rippleFade * 0.85;
+    ctx.strokeStyle = skin.accentColor;
+    ctx.lineWidth = Math.max(2, 7 * rippleFade);
+    ctx.beginPath();
+    ctx.arc(snapshot.netRippleX, snapshot.netRippleY, pulseRadius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.globalAlpha = rippleFade * 0.55;
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = Math.max(1.5, 4 * rippleFade);
+    ctx.beginPath();
+    ctx.arc(
       snapshot.netRippleX,
-      y + rippleShift * 0.6,
-      goal.right,
-      y,
+      snapshot.netRippleY,
+      pulseRadius * 0.62,
+      0,
+      Math.PI * 2,
     );
     ctx.stroke();
+    ctx.restore();
   }
 
   // Goal posts
@@ -172,13 +188,9 @@ export function renderPenaltyKickCanvas(args: PenaltyKickRenderArgs): void {
   ctx.save();
   ctx.translate(snapshot.keeperX, snapshot.keeperY);
   const keeperImg = images.get("keeperImage");
-  if (
-    keeperImg &&
-    (keeperImg.naturalWidth ?? 0) > 0 &&
-    (keeperImg.naturalHeight ?? 0) > 0
-  ) {
+  if (isDrawableImage(keeperImg)) {
     ctx.drawImage(
-      keeperImg as CanvasImageSource,
+      keeperImg,
       -snapshot.keeperWidth * 0.72,
       -snapshot.keeperHeight * 0.62,
       snapshot.keeperWidth * 1.44,
@@ -200,21 +212,31 @@ export function renderPenaltyKickCanvas(args: PenaltyKickRenderArgs): void {
   ctx.fillStyle = "rgba(255, 255, 255, 0.32)";
   ctx.fill();
 
-  // Ball trail
-  for (let i = 1; i < snapshot.trail.length; i += 1) {
-    const prev = snapshot.trail[i - 1]!;
-    const cur = snapshot.trail[i]!;
-    const alpha = i / snapshot.trail.length;
-    ctx.beginPath();
-    ctx.moveTo(prev.x, prev.y);
-    ctx.lineTo(cur.x, cur.y);
-    ctx.strokeStyle = skin.accentColor;
-    ctx.lineWidth = 18 * alpha;
+  // Curved soccer ball flight trail (outer glow + bright core)
+  if (snapshot.trail.length >= 2 && snapshot.trailFade > 0) {
+    ctx.save();
     ctx.lineCap = "round";
-    ctx.globalAlpha = alpha * 0.45;
-    ctx.stroke();
+    ctx.lineJoin = "round";
+    for (let i = 1; i < snapshot.trail.length; i += 1) {
+      const prev = snapshot.trail[i - 1]!;
+      const cur = snapshot.trail[i]!;
+      const frac = i / snapshot.trail.length;
+      const alpha = frac * snapshot.trailFade;
+      ctx.beginPath();
+      ctx.moveTo(prev.x, prev.y);
+      ctx.lineTo(cur.x, cur.y);
+      ctx.strokeStyle = skin.accentColor;
+      ctx.lineWidth = 20 * frac;
+      ctx.globalAlpha = alpha * 0.48;
+      ctx.stroke();
+
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.lineWidth = 7 * frac;
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.stroke();
+    }
+    ctx.restore();
   }
-  ctx.globalAlpha = 1;
 
   // Soccer ball
   if (snapshot.ballPhase !== "reloading") {
@@ -224,19 +246,15 @@ export function renderPenaltyKickCanvas(args: PenaltyKickRenderArgs): void {
     ctx.rotate(snapshot.ballSpin);
     const ballImg = images.get("ballImage");
     const ballR = 40;
-    if (
-      ballImg &&
-      (ballImg.naturalWidth ?? 0) > 0 &&
-      (ballImg.naturalHeight ?? 0) > 0
-    ) {
-      ctx.drawImage(ballImg as CanvasImageSource, -ballR, -ballR, ballR * 2, ballR * 2);
+    if (isDrawableImage(ballImg)) {
+      ctx.drawImage(ballImg, -ballR, -ballR, ballR * 2, ballR * 2);
     } else {
       drawFallbackBall(ctx, ballR);
     }
     ctx.restore();
   }
 
-  // Sparks
+  // Simulation micro-sparks
   for (const s of snapshot.sparks) {
     const alpha = Math.max(0, 1 - s.ageSec / s.maxAgeSec);
     ctx.globalAlpha = alpha;
@@ -247,14 +265,18 @@ export function renderPenaltyKickCanvas(args: PenaltyKickRenderArgs): void {
   }
   ctx.globalAlpha = 1;
 
-  // Score popups
+  // Goal confetti, net-ripple sparks, and save deflection bursts
+  particles?.render(ctx);
+
+  // Floating score popups
   for (const p of snapshot.popups) {
-    const t = p.ageSec / p.maxAgeSec;
+    const t = p.ageSec / Math.max(0.01, p.maxAgeSec);
     const py = p.y - t * 44;
+    const pillW = Math.max(128, p.text.length * 17 + 34);
     ctx.save();
     ctx.globalAlpha = Math.max(0, 1 - t);
-    drawRoundedRectPath(ctx, p.x - 86, py - 20, 172, 38, 19);
-    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+    drawRoundedRectPath(ctx, p.x - pillW / 2, py - 20, pillW, 38, 19);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
     ctx.fill();
     ctx.font = "900 20px 'PingFang SC', 'Microsoft YaHei', sans-serif";
     ctx.fillStyle = p.color;

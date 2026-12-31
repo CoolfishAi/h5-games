@@ -46,6 +46,7 @@ export const ringTossModule: GameModule = {
       tossDurationMs,
       initialSkin: resolveRingTossSkin(context.snapshot.skin),
       initialState: controller.getState(),
+      muted: context.muted,
       onToss: (aimIndex) => {
         controller.requestToss(aimIndex);
       },
@@ -53,19 +54,25 @@ export const ringTossModule: GameModule = {
 
     return {
       start(): void {
-        controller.requestToss();
+        if (!destroyed) {
+          controller.requestToss();
+        }
       },
       pause(): void {
         controller.setPaused(true);
+        view?.setPaused(true);
       },
       resume(): void {
         controller.setPaused(false);
+        view?.setPaused(false);
       },
       reset(): void {
-        controller.reset();
+        if (!destroyed) {
+          controller.reset();
+        }
       },
-      setMuted(_muted: boolean): void {
-        // DOM lottery visual feedback only
+      setMuted(muted: boolean): void {
+        view?.setMuted(muted);
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
         if (!destroyed) {
@@ -103,3 +110,21 @@ export {
   type RingTossEngineParams,
   type RingTossSkinConfig,
 } from "./manifest.js";
+export {
+  RING_LAUNCH_X,
+  RING_LAUNCH_Y,
+  RING_TOSS_LOGICAL_HEIGHT,
+  RING_TOSS_LOGICAL_WIDTH,
+  computeRingTossPedestals,
+  createRingTossPhysicsStage,
+  hitTestRingTossPedestal,
+  isInsideLaunchRing,
+  renderRingTossCanvas,
+  shortRingTossPrizeName,
+  type RingTossPedestal,
+  type RingTossPhysicsEvent,
+  type RingTossPhysicsStage,
+  type RingTossPhysicsStageOptions,
+  type RingTossRenderArgs,
+  type RingTossStageSnapshot,
+} from "./physics-stage.js";

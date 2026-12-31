@@ -8,6 +8,13 @@ export interface StuckArrow {
   ageSec: number;
 }
 
+export interface ArcheryTrailPoint {
+  readonly x: number;
+  readonly y: number;
+  ageSec: number;
+  readonly maxAgeSec: number;
+}
+
 export interface ArcheryPopup {
   readonly x: number;
   readonly y: number;
@@ -25,6 +32,8 @@ export type ArcheryTargetEvent =
       readonly appliedDelta: number;
       readonly score: number;
       readonly combo: number;
+      readonly x: number;
+      readonly y: number;
     }
   | { readonly kind: "miss"; readonly x: number; readonly y: number }
   | {
@@ -60,6 +69,13 @@ export interface ArcheryTargetSnapshot {
   readonly targetRadius: number;
   readonly arrowX: number;
   readonly arrowY: number;
+  readonly arrowTrail: readonly ArcheryTrailPoint[];
+  readonly shakeSec: number;
+  readonly hitRippleSec: number;
+  readonly hitRippleMaxSec: number;
+  readonly hitRippleX: number;
+  readonly hitRippleY: number;
+  readonly hitRippleColor: string;
   readonly stuckArrows: readonly StuckArrow[];
   readonly popups: readonly ArcheryPopup[];
 }
@@ -82,6 +98,7 @@ const TARGET_Y = 330;
 const TARGET_RADIUS = 104;
 const FLIGHT_SEC = 0.16;
 const RELOAD_SEC = 0.18;
+const TRAIL_MAX_AGE_SEC = 0.24;
 
 export function createArcheryTargetSimulation(
   config: ArcheryTargetConfig,
@@ -109,9 +126,23 @@ export function createArcheryTargetSimulation(
   let arrowY = BOW_Y;
   let flightSec = 0;
   let reloadSec = 0;
+  let shakeSec = 0;
+  let hitRippleSec = 0;
+  let hitRippleMaxSec = 0.42;
+  let hitRippleOffsetX = 0;
+  let hitRippleOffsetY = 0;
+  let hitRippleColor = "#FACC15";
 
+  const arrowTrail: ArcheryTrailPoint[] = [];
   const stuckArrows: StuckArrow[] = [];
   const popups: ArcheryPopup[] = [];
+
+  const pushTrailSample = (x: number, y: number): void => {
+    arrowTrail.push({ x, y, ageSec: 0, maxAgeSec: TRAIL_MAX_AGE_SEC });
+    if (arrowTrail.length > 14) {
+      arrowTrail.shift();
+    }
+  };
 
   const resetAll = (): void => {
     elapsedSec = 0;
@@ -127,6 +158,13 @@ export function createArcheryTargetSimulation(
     arrowY = BOW_Y;
     flightSec = 0;
     reloadSec = 0;
+    shakeSec = 0;
+    hitRippleSec = 0;
+    hitRippleMaxSec = 0.42;
+    hitRippleOffsetX = 0;
+    hitRippleOffsetY = 0;
+    hitRippleColor = "#FACC15";
+    arrowTrail.length = 0;
     stuckArrows.length = 0;
     popups.length = 0;
   };
@@ -151,6 +189,8 @@ export function createArcheryTargetSimulation(
       arrowPhase = "flying";
       arrowY = BOW_Y;
       flightSec = 0;
+      arrowTrail.length = 0;
+      pushTrailSample(BOW_X, BOW_Y);
       return true;
     },
     setTargetPositionForTest(x: number): void {
@@ -161,6 +201,8 @@ export function createArcheryTargetSimulation(
       if (status !== "running") return [];
       const dt = Math.max(0, dtMs) / 1000;
       elapsedSec += dt;
+      shakeSec = Math.max(0, shakeSec - dt);
+      hitRippleSec = Math.max(0, hitRippleSec - dt);
 
       const speedBoost = 1 + Math.min(0.45, combo * 0.05);
       const speed = baseSpeed * speedBoost;
@@ -177,6 +219,12 @@ export function createArcheryTargetSimulation(
           targetDir = 1;
         }
       };
+
+      for (let i = arrowTrail.length - 1; i >= 0; i -= 1) {
+        const pt = arrowTrail[i]!;
+        pt.ageSec += dt;
+        if (pt.ageSec >= pt.maxAgeSec) arrowTrail.splice(i, 1);
+      }
 
       for (let i = stuckArrows.length - 1; i >= 0; i -= 1) {
         const s = stuckArrows[i]!;
@@ -195,6 +243,9 @@ export function createArcheryTargetSimulation(
       if (arrowPhase === "flying") {
         const remainToImpact = Math.max(0, FLIGHT_SEC - flightSec);
         if (dt >= remainToImpact) {
+          const midY = (arrowY + TARGET_Y) * 0.5;
+          pushTrailSample(BOW_X, midY);
+          pushTrailSample(BOW_X, TARGET_Y);
           moveTarget(remainToImpact);
           const overflow = dt - remainToImpact;
           arrowY = TARGET_Y;
@@ -211,15 +262,31 @@ export function createArcheryTargetSimulation(
             const prev = score;
             score = Math.min(MAX_SCORE, score + rawGain);
             const appliedDelta = score - prev;
+            shakeSec = combo >= 3 ? 0.24 : 0.16;
+            hitRippleSec = 0.42;
+            hitRippleMaxSec = 0.42;
+            hitRippleOffsetX = offsetX;
+            hitRippleOffsetY = 0;
+            hitRippleColor = "#FACC15";
             stuckArrows.push({ offsetX, offsetY: 0, ageSec: 0 });
             popups.push({
               x: BOW_X,
               y: TARGET_Y - 68,
-              text: `10环红心 +${rawGain}`,
+              text: `+${rawGain} 靶心!`,
               color: "#FDE047",
               ageSec: 0,
-              maxAgeSec: 0.85,
+              maxAgeSec: 0.9,
             });
+            if (combo >= 2) {
+              popups.push({
+                x: BOW_X + 20,
+                y: TARGET_Y - 114,
+                text: `x${combo} 连击`,
+                color: "#FB923C",
+                ageSec: 0,
+                maxAgeSec: 0.85,
+              });
+            }
             events.push({
               kind: "hit",
               ring: "bullseye",
@@ -227,6 +294,8 @@ export function createArcheryTargetSimulation(
               appliedDelta,
               score,
               combo,
+              x: BOW_X,
+              y: TARGET_Y,
             });
           } else if (absDx <= 64) {
             totalHits += 1;
@@ -235,15 +304,33 @@ export function createArcheryTargetSimulation(
             const prev = score;
             score = Math.min(MAX_SCORE, score + innerPoints);
             const appliedDelta = score - prev;
+            if (combo >= 3) {
+              shakeSec = Math.max(shakeSec, 0.12);
+            }
+            hitRippleSec = 0.34;
+            hitRippleMaxSec = 0.34;
+            hitRippleOffsetX = offsetX;
+            hitRippleOffsetY = 4;
+            hitRippleColor = "#FFFFFF";
             stuckArrows.push({ offsetX, offsetY: 4, ageSec: 0 });
             popups.push({
               x: BOW_X,
               y: TARGET_Y - 60,
-              text: `8环命中 +${innerPoints}`,
+              text: `+${innerPoints} 8环`,
               color: "#FFFFFF",
               ageSec: 0,
-              maxAgeSec: 0.8,
+              maxAgeSec: 0.82,
             });
+            if (combo >= 3) {
+              popups.push({
+                x: BOW_X + 20,
+                y: TARGET_Y - 104,
+                text: `x${combo} 连击`,
+                color: "#FDE047",
+                ageSec: 0,
+                maxAgeSec: 0.8,
+              });
+            }
             events.push({
               kind: "hit",
               ring: "inner",
@@ -251,6 +338,8 @@ export function createArcheryTargetSimulation(
               appliedDelta,
               score,
               combo,
+              x: BOW_X,
+              y: TARGET_Y + 4,
             });
           } else if (absDx <= TARGET_RADIUS) {
             totalHits += 1;
@@ -259,15 +348,33 @@ export function createArcheryTargetSimulation(
             const prev = score;
             score = Math.min(MAX_SCORE, score + outerPoints);
             const appliedDelta = score - prev;
+            if (combo >= 3) {
+              shakeSec = Math.max(shakeSec, 0.1);
+            }
+            hitRippleSec = 0.28;
+            hitRippleMaxSec = 0.28;
+            hitRippleOffsetX = offsetX;
+            hitRippleOffsetY = 8;
+            hitRippleColor = "#38BDF8";
             stuckArrows.push({ offsetX, offsetY: 8, ageSec: 0 });
             popups.push({
               x: BOW_X,
               y: TARGET_Y - 54,
-              text: `5环上靶 +${outerPoints}`,
+              text: `+${outerPoints} 5环`,
               color: "#BAE6FD",
               ageSec: 0,
               maxAgeSec: 0.78,
             });
+            if (combo >= 3) {
+              popups.push({
+                x: BOW_X + 20,
+                y: TARGET_Y - 98,
+                text: `x${combo} 连击`,
+                color: "#FDE047",
+                ageSec: 0,
+                maxAgeSec: 0.78,
+              });
+            }
             events.push({
               kind: "hit",
               ring: "outer",
@@ -275,6 +382,8 @@ export function createArcheryTargetSimulation(
               appliedDelta,
               score,
               combo,
+              x: BOW_X,
+              y: TARGET_Y + 8,
             });
           } else {
             misses += 1;
@@ -303,6 +412,7 @@ export function createArcheryTargetSimulation(
           flightSec += dt;
           const u = Math.min(1, flightSec / FLIGHT_SEC);
           arrowY = BOW_Y + (TARGET_Y - BOW_Y) * u;
+          pushTrailSample(BOW_X, arrowY);
         }
       } else {
         moveTarget(dt);
@@ -346,6 +456,13 @@ export function createArcheryTargetSimulation(
         targetRadius: TARGET_RADIUS,
         arrowX: BOW_X,
         arrowY,
+        arrowTrail,
+        shakeSec,
+        hitRippleSec,
+        hitRippleMaxSec,
+        hitRippleX: targetX + hitRippleOffsetX,
+        hitRippleY: TARGET_Y + hitRippleOffsetY,
+        hitRippleColor,
         stuckArrows,
         popups,
       };

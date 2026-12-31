@@ -1,9 +1,9 @@
 import {
-  AssetLoader,
   AudioController,
   FixedTimestepLoop,
-  ViewportScaler,
-  type AssetImageLike,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
 } from "@h5-games/canvas-kit";
 import type {
   GameModule,
@@ -24,6 +24,14 @@ import {
   type PenaltyKickStatus,
 } from "./simulation.js";
 
+const IGNORED_INPUT_TAGS: ReadonlySet<string> = new Set([
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "BUTTON",
+  "A",
+]);
+
 export function shouldAssignPenaltyRelativePosition(
   computedPosition: string | undefined,
 ): boolean {
@@ -37,10 +45,29 @@ export function shouldAcceptPenaltyInput(
 ): boolean {
   if (status !== "running" || paused) return false;
   if (target && typeof target === "object") {
-    const el = target as { tagName?: string; isContentEditable?: boolean };
-    if (el.isContentEditable) return false;
-    const tag = (el.tagName ?? "").toUpperCase();
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+    if (Reflect.get(target, "isContentEditable") === true) return false;
+    const rawTag = Reflect.get(target, "tagName");
+    if (
+      typeof rawTag === "string" &&
+      IGNORED_INPUT_TAGS.has(rawTag.toUpperCase())
+    ) {
+      return false;
+    }
+    const getAttr = Reflect.get(target, "getAttribute");
+    if (
+      typeof getAttr === "function" &&
+      String(getAttr.call(target, "role") ?? "").toLowerCase() === "button"
+    ) {
+      return false;
+    }
+    const closest = Reflect.get(target, "closest");
+    if (
+      typeof closest === "function" &&
+      closest.call(
+        target,
+        "button,a,[role='button'],input,textarea,select,[contenteditable]",
+      )
+    ) {
       return false;
     }
   }
@@ -50,10 +77,10 @@ export function shouldAcceptPenaltyInput(
 function collectPenaltyImages(
   skin: PenaltyKickSkinConfig,
 ): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (skin.ballImage) out.ballImage = skin.ballImage;
-  if (skin.keeperImage) out.keeperImage = skin.keeperImage;
-  return out;
+  return {
+    ballImage: skin.ballImage,
+    keeperImage: skin.keeperImage,
+  };
 }
 
 export const penaltyKickModule: GameModule = {
@@ -68,27 +95,8 @@ export const penaltyKickModule: GameModule = {
       context.container.style.position = "relative";
     }
 
-    const canvas = doc.createElement("canvas");
-    canvas.style.position = "absolute";
-    canvas.style.inset = "0";
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    canvas.style.touchAction = "none";
-    canvas.style.userSelect = "none";
-    canvas.setAttribute("aria-label", penaltyKickManifest.name);
-
-    context.container.textContent = "";
-    context.container.appendChild(canvas);
-
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({
-      logicalWidth: penaltyKickManifest.logicalWidth,
-      logicalHeight: penaltyKickManifest.logicalHeight,
-      fit: "contain",
-    });
     const audio = new AudioController({ muted: context.muted });
-    const assetLoader = new AssetLoader({ timeoutMs: 4000 });
+    const particles = new ParticleSystem({ maxParticles: 180 });
 
     const durationSec = context.snapshot.rules.gameDurationSec ?? 25;
     const parsedParams = penaltyKickEngineParamsSchema.safeParse(
@@ -113,68 +121,102 @@ export const penaltyKickModule: GameModule = {
     let skin: PenaltyKickSkinConfig = resolvePenaltyKickSkin(
       context.snapshot.skin,
     );
-    let loadedImages: ReadonlyMap<string, AssetImageLike> = new Map();
-    let loadSeq = 0;
     let paused = false;
     let destroyed = false;
     let lastProgressEmitSec = -1;
     let swipeStart: { readonly x: number; readonly y: number } | null = null;
-    let lastMeasuredWidth = 0;
-    let lastMeasuredHeight = 0;
-    let lastMeasuredDpr = 0;
-    let pendingResizeRaf: number | null = null;
+    let activePointerId: number | null = null;
 
     const renderFrame = (): void => {
-      if (!ctx || destroyed) return;
+      if (!stage.ctx || destroyed) return;
+      stage.applyTransform();
       renderPenaltyKickCanvas({
-        ctx,
+        ctx: stage.ctx,
         snapshot: sim.getSnapshot(),
         skin,
-        images: loadedImages,
+        images: spriteBank.getAll(),
+        particles,
       });
     };
 
-    const loadSkinImages = (targetSkin: PenaltyKickSkinConfig): void => {
-      const seq = ++loadSeq;
-      const manifest = collectPenaltyImages(targetSkin);
-      if (Object.keys(manifest).length === 0) {
-        loadedImages = new Map();
-        renderFrame();
-        return;
-      }
-      void assetLoader.load(manifest).then((report) => {
-        if (!destroyed && seq === loadSeq) {
-          loadedImages = report.images;
-          renderFrame();
-        }
-      });
+    const spriteBank = new SkinSpriteBank({
+      timeoutMs: 4000,
+      onUpdate: () => {
+        if (!destroyed) renderFrame();
+      },
+    });
+
+    const syncSkinSprites = (targetSkin: PenaltyKickSkinConfig): void => {
+      void spriteBank.sync(collectPenaltyImages(targetSkin));
     };
 
-    const syncCanvasSize = (): void => {
-      if (!ctx || destroyed) return;
-      const rect = context.container.getBoundingClientRect();
-      const width = Math.round(rect.width > 0 ? rect.width : 375);
-      const height = Math.round(rect.height > 0 ? rect.height : 560);
-      const rawDpr = win?.devicePixelRatio ?? 1;
-      const dpr = Number.isFinite(rawDpr) ? rawDpr : 1;
-      if (
-        width === lastMeasuredWidth &&
-        height === lastMeasuredHeight &&
-        dpr === lastMeasuredDpr
-      ) {
-        return;
-      }
-      lastMeasuredWidth = width;
-      lastMeasuredHeight = height;
-      lastMeasuredDpr = dpr;
-      scaler.applyToCanvas(canvas, ctx, width, height, dpr);
+    const spawnKickPuff = (): void => {
+      const snap = sim.getSnapshot();
+      particles.burst({
+        x: snap.logicalWidth * 0.5,
+        y: 822,
+        count: 8,
+        colors: [skin.themePrimary, skin.accentColor, "#FFFFFF"],
+        speedMin: 70,
+        speedMax: 190,
+        angleMin: -Math.PI * 0.82,
+        angleMax: -Math.PI * 0.18,
+        sizeMin: 4,
+        sizeMax: 8,
+        lifeMin: 0.18,
+        lifeMax: 0.36,
+        gravity: 260,
+        drag: 0.94,
+        shapes: ["circle", "rect"],
+      });
     };
 
     const handleSimEvents = (events: readonly PenaltyKickEvent[]): void => {
       for (const ev of events) {
         if (destroyed) return;
         if (ev.kind === "goal") {
-          audio.play(ev.corner ? "win" : "catch");
+          if (ev.corner) {
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: ev.hatTrickBonus ? 38 : 28,
+              colors: [
+                skin.accentColor,
+                "#FDE047",
+                skin.goalAccent,
+                "#38BDF8",
+                "#F43F5E",
+                "#FFFFFF",
+              ],
+              speedMin: 120,
+              speedMax: 400,
+              sizeMin: 5,
+              sizeMax: 13,
+              lifeMin: 0.4,
+              lifeMax: 0.92,
+              gravity: 460,
+              drag: 0.95,
+              shapes: ["star", "rect", "circle"],
+            });
+            audio.play("win");
+          } else {
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: 20,
+              colors: [skin.goalAccent, skin.accentColor, "#4ADE80", "#FFFFFF"],
+              speedMin: 100,
+              speedMax: 320,
+              sizeMin: 5,
+              sizeMax: 11,
+              lifeMin: 0.35,
+              lifeMax: 0.78,
+              gravity: 420,
+              drag: 0.95,
+              shapes: ["rect", "circle", "star"],
+            });
+            audio.play("catch");
+          }
           context.emit({
             kind: "score",
             score: ev.score,
@@ -182,6 +224,21 @@ export const penaltyKickModule: GameModule = {
             combo: ev.combo,
           });
         } else if (ev.kind === "saved") {
+          particles.burst({
+            x: ev.x,
+            y: ev.y,
+            count: 16,
+            colors: ["#E2E8F0", "#94A3B8", "#F87171", "#FFFFFF"],
+            speedMin: 90,
+            speedMax: 280,
+            sizeMin: 4,
+            sizeMax: 10,
+            lifeMin: 0.28,
+            lifeMax: 0.62,
+            gravity: 340,
+            drag: 0.93,
+            shapes: ["circle", "rect"],
+          });
           audio.play("lose");
           context.emit({
             kind: "score",
@@ -206,20 +263,116 @@ export const penaltyKickModule: GameModule = {
       }
     };
 
-    const toLogical = (
-      event: PointerEvent,
-    ): { readonly x: number; readonly y: number } => {
-      const rect = canvas.getBoundingClientRect();
-      return scaler.toLogicalPoint(event.clientX, event.clientY, {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width || 375,
-        height: rect.height || 560,
-      });
-    };
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: penaltyKickManifest.logicalWidth,
+      logicalHeight: penaltyKickManifest.logicalHeight,
+      maxDpr: 2,
+      fit: "contain",
+      ariaLabel: penaltyKickManifest.name,
+      onResize: () => {
+        if (!destroyed) renderFrame();
+      },
+      onPointerDown: (pt, event) => {
+        if (
+          destroyed ||
+          !shouldAcceptPenaltyInput(
+            sim.getSnapshot().status,
+            paused,
+            event.target,
+          )
+        ) {
+          return;
+        }
+        void audio.unlock();
+        swipeStart = pt;
+        activePointerId =
+          typeof event.pointerId === "number" ? event.pointerId : null;
+        if (activePointerId !== null) {
+          try {
+            stage.canvas.setPointerCapture?.(activePointerId);
+          } catch {
+            // Ignore synthetic PointerEvents without active capture pointerId
+          }
+        }
+      },
+      onPointerUp: (pt, event) => {
+        if (activePointerId !== null && event.pointerId !== activePointerId) {
+          return;
+        }
+        if (!swipeStart) return;
+        const start = swipeStart;
+        swipeStart = null;
+        activePointerId = null;
+        if (
+          destroyed ||
+          !shouldAcceptPenaltyInput(sim.getSnapshot().status, paused)
+        ) {
+          return;
+        }
+        const dy = pt.y - start.y;
+        if (dy < -36) {
+          // Flick up shoots in flick direction
+          const aimX = 375 + (pt.x - start.x) * 1.45;
+          if (sim.shoot(aimX, 298)) {
+            audio.play("tick");
+            spawnKickPuff();
+          }
+        } else {
+          // Direct tap shoots toward tapped horizontal lane
+          if (sim.shoot(pt.x, pt.y <= 470 ? pt.y : 310)) {
+            audio.play("tick");
+            spawnKickPuff();
+          }
+        }
+      },
+      onPointerCancel: (_pt, event) => {
+        if (activePointerId === null || event.pointerId === activePointerId) {
+          swipeStart = null;
+          activePointerId = null;
+        }
+      },
+      onKeyDown: (event) => {
+        if (
+          destroyed ||
+          !shouldAcceptPenaltyInput(
+            sim.getSnapshot().status,
+            paused,
+            event.target,
+          )
+        ) {
+          return;
+        }
+        if (event.code === "KeyA" || event.code === "ArrowLeft") {
+          event.preventDefault();
+          void audio.unlock();
+          if (sim.shootLane("left")) {
+            audio.play("tick");
+            spawnKickPuff();
+          }
+        } else if (event.code === "KeyD" || event.code === "ArrowRight") {
+          event.preventDefault();
+          void audio.unlock();
+          if (sim.shootLane("right")) {
+            audio.play("tick");
+            spawnKickPuff();
+          }
+        } else if (event.code === "KeyS" || event.code === "Space") {
+          event.preventDefault();
+          void audio.unlock();
+          if (sim.shootLane("center")) {
+            audio.play("tick");
+            spawnKickPuff();
+          }
+        }
+      },
+    });
+    stage.canvas.style.position = "absolute";
+    stage.canvas.style.inset = "0";
 
     const loop = new FixedTimestepLoop({
       update: (dt) => {
+        particles.update(dt);
         const events = sim.step(dt * 1000);
         handleSimEvents(events);
         const snap = sim.getSnapshot();
@@ -241,82 +394,18 @@ export const penaltyKickModule: GameModule = {
       },
       render: () => {
         renderFrame();
-        if (sim.getSnapshot().status !== "running") {
+        const status = sim.getSnapshot().status;
+        if (
+          status === "idle" ||
+          status === "paused" ||
+          (status === "finished" && particles.getActiveCount() === 0)
+        ) {
           loop.pause();
         }
       },
     });
 
-    const handlePointerDown = (event: PointerEvent): void => {
-      if (!shouldAcceptPenaltyInput(sim.getSnapshot().status, paused)) return;
-      void audio.unlock();
-      swipeStart = toLogical(event);
-    };
-
-    const handlePointerUp = (event: PointerEvent): void => {
-      if (!swipeStart) return;
-      const start = swipeStart;
-      swipeStart = null;
-      if (!shouldAcceptPenaltyInput(sim.getSnapshot().status, paused)) return;
-      const end = toLogical(event);
-      const dy = end.y - start.y;
-      if (dy < -36) {
-        // Flick up shoots in flick direction
-        const aimX = 375 + (end.x - start.x) * 1.45;
-        if (sim.shoot(aimX, 298)) audio.play("tick");
-      } else {
-        // Direct tap shoots toward tapped horizontal lane
-        if (sim.shoot(end.x, end.y <= 470 ? end.y : 310)) {
-          audio.play("tick");
-        }
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (
-        !shouldAcceptPenaltyInput(sim.getSnapshot().status, paused, event.target)
-      ) {
-        return;
-      }
-      if (event.code === "KeyA" || event.code === "ArrowLeft") {
-        event.preventDefault();
-        void audio.unlock();
-        if (sim.shootLane("left")) audio.play("tick");
-      } else if (event.code === "KeyD" || event.code === "ArrowRight") {
-        event.preventDefault();
-        void audio.unlock();
-        if (sim.shootLane("right")) audio.play("tick");
-      } else if (event.code === "KeyS" || event.code === "Space") {
-        event.preventDefault();
-        void audio.unlock();
-        if (sim.shootLane("center")) audio.play("tick");
-      }
-    };
-
-    canvas.addEventListener("pointerdown", handlePointerDown);
-    win?.addEventListener("pointerup", handlePointerUp);
-    win?.addEventListener("keydown", handleKeyDown);
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      resizeObserver = new ResizeObserver(() => {
-        if (destroyed || pendingResizeRaf !== null) return;
-        if (win && typeof win.requestAnimationFrame === "function") {
-          pendingResizeRaf = win.requestAnimationFrame(() => {
-            pendingResizeRaf = null;
-            syncCanvasSize();
-            renderFrame();
-          });
-        } else {
-          syncCanvasSize();
-          renderFrame();
-        }
-      });
-      resizeObserver.observe(context.container);
-    }
-
-    loadSkinImages(skin);
-    syncCanvasSize();
+    syncSkinSprites(skin);
     renderFrame();
 
     return {
@@ -324,7 +413,9 @@ export const penaltyKickModule: GameModule = {
         if (destroyed) return;
         paused = false;
         swipeStart = null;
+        activePointerId = null;
         lastProgressEmitSec = -1;
+        particles.clear();
         void audio.unlock();
         sim.start();
         if (loop.getState() === "idle") loop.start();
@@ -340,27 +431,34 @@ export const penaltyKickModule: GameModule = {
       pause(): void {
         paused = true;
         swipeStart = null;
+        activePointerId = null;
         sim.pause();
         loop.pause();
       },
       resume(): void {
+        if (destroyed) return;
         paused = false;
         sim.resume();
         if (sim.getSnapshot().status === "running") loop.resume();
       },
       reset(): void {
+        if (destroyed) return;
         paused = false;
         swipeStart = null;
+        activePointerId = null;
         lastProgressEmitSec = -1;
+        particles.clear();
         sim.reset();
+        loop.pause();
         renderFrame();
       },
       setMuted(muted: boolean): void {
         audio.setMuted(muted);
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
         skin = resolvePenaltyKickSkin(nextSkin);
-        loadSkinImages(skin);
+        syncSkinSprites(skin);
         renderFrame();
       },
       dispatch(_command: ShellCommand): void {
@@ -369,24 +467,13 @@ export const penaltyKickModule: GameModule = {
       destroy(): void {
         if (destroyed) return;
         destroyed = true;
+        swipeStart = null;
+        activePointerId = null;
         loop.destroy();
-        resizeObserver?.disconnect();
-        if (
-          pendingResizeRaf !== null &&
-          win &&
-          typeof win.cancelAnimationFrame === "function"
-        ) {
-          win.cancelAnimationFrame(pendingResizeRaf);
-          pendingResizeRaf = null;
-        }
-        canvas.removeEventListener("pointerdown", handlePointerDown);
-        win?.removeEventListener("pointerup", handlePointerUp);
-        win?.removeEventListener("keydown", handleKeyDown);
-        assetLoader.clear();
+        particles.clear();
+        spriteBank.dispose();
+        stage.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) {
-          context.container.removeChild(canvas);
-        }
       },
     };
   },
@@ -416,5 +503,7 @@ export {
   type PenaltyKickSimulation,
   type PenaltyKickSnapshot,
   type PenaltyKickStatus,
+  type PenaltyPopup,
+  type PenaltySpark,
   type ShotLane,
 } from "./simulation.js";

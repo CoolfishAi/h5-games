@@ -1,9 +1,9 @@
 import {
-  AssetLoader,
   AudioController,
   FixedTimestepLoop,
-  ViewportScaler,
-  type AssetImageLike,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
 } from "@h5-games/canvas-kit";
 import type {
   GameModule,
@@ -23,8 +23,17 @@ import {
 } from "./renderer.js";
 import {
   createArcheryTargetSimulation,
+  type ArcheryTargetEvent,
   type ArcheryTargetStatus,
 } from "./simulation.js";
+
+const IGNORED_INPUT_TAGS: ReadonlySet<string> = new Set([
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "BUTTON",
+  "A",
+]);
 
 export function shouldAssignArcheryRelativePosition(
   computedPosition: string | undefined,
@@ -39,27 +48,28 @@ export function shouldAcceptArcheryInput(
 ): boolean {
   if (status !== "running" || paused) return false;
   if (target && typeof target === "object") {
-    const el = target as {
-      tagName?: string;
-      isContentEditable?: boolean;
-      getAttribute?: (name: string) => string | null;
-      closest?: (selector: string) => unknown;
-    };
-    if (el.isContentEditable) return false;
-    const tag = (el.tagName ?? "").toUpperCase();
+    if (Reflect.get(target, "isContentEditable") === true) return false;
+    const rawTag = Reflect.get(target, "tagName");
     if (
-      tag === "INPUT" ||
-      tag === "TEXTAREA" ||
-      tag === "SELECT" ||
-      tag === "BUTTON" ||
-      tag === "A"
+      typeof rawTag === "string" &&
+      IGNORED_INPUT_TAGS.has(rawTag.toUpperCase())
     ) {
       return false;
     }
-    if (el.getAttribute?.("role")?.toLowerCase() === "button") return false;
+    const getAttr = Reflect.get(target, "getAttribute");
     if (
-      typeof el.closest === "function" &&
-      el.closest("button,a,[role='button'],input,textarea,select,[contenteditable]")
+      typeof getAttr === "function" &&
+      String(getAttr.call(target, "role") ?? "").toLowerCase() === "button"
+    ) {
+      return false;
+    }
+    const closest = Reflect.get(target, "closest");
+    if (
+      typeof closest === "function" &&
+      closest.call(
+        target,
+        "button,a,[role='button'],input,textarea,select,[contenteditable]",
+      )
     ) {
       return false;
     }
@@ -79,27 +89,8 @@ export const archeryTargetModule: GameModule = {
       context.container.style.position = "relative";
     }
 
-    const canvas = doc.createElement("canvas");
-    canvas.style.position = "absolute";
-    canvas.style.inset = "0";
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    canvas.style.touchAction = "none";
-    canvas.style.userSelect = "none";
-    canvas.setAttribute("aria-label", archeryTargetManifest.name);
-
-    context.container.textContent = "";
-    context.container.appendChild(canvas);
-
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({
-      logicalWidth: archeryTargetManifest.logicalWidth,
-      logicalHeight: archeryTargetManifest.logicalHeight,
-      fit: "contain",
-    });
     const audio = new AudioController({ muted: context.muted });
-    const assetLoader = new AssetLoader({ timeoutMs: 4000 });
+    const particles = new ParticleSystem({ maxParticles: 160 });
 
     const durationSec = context.snapshot.rules.gameDurationSec ?? 25;
     const parsedParams = archeryTargetEngineParamsSchema.safeParse(
@@ -127,91 +118,197 @@ export const archeryTargetModule: GameModule = {
     let skin: ArcheryTargetSkinConfig = resolveArcheryTargetSkin(
       context.snapshot.skin,
     );
-    let loadedImages: ReadonlyMap<string, AssetImageLike> = new Map();
-    let loadSeq = 0;
     let paused = false;
     let destroyed = false;
     let lastProgressEmitSec = -1;
-    let lastMeasuredWidth = 0;
-    let lastMeasuredHeight = 0;
-    let lastMeasuredDpr = 0;
-    let pendingResizeRaf: number | null = null;
 
     const renderFrame = (): void => {
-      if (!ctx || destroyed) return;
+      if (!stage.ctx || destroyed) return;
+      stage.applyTransform();
       renderArcheryTargetCanvas({
-        ctx,
+        ctx: stage.ctx,
         snapshot: sim.getSnapshot(),
         skin,
-        images: loadedImages,
+        images: spriteBank.getAll(),
+        particles,
       });
     };
 
-    const loadSkinImages = (targetSkin: ArcheryTargetSkinConfig): void => {
-      const seq = ++loadSeq;
-      if (!targetSkin.arrowImage) {
-        loadedImages = new Map();
-        renderFrame();
-        return;
-      }
-      void assetLoader.load({ arrowImage: targetSkin.arrowImage }).then((report) => {
-        if (!destroyed && seq === loadSeq) {
-          loadedImages = report.images;
-          renderFrame();
+    const spriteBank = new SkinSpriteBank({
+      timeoutMs: 4000,
+      onUpdate: () => {
+        if (!destroyed) renderFrame();
+      },
+    });
+
+    const syncSkinSprites = (targetSkin: ArcheryTargetSkinConfig): void => {
+      void spriteBank.sync({ arrowImage: targetSkin.arrowImage });
+    };
+
+    const handleSimEvents = (events: readonly ArcheryTargetEvent[]): void => {
+      for (const ev of events) {
+        if (destroyed) return;
+        if (ev.kind === "hit") {
+          if (ev.ring === "bullseye") {
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: ev.combo >= 3 ? 30 : 24,
+              colors: [skin.accentColor, "#FDE047", "#F59E0B", "#FFFFFF"],
+              speedMin: 120,
+              speedMax: 360,
+              sizeMin: 5,
+              sizeMax: 13,
+              lifeMin: 0.35,
+              lifeMax: 0.82,
+              gravity: 260,
+              drag: 0.95,
+              shapes: ["star", "circle"],
+            });
+            audio.play("win");
+          } else if (ev.ring === "inner") {
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: 16,
+              colors: [skin.accentColor, skin.themePrimary, "#38BDF8", "#FFFFFF"],
+              speedMin: 95,
+              speedMax: 280,
+              sizeMin: 4,
+              sizeMax: 10,
+              lifeMin: 0.28,
+              lifeMax: 0.65,
+              gravity: 220,
+              drag: 0.95,
+              shapes: ["star", "circle", "rect"],
+            });
+            audio.play("catch");
+          } else {
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: 12,
+              colors: ["#BAE6FD", skin.themePrimary, "#FFFFFF"],
+              speedMin: 80,
+              speedMax: 230,
+              sizeMin: 4,
+              sizeMax: 9,
+              lifeMin: 0.25,
+              lifeMax: 0.56,
+              gravity: 200,
+              drag: 0.95,
+              shapes: ["circle", "rect"],
+            });
+            audio.play("catch");
+          }
+          context.emit({
+            kind: "score",
+            score: ev.score,
+            delta: ev.appliedDelta,
+            combo: ev.combo,
+          });
+        } else if (ev.kind === "miss") {
+          particles.burst({
+            x: ev.x,
+            y: ev.y,
+            count: 12,
+            colors: ["#CBD5E1", "#94A3B8", "#E2E8F0"],
+            speedMin: 50,
+            speedMax: 165,
+            sizeMin: 4,
+            sizeMax: 10,
+            lifeMin: 0.28,
+            lifeMax: 0.58,
+            gravity: 110,
+            drag: 0.92,
+            shapes: ["circle"],
+          });
+          audio.play("lose");
+        } else {
+          context.emit({
+            kind: "progress",
+            remainingMs: 0,
+            elapsedMs: ev.durationMs,
+            progress: 1,
+          });
+          context.emit({
+            kind: "finish",
+            score: ev.score,
+            durationMs: ev.durationMs,
+            metrics: ev.metrics,
+          });
         }
-      });
+      }
     };
 
-    const syncCanvasSize = (): void => {
-      if (!ctx || destroyed) return;
-      const rect = context.container.getBoundingClientRect();
-      const width = Math.round(rect.width > 0 ? rect.width : 375);
-      const height = Math.round(rect.height > 0 ? rect.height : 560);
-      const rawDpr = win?.devicePixelRatio ?? 1;
-      const dpr = Number.isFinite(rawDpr) ? rawDpr : 1;
+    const triggerFire = (target?: unknown): void => {
       if (
-        width === lastMeasuredWidth &&
-        height === lastMeasuredHeight &&
-        dpr === lastMeasuredDpr
+        destroyed ||
+        !shouldAcceptArcheryInput(sim.getSnapshot().status, paused, target)
       ) {
         return;
       }
-      lastMeasuredWidth = width;
-      lastMeasuredHeight = height;
-      lastMeasuredDpr = dpr;
-      scaler.applyToCanvas(canvas, ctx, width, height, dpr);
+      void audio.unlock();
+      if (sim.fireArrow()) {
+        const snap = sim.getSnapshot();
+        particles.burst({
+          x: snap.arrowX,
+          y: snap.arrowY + 12,
+          count: 5,
+          colors: [skin.accentColor, "#FEF3C7", "#FFFFFF"],
+          speedMin: 60,
+          speedMax: 160,
+          angleMin: -Math.PI * 0.72,
+          angleMax: -Math.PI * 0.28,
+          sizeMin: 3,
+          sizeMax: 7,
+          lifeMin: 0.14,
+          lifeMax: 0.28,
+          gravity: 80,
+          drag: 0.92,
+          shapes: ["circle"],
+        });
+        audio.play("tick");
+      }
     };
+
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: archeryTargetManifest.logicalWidth,
+      logicalHeight: archeryTargetManifest.logicalHeight,
+      maxDpr: 2,
+      fit: "contain",
+      ariaLabel: archeryTargetManifest.name,
+      onResize: () => {
+        if (!destroyed) renderFrame();
+      },
+      onPointerDown: (_pt, event) => {
+        triggerFire(event.target);
+      },
+      onKeyDown: (event) => {
+        if (event.code === "Space" || event.code === "ArrowUp") {
+          if (
+            !destroyed &&
+            shouldAcceptArcheryInput(
+              sim.getSnapshot().status,
+              paused,
+              event.target,
+            )
+          ) {
+            event.preventDefault();
+            triggerFire(event.target);
+          }
+        }
+      },
+    });
+    stage.canvas.style.position = "absolute";
+    stage.canvas.style.inset = "0";
 
     const loop = new FixedTimestepLoop({
       update: (dt) => {
+        particles.update(dt);
         const events = sim.step(dt * 1000);
-        for (const ev of events) {
-          if (destroyed) return;
-          if (ev.kind === "hit") {
-            audio.play(ev.ring === "bullseye" ? "win" : "catch");
-            context.emit({
-              kind: "score",
-              score: ev.score,
-              delta: ev.appliedDelta,
-              combo: ev.combo,
-            });
-          } else if (ev.kind === "miss") {
-            audio.play("lose");
-          } else {
-            context.emit({
-              kind: "progress",
-              remainingMs: 0,
-              elapsedMs: ev.durationMs,
-              progress: 1,
-            });
-            context.emit({
-              kind: "finish",
-              score: ev.score,
-              durationMs: ev.durationMs,
-              metrics: ev.metrics,
-            });
-          }
-        }
+        handleSimEvents(events);
         const snap = sim.getSnapshot();
         if (
           snap.status === "running" &&
@@ -231,61 +328,18 @@ export const archeryTargetModule: GameModule = {
       },
       render: () => {
         renderFrame();
-        if (sim.getSnapshot().status !== "running") {
+        const status = sim.getSnapshot().status;
+        if (
+          status === "idle" ||
+          status === "paused" ||
+          (status === "finished" && particles.getActiveCount() === 0)
+        ) {
           loop.pause();
         }
       },
     });
 
-    const triggerFire = (target?: unknown): void => {
-      if (!shouldAcceptArcheryInput(sim.getSnapshot().status, paused, target)) {
-        return;
-      }
-      void audio.unlock();
-      if (sim.fireArrow()) {
-        audio.play("tick");
-      }
-    };
-
-    const handlePointerDown = (): void => triggerFire();
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.code === "Space" || event.code === "ArrowUp") {
-        if (
-          shouldAcceptArcheryInput(
-            sim.getSnapshot().status,
-            paused,
-            event.target,
-          )
-        ) {
-          event.preventDefault();
-          triggerFire(event.target);
-        }
-      }
-    };
-
-    canvas.addEventListener("pointerdown", handlePointerDown);
-    win?.addEventListener("keydown", handleKeyDown);
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      resizeObserver = new ResizeObserver(() => {
-        if (destroyed || pendingResizeRaf !== null) return;
-        if (win && typeof win.requestAnimationFrame === "function") {
-          pendingResizeRaf = win.requestAnimationFrame(() => {
-            pendingResizeRaf = null;
-            syncCanvasSize();
-            renderFrame();
-          });
-        } else {
-          syncCanvasSize();
-          renderFrame();
-        }
-      });
-      resizeObserver.observe(context.container);
-    }
-
-    loadSkinImages(skin);
-    syncCanvasSize();
+    syncSkinSprites(skin);
     renderFrame();
 
     return {
@@ -293,6 +347,7 @@ export const archeryTargetModule: GameModule = {
         if (destroyed) return;
         paused = false;
         lastProgressEmitSec = -1;
+        particles.clear();
         void audio.unlock();
         sim.start();
         if (loop.getState() === "idle") {
@@ -314,6 +369,7 @@ export const archeryTargetModule: GameModule = {
         loop.pause();
       },
       resume(): void {
+        if (destroyed) return;
         paused = false;
         sim.resume();
         if (sim.getSnapshot().status === "running") {
@@ -321,17 +377,21 @@ export const archeryTargetModule: GameModule = {
         }
       },
       reset(): void {
+        if (destroyed) return;
         paused = false;
         lastProgressEmitSec = -1;
+        particles.clear();
         sim.reset();
+        loop.pause();
         renderFrame();
       },
       setMuted(muted: boolean): void {
         audio.setMuted(muted);
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
         skin = resolveArcheryTargetSkin(nextSkin);
-        loadSkinImages(skin);
+        syncSkinSprites(skin);
         renderFrame();
       },
       dispatch(_command: ShellCommand): void {
@@ -341,22 +401,10 @@ export const archeryTargetModule: GameModule = {
         if (destroyed) return;
         destroyed = true;
         loop.destroy();
-        resizeObserver?.disconnect();
-        if (
-          pendingResizeRaf !== null &&
-          win &&
-          typeof win.cancelAnimationFrame === "function"
-        ) {
-          win.cancelAnimationFrame(pendingResizeRaf);
-          pendingResizeRaf = null;
-        }
-        canvas.removeEventListener("pointerdown", handlePointerDown);
-        win?.removeEventListener("keydown", handleKeyDown);
-        assetLoader.clear();
+        particles.clear();
+        spriteBank.dispose();
+        stage.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) {
-          context.container.removeChild(canvas);
-        }
       },
     };
   },
@@ -377,11 +425,14 @@ export {
 } from "./renderer.js";
 export {
   createArcheryTargetSimulation,
+  type ArcheryPopup,
   type ArcheryTargetConfig,
   type ArcheryTargetEvent,
   type ArcheryTargetSimulation,
   type ArcheryTargetSnapshot,
   type ArcheryTargetStatus,
+  type ArcheryTrailPoint,
   type ArrowPhase,
   type HitRing,
+  type StuckArrow,
 } from "./simulation.js";

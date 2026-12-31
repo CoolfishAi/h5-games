@@ -1,6 +1,22 @@
+import {
+  AudioController,
+  FixedTimestepLoop,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
+} from "@h5-games/canvas-kit";
 import type { PrizeConfig } from "@h5-games/contract";
 import type { RingTossState } from "./controller.js";
 import type { RingTossSkinConfig } from "./manifest.js";
+import {
+  RING_TOSS_LOGICAL_HEIGHT,
+  RING_TOSS_LOGICAL_WIDTH,
+  createRingTossPhysicsStage,
+  hitTestRingTossPedestal,
+  isInsideLaunchRing,
+  renderRingTossCanvas,
+  shortRingTossPrizeName,
+} from "./physics-stage.js";
 
 const STYLE_ID = "h5g-ring-toss-style";
 
@@ -14,7 +30,6 @@ const RING_TOSS_CSS = `
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 6px 10px;
   box-sizing: border-box;
   border-radius: 22px;
   overflow: hidden;
@@ -23,6 +38,23 @@ const RING_TOSS_CSS = `
 }
 .h5g-rt-root.h5g-rt-transparent {
   background: transparent;
+}
+.h5g-rt-canvas-host {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  min-height: 310px;
+}
+.h5g-rt-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 6px 10px;
+  box-sizing: border-box;
 }
 .h5g-rt-booth {
   width: 100%;
@@ -49,16 +81,10 @@ const RING_TOSS_CSS = `
   background: linear-gradient(180deg, rgba(185, 28, 28, 0.44) 0%, rgba(127, 29, 29, 0.72) 100%);
   cursor: pointer;
   color: #fef3c7;
-  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-}
-.h5g-rt-slot:hover {
-  transform: translateY(-2px);
-  border-color: var(--rt-accent);
 }
 .h5g-rt-slot.h5g-rt-slot-hit {
   border-color: #fef08a;
   box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.55), 0 0 18px rgba(250, 204, 21, 0.5);
-  transform: scale(1.04);
 }
 .h5g-rt-thumb-wrap {
   width: 48px;
@@ -77,16 +103,11 @@ const RING_TOSS_CSS = `
   object-fit: cover;
   display: block;
 }
-.h5g-rt-thumb-fallback {
-  font-size: 22px;
-  line-height: 1;
-}
 .h5g-rt-pedestal {
   width: 82%;
   height: 8px;
   border-radius: 999px;
   background: linear-gradient(90deg, #b45309, var(--rt-accent), #b45309);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 .h5g-rt-name {
   font-size: 11px;
@@ -101,7 +122,7 @@ const RING_TOSS_CSS = `
 .h5g-rt-launch-zone {
   position: relative;
   width: 100%;
-  height: 98px;
+  height: 92px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -111,7 +132,7 @@ const RING_TOSS_CSS = `
 .h5g-rt-ring-btn {
   position: relative;
   width: 112px;
-  height: 76px;
+  height: 68px;
   border: none;
   background: transparent;
   padding: 0;
@@ -119,21 +140,17 @@ const RING_TOSS_CSS = `
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.15s ease;
-}
-.h5g-rt-ring-btn:hover {
-  transform: scale(1.06);
 }
 .h5g-rt-ring-img {
   width: 104px;
-  height: 72px;
+  height: 66px;
   object-fit: contain;
   display: block;
   pointer-events: none;
 }
 .h5g-rt-ring-css {
   width: 92px;
-  height: 46px;
+  height: 44px;
   border-radius: 999px;
   border: 9px solid var(--rt-primary);
   box-shadow: inset 0 0 0 3px var(--rt-accent), 0 6px 14px rgba(0, 0, 0, 0.45);
@@ -144,24 +161,6 @@ const RING_TOSS_CSS = `
 }
 .h5g-rt-ring-btn.h5g-rt-ring-fallback .h5g-rt-ring-img {
   display: none;
-}
-.h5g-rt-ring-btn.h5g-rt-tossing {
-  animation: h5g-rt-arc var(--rt-duration, 1300ms) cubic-bezier(0.22, 0.88, 0.32, 1) forwards;
-}
-.h5g-rt-ring-btn.h5g-rt-missed {
-  animation: h5g-rt-arc-miss var(--rt-duration, 1300ms) cubic-bezier(0.22, 0.82, 0.34, 1) forwards;
-}
-@keyframes h5g-rt-arc {
-  0% { transform: translate(0px, 0px) scale(1) rotateX(0deg); opacity: 1; }
-  45% { transform: translate(calc(var(--rt-dx, 0px) * 0.55), calc(var(--rt-dy, -160px) - 56px)) scale(0.86) rotateX(48deg); opacity: 1; }
-  85% { transform: translate(var(--rt-dx, 0px), var(--rt-dy, -160px)) scale(0.62) rotateX(62deg); opacity: 1; }
-  100% { transform: translate(var(--rt-dx, 0px), calc(var(--rt-dy, -160px) + 6px)) scale(0.58) rotateX(66deg); opacity: 0.96; }
-}
-@keyframes h5g-rt-arc-miss {
-  0% { transform: translate(0px, 0px) scale(1) rotate(0deg); opacity: 1; }
-  45% { transform: translate(calc(var(--rt-dx, 0px) * 0.55), calc(var(--rt-dy, -160px) - 52px)) scale(0.86) rotate(-14deg); opacity: 1; }
-  76% { transform: translate(calc(var(--rt-dx, 0px) + 18px), calc(var(--rt-dy, -160px) - 6px)) scale(0.64) rotate(22deg); opacity: 1; }
-  100% { transform: translate(calc(var(--rt-dx, 0px) + 38px), calc(var(--rt-dy, -160px) + 28px)) scale(0.52) rotate(42deg); opacity: 0.55; }
 }
 .h5g-rt-tip {
   font-size: 11px;
@@ -174,16 +173,33 @@ const RING_TOSS_CSS = `
 `;
 
 function ensureStyle(doc: Document): void {
-  if (doc.getElementById(STYLE_ID)) return;
+  if (typeof doc.getElementById === "function" && doc.getElementById(STYLE_ID)) {
+    return;
+  }
+  if (!doc.head || typeof doc.head.appendChild !== "function") {
+    return;
+  }
   const style = doc.createElement("style");
   style.id = STYLE_ID;
   style.textContent = RING_TOSS_CSS;
   doc.head.appendChild(style);
 }
 
-function shortPrizeName(name: string): string {
-  const clean = name.replace(/^[一二三四五六七八九十]+等奖\s*/, "").trim();
-  return clean.length > 5 ? `${clean.slice(0, 5)}…` : clean;
+function collectRingTossSprites(
+  skin: RingTossSkinConfig,
+  prizes: readonly PrizeConfig[],
+): Record<string, string> {
+  const manifest: Record<string, string> = {};
+  if (skin.ringImage.trim().length > 0) {
+    manifest.ringImage = skin.ringImage.trim();
+  }
+  for (let i = 0; i < prizes.length; i += 1) {
+    const url = prizes[i]?.imageUrl?.trim() ?? "";
+    if (url.length > 0) {
+      manifest[`prize-${i}`] = url;
+    }
+  }
+  return manifest;
 }
 
 export interface RingTossViewOptions {
@@ -192,12 +208,15 @@ export interface RingTossViewOptions {
   readonly tossDurationMs: number;
   readonly initialSkin: RingTossSkinConfig;
   readonly initialState: RingTossState;
+  readonly muted?: boolean;
   readonly onToss: (aimIndex?: number) => void;
 }
 
 export interface RingTossView {
   applySkin(skin: RingTossSkinConfig): void;
   renderState(state: RingTossState): void;
+  setMuted(muted: boolean): void;
+  setPaused(paused: boolean): void;
   destroy(): void;
 }
 
@@ -207,115 +226,279 @@ export function createRingTossView(options: RingTossViewOptions): RingTossView {
   ensureStyle(doc);
 
   const displayPrizes = [...options.prizes];
-  const cols = displayPrizes.length > 6 ? 4 : 3;
   const cleanups: Array<() => void> = [];
+  let skin: RingTossSkinConfig = options.initialSkin;
+  let currentState: RingTossState = options.initialState;
+  let destroyed = false;
+  let paused = false;
+  let postSettleTailSec = 0;
+
+  const audio = new AudioController({ muted: options.muted ?? false });
+  const particles = new ParticleSystem({ maxParticles: 150 });
+  const physicsStage = createRingTossPhysicsStage({
+    prizes: displayPrizes,
+    tossDurationMs,
+    logicalWidth: RING_TOSS_LOGICAL_WIDTH,
+    logicalHeight: RING_TOSS_LOGICAL_HEIGHT,
+  });
 
   const root = doc.createElement("div");
   root.className = "h5g-rt-root";
   root.style.setProperty("--rt-duration", `${tossDurationMs}ms`);
 
-  const booth = doc.createElement("div");
-  booth.className = "h5g-rt-booth";
-  booth.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-  booth.setAttribute("role", "group");
-  booth.setAttribute("aria-label", "庙会奖品陈列台");
-
-  const slotButtons: HTMLButtonElement[] = [];
-
-  for (let i = 0; i < displayPrizes.length; i += 1) {
-    const prize = displayPrizes[i]!;
-    const btn = doc.createElement("button");
-    btn.type = "button";
-    btn.className = "h5g-rt-slot";
-    btn.setAttribute("aria-label", `套向 ${prize.name}`);
-
-    const thumbWrap = doc.createElement("div");
-    thumbWrap.className = "h5g-rt-thumb-wrap";
-
-    const fallback = doc.createElement("span");
-    fallback.className = "h5g-rt-thumb-fallback";
-    fallback.textContent = prize.kind === "none" ? "🏮" : "🎁";
-    fallback.style.display = "none";
-
-    const img = doc.createElement("img");
-    img.className = "h5g-rt-thumb";
-    img.alt = prize.name;
-    img.draggable = false;
-    img.src = prize.imageUrl;
-    const onImgErr = (): void => {
-      img.style.display = "none";
-      fallback.style.display = "inline";
-    };
-    img.addEventListener("error", onImgErr);
-    cleanups.push(() => img.removeEventListener("error", onImgErr));
-
-    thumbWrap.appendChild(img);
-    thumbWrap.appendChild(fallback);
-
-    const pedestal = doc.createElement("div");
-    pedestal.className = "h5g-rt-pedestal";
-    pedestal.setAttribute("aria-hidden", "true");
-
-    const label = doc.createElement("span");
-    label.className = "h5g-rt-name";
-    label.textContent = shortPrizeName(prize.name);
-
-    btn.appendChild(thumbWrap);
-    btn.appendChild(pedestal);
-    btn.appendChild(label);
-
-    const slotIdx = i;
-    const handleSlotClick = (): void => onToss(slotIdx);
-    btn.addEventListener("click", handleSlotClick);
-    cleanups.push(() => btn.removeEventListener("click", handleSlotClick));
-
-    slotButtons.push(btn);
-    booth.appendChild(btn);
-  }
-
-  const launchZone = doc.createElement("div");
-  launchZone.className = "h5g-rt-launch-zone";
-
-  const ringBtn = doc.createElement("button");
-  ringBtn.type = "button";
-  ringBtn.className = "h5g-rt-ring-btn";
-  ringBtn.setAttribute("aria-label", "抛出套圈");
-
-  const ringImg = doc.createElement("img");
-  ringImg.className = "h5g-rt-ring-img";
-  ringImg.alt = "";
-  ringImg.draggable = false;
-  const onRingImgErr = (): void => {
-    ringBtn.classList.add("h5g-rt-ring-fallback");
-  };
-  ringImg.addEventListener("error", onRingImgErr);
-  cleanups.push(() => ringImg.removeEventListener("error", onRingImgErr));
-
-  const ringCss = doc.createElement("span");
-  ringCss.className = "h5g-rt-ring-css";
-  ringCss.setAttribute("aria-hidden", "true");
-
-  ringBtn.appendChild(ringImg);
-  ringBtn.appendChild(ringCss);
-
-  const handleRingClick = (): void => onToss();
-  ringBtn.addEventListener("click", handleRingClick);
-  cleanups.push(() => ringBtn.removeEventListener("click", handleRingClick));
-
-  const tip = doc.createElement("div");
-  tip.className = "h5g-rt-tip";
-  tip.textContent = "点击任意奖品或彩环即可抛圈";
-
-  launchZone.appendChild(ringBtn);
-  launchZone.appendChild(tip);
-
-  root.appendChild(booth);
-  root.appendChild(launchZone);
+  const canvasHost = doc.createElement("div");
+  canvasHost.className = "h5g-rt-canvas-host";
+  root.appendChild(canvasHost);
 
   container.textContent = "";
   container.appendChild(root);
 
-  const applySkin = (skin: RingTossSkinConfig): void => {
+  const renderCanvas = (): void => {
+    if (destroyed || !stage.ctx) return;
+    stage.applyTransform();
+    renderRingTossCanvas({
+      ctx: stage.ctx,
+      snapshot: physicsStage.getSnapshot(),
+      skin,
+      images: spriteBank.getAll(),
+      particles,
+    });
+  };
+
+  const spriteBank = new SkinSpriteBank({
+    timeoutMs: 4000,
+    onUpdate: () => {
+      if (!destroyed && stage.ctx) {
+        renderCanvas();
+      }
+    },
+  });
+
+  const stage = createCanvasStage({
+    container: canvasHost,
+    logicalWidth: RING_TOSS_LOGICAL_WIDTH,
+    logicalHeight: RING_TOSS_LOGICAL_HEIGHT,
+    maxDpr: 2,
+    fit: "contain",
+    ariaLabel: "庙会套圈圈展台",
+    onResize: () => {
+      renderCanvas();
+    },
+    onPointerMove: (pt) => {
+      if (destroyed || paused || currentState.kind !== "idle") return;
+      const hitIdx = hitTestRingTossPedestal(physicsStage.getPedestals(), pt.x, pt.y);
+      if (hitIdx !== null) {
+        physicsStage.setAimIndex(hitIdx);
+        renderCanvas();
+      }
+    },
+    onPointerDown: (pt) => {
+      if (destroyed || paused) return;
+      void audio.unlock();
+      const hitIdx = hitTestRingTossPedestal(physicsStage.getPedestals(), pt.x, pt.y);
+      if (hitIdx !== null) {
+        physicsStage.setAimIndex(hitIdx);
+        onToss(hitIdx);
+        return;
+      }
+      if (isInsideLaunchRing(pt.x, pt.y)) {
+        onToss(physicsStage.getSnapshot().aimIndex);
+        return;
+      }
+      onToss(physicsStage.getSnapshot().aimIndex);
+    },
+  });
+
+  const hasCanvas2d = stage.ctx !== null;
+  if (hasCanvas2d) {
+    stage.canvas.style.cursor = "pointer";
+  } else {
+    // Graceful DOM fallback for jsdom / headless environments where 2D context is unavailable
+    if (canvasHost.parentElement === root) {
+      root.removeChild(canvasHost);
+    }
+  }
+
+  // DOM fallback elements (only mounted when 2D canvas context is null)
+  let fallbackSlotButtons: HTMLButtonElement[] = [];
+  let fallbackRingBtn: HTMLButtonElement | null = null;
+  let fallbackRingImg: HTMLImageElement | null = null;
+  let fallbackTip: HTMLDivElement | null = null;
+
+  if (!hasCanvas2d) {
+    const cols = displayPrizes.length > 6 ? 4 : 3;
+    const fallbackWrap = doc.createElement("div");
+    fallbackWrap.className = "h5g-rt-fallback";
+
+    const booth = doc.createElement("div");
+    booth.className = "h5g-rt-booth";
+    booth.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+    booth.setAttribute("role", "group");
+    booth.setAttribute("aria-label", "庙会奖品陈列台");
+
+    fallbackSlotButtons = [];
+    for (let i = 0; i < displayPrizes.length; i += 1) {
+      const prize = displayPrizes[i]!;
+      const btn = doc.createElement("button");
+      btn.type = "button";
+      btn.className = "h5g-rt-slot";
+      btn.setAttribute("aria-label", `套向 ${prize.name}`);
+
+      const thumbWrap = doc.createElement("div");
+      thumbWrap.className = "h5g-rt-thumb-wrap";
+      const img = doc.createElement("img");
+      img.className = "h5g-rt-thumb";
+      img.alt = prize.name;
+      img.src = prize.imageUrl;
+      thumbWrap.appendChild(img);
+
+      const pedestal = doc.createElement("div");
+      pedestal.className = "h5g-rt-pedestal";
+      pedestal.setAttribute("aria-hidden", "true");
+
+      const label = doc.createElement("span");
+      label.className = "h5g-rt-name";
+      label.textContent = shortRingTossPrizeName(prize.name);
+
+      btn.appendChild(thumbWrap);
+      btn.appendChild(pedestal);
+      btn.appendChild(label);
+
+      const slotIdx = i;
+      const handleSlotClick = (): void => {
+        void audio.unlock();
+        onToss(slotIdx);
+      };
+      btn.addEventListener("click", handleSlotClick);
+      cleanups.push(() => btn.removeEventListener("click", handleSlotClick));
+
+      fallbackSlotButtons.push(btn);
+      booth.appendChild(btn);
+    }
+
+    const launchZone = doc.createElement("div");
+    launchZone.className = "h5g-rt-launch-zone";
+
+    const ringBtn = doc.createElement("button");
+    ringBtn.type = "button";
+    ringBtn.className = "h5g-rt-ring-btn";
+    ringBtn.setAttribute("aria-label", "抛出套圈");
+
+    const ringImg = doc.createElement("img");
+    ringImg.className = "h5g-rt-ring-img";
+    ringImg.alt = "";
+    const ringCss = doc.createElement("span");
+    ringCss.className = "h5g-rt-ring-css";
+    ringCss.setAttribute("aria-hidden", "true");
+
+    ringBtn.appendChild(ringImg);
+    ringBtn.appendChild(ringCss);
+
+    const handleRingClick = (): void => {
+      void audio.unlock();
+      onToss();
+    };
+    ringBtn.addEventListener("click", handleRingClick);
+    cleanups.push(() => ringBtn.removeEventListener("click", handleRingClick));
+
+    const tip = doc.createElement("div");
+    tip.className = "h5g-rt-tip";
+    tip.textContent = "点击任意奖品或彩环即可抛圈";
+
+    launchZone.appendChild(ringBtn);
+    launchZone.appendChild(tip);
+    fallbackWrap.appendChild(booth);
+    fallbackWrap.appendChild(launchZone);
+    root.appendChild(fallbackWrap);
+
+    fallbackRingBtn = ringBtn;
+    fallbackRingImg = ringImg;
+    fallbackTip = tip;
+  }
+
+  const loop = new FixedTimestepLoop({
+    update: (dt) => {
+      if (destroyed || paused) return;
+      particles.update(dt);
+      const events = physicsStage.step(dt);
+
+      for (const ev of events) {
+        if (destroyed) return;
+        if (ev.kind === "pegHit") {
+          audio.play(ev.outcomeKind === "win" ? "catch" : "tick");
+          particles.burst({
+            x: ev.x,
+            y: ev.y,
+            count: ev.outcomeKind === "win" ? 12 : 10,
+            colors:
+              ev.outcomeKind === "win"
+                ? [skin.accentColor, "#FEF08A", "#FFFFFF"]
+                : ["#FCA5A5", skin.boothAccent, "#FFFFFF"],
+            speedMin: 70,
+            speedMax: 210,
+            gravity: 360,
+            drag: 0.94,
+            shapes: ["circle", "star"],
+          });
+        } else if (ev.kind === "settledWin") {
+          audio.play("win");
+          postSettleTailSec = 0.9;
+          particles.burst({
+            x: ev.x,
+            y: ev.y,
+            count: 34,
+            colors: [skin.accentColor, skin.themePrimary, "#FEF08A", "#FFFFFF"],
+            speedMin: 100,
+            speedMax: 340,
+            gravity: 380,
+            drag: 0.96,
+            shapes: ["star", "rect", "circle"],
+          });
+        } else if (ev.kind === "settledMiss") {
+          audio.play("lose");
+          postSettleTailSec = 0.5;
+          particles.burst({
+            x: ev.x,
+            y: ev.y,
+            count: 8,
+            colors: ["#CBD5E1", skin.boothAccent],
+            speedMin: 40,
+            speedMax: 130,
+            gravity: 260,
+            drag: 0.92,
+            shapes: ["circle"],
+          });
+        }
+      }
+
+      if (!physicsStage.isAnimating()) {
+        postSettleTailSec = Math.max(0, postSettleTailSec - dt);
+      }
+    },
+    render: () => {
+      renderCanvas();
+      if (
+        !physicsStage.isAnimating() &&
+        postSettleTailSec <= 0 &&
+        particles.getActiveCount() === 0
+      ) {
+        loop.pause();
+      }
+    },
+  });
+
+  const ensureLoopRunning = (): void => {
+    if (destroyed || paused || !hasCanvas2d) return;
+    if (loop.getState() === "idle") {
+      loop.start();
+    } else if (loop.getState() === "paused") {
+      loop.resume();
+    }
+  };
+
+  const applySkin = (nextSkin: RingTossSkinConfig): void => {
+    if (destroyed) return;
+    skin = nextSkin;
     root.style.setProperty("--rt-primary", skin.themePrimary);
     root.style.setProperty("--rt-accent", skin.accentColor);
     root.style.setProperty("--rt-bg-top", skin.themeBgTop);
@@ -323,56 +506,79 @@ export function createRingTossView(options: RingTossViewOptions): RingTossView {
     root.style.setProperty("--rt-booth-accent", skin.boothAccent);
     root.classList.toggle("h5g-rt-transparent", skin.bgImage.trim().length > 0);
 
-    if (skin.ringImage.trim().length > 0) {
-      ringBtn.classList.remove("h5g-rt-ring-fallback");
-      ringImg.src = skin.ringImage;
-    } else {
-      ringBtn.classList.add("h5g-rt-ring-fallback");
-      ringImg.removeAttribute("src");
+    if (fallbackRingBtn && fallbackRingImg) {
+      if (skin.ringImage.trim().length > 0) {
+        fallbackRingBtn.classList.remove("h5g-rt-ring-fallback");
+        fallbackRingImg.src = skin.ringImage;
+      } else {
+        fallbackRingBtn.classList.add("h5g-rt-ring-fallback");
+        fallbackRingImg.removeAttribute("src");
+      }
+    }
+
+    if (hasCanvas2d) {
+      void spriteBank.sync(collectRingTossSprites(skin, displayPrizes));
+      renderCanvas();
     }
   };
 
   const renderState = (state: RingTossState): void => {
-    for (const btn of slotButtons) {
-      btn.classList.remove("h5g-rt-slot-hit");
-    }
-    ringBtn.classList.remove("h5g-rt-tossing", "h5g-rt-missed");
-
-    if (state.kind === "idle") {
-      tip.textContent = "点击任意奖品或彩环即可抛圈";
-      return;
-    }
-    if (state.kind === "requesting") {
-      tip.textContent = "蓄力瞄准中...";
-      return;
-    }
-
-    const col = state.targetIndex % cols;
-    const row = Math.floor(state.targetIndex / cols);
-    const colCenter = (cols - 1) / 2;
-    const dx = Math.round((col - colCenter) * (cols > 3 ? 78 : 102));
-    const dy = row === 0 ? -220 : -118;
-    ringBtn.style.setProperty("--rt-dx", `${dx}px`);
-    ringBtn.style.setProperty("--rt-dy", `${dy}px`);
+    if (destroyed) return;
+    const prevKind = currentState.kind;
+    currentState = state;
+    physicsStage.syncControllerState(state);
 
     if (state.kind === "tossing") {
-      // Force reflow so repeat tosses always restart CSS animation
-      void ringBtn.offsetWidth;
-      ringBtn.classList.add(
-        state.outcome.kind === "win" ? "h5g-rt-tossing" : "h5g-rt-missed",
-      );
-      tip.textContent = "彩环飞出中...";
+      audio.play("tick");
+      postSettleTailSec = 0.6;
+      ensureLoopRunning();
+    } else if (state.kind === "revealed") {
+      if (state.outcome.kind === "win" && prevKind !== "revealed" && hasCanvas2d) {
+        const ped = physicsStage.getPedestals()[state.targetIndex];
+        if (ped && particles.getActiveCount() === 0) {
+          particles.burst({
+            x: ped.pegX,
+            y: ped.pegY,
+            count: 24,
+            colors: [skin.accentColor, skin.themePrimary, "#FEF08A", "#FFFFFF"],
+            speedMin: 90,
+            speedMax: 290,
+            gravity: 340,
+            drag: 0.95,
+            shapes: ["star", "circle"],
+          });
+          postSettleTailSec = 0.8;
+          ensureLoopRunning();
+        }
+      }
+    } else if (state.kind === "idle") {
+      particles.clear();
+      postSettleTailSec = 0;
+      loop.pause();
+    }
+
+    if (!hasCanvas2d) {
+      for (const btn of fallbackSlotButtons) {
+        btn.classList.remove("h5g-rt-slot-hit");
+      }
+      if (fallbackTip) {
+        if (state.kind === "idle") {
+          fallbackTip.textContent = "点击任意奖品或彩环即可抛圈";
+        } else if (state.kind === "requesting") {
+          fallbackTip.textContent = "蓄力瞄准中...";
+        } else if (state.kind === "tossing") {
+          fallbackTip.textContent = "彩环划弧飞出中...";
+        } else if (state.outcome.kind === "win") {
+          fallbackSlotButtons[state.targetIndex]?.classList.add("h5g-rt-slot-hit");
+          fallbackTip.textContent = "精准套中好礼！再次点击可继续抛环";
+        } else {
+          fallbackTip.textContent = "差一点点，点击彩环再来一圈！";
+        }
+      }
       return;
     }
 
-    // revealed
-    const hitBtn = slotButtons[state.targetIndex];
-    if (hitBtn && state.outcome.kind === "win") {
-      hitBtn.classList.add("h5g-rt-slot-hit");
-      tip.textContent = "精准套中好礼！再次点击可继续抛环";
-    } else {
-      tip.textContent = "差一点点，点击彩环再来一圈！";
-    }
+    renderCanvas();
   };
 
   applySkin(options.initialSkin);
@@ -381,7 +587,27 @@ export function createRingTossView(options: RingTossViewOptions): RingTossView {
   return {
     applySkin,
     renderState,
+    setMuted(muted: boolean): void {
+      audio.setMuted(muted);
+    },
+    setPaused(nextPaused: boolean): void {
+      paused = nextPaused;
+      if (paused) {
+        loop.pause();
+      } else if (physicsStage.isAnimating() || particles.getActiveCount() > 0) {
+        ensureLoopRunning();
+      }
+    },
     destroy(): void {
+      if (destroyed) return;
+      destroyed = true;
+      loop.destroy();
+      particles.clear();
+      spriteBank.clear();
+      spriteBank.dispose();
+      physicsStage.destroy();
+      stage.destroy();
+      void audio.dispose();
       for (const cleanup of cleanups) {
         cleanup();
       }

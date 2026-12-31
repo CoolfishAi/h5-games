@@ -1,42 +1,98 @@
-import { AudioController, FixedTimestepLoop, ViewportScaler } from "@h5-games/canvas-kit";
-import type { GameModule, GameRuntime, GameRuntimeContext, ShellCommand } from "@h5-games/contract";
-import { golfPuttEngineParamsSchema, golfPuttManifest, resolveGolfPuttSkin, type GolfPuttSkinConfig } from "./manifest.js";
+import {
+  AudioController,
+  FixedTimestepLoop,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
+} from "@h5-games/canvas-kit";
+import type {
+  GameModule,
+  GameRuntime,
+  GameRuntimeContext,
+  ShellCommand,
+} from "@h5-games/contract";
+import {
+  golfPuttEngineParamsSchema,
+  golfPuttManifest,
+  resolveGolfPuttSkin,
+  type GolfPuttSkinConfig,
+} from "./manifest.js";
 import { renderGolfPutt } from "./renderer.js";
-import { createGolfPuttState, puttBall, startGolfPutt, stepGolfPutt } from "./simulation.js";
+import {
+  GOLF_LOGICAL_HEIGHT,
+  GOLF_LOGICAL_WIDTH,
+  cancelGolfAimDrag,
+  createGolfPuttState,
+  destroyGolfPuttState,
+  puttBall,
+  releaseGolfAimDrag,
+  resetGolfPutt,
+  setGolfAimDrag,
+  startGolfPutt,
+  stepGolfPutt,
+} from "./simulation.js";
+
+function collectGolfImages(skin: GolfPuttSkinConfig): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (skin.bgImage) out.bgImage = skin.bgImage;
+  return out;
+}
 
 export const golfPuttModule: GameModule = {
   manifest: golfPuttManifest,
   mount(context: GameRuntimeContext): GameRuntime {
     const doc = context.container.ownerDocument;
     const win = doc.defaultView;
-    if (!context.container.style.position || context.container.style.position === "static") context.container.style.position = "relative";
-    const canvas = doc.createElement("canvas");
-    canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer;";
-    canvas.setAttribute("aria-label", golfPuttManifest.name);
-    context.container.textContent = "";
-    context.container.appendChild(canvas);
+    const computedPos =
+      win?.getComputedStyle?.(context.container).position ||
+      context.container.style.position;
+    if (!computedPos || computedPos === "static") {
+      context.container.style.position = "relative";
+    }
 
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({ logicalWidth: 750, logicalHeight: 900, maxDpr: 2, fit: "contain" });
     const audio = new AudioController({ muted: context.muted });
+    const particles = new ParticleSystem({ maxParticles: 160 });
     const durationSec = context.snapshot.rules.gameDurationSec ?? 30;
     const state = createGolfPuttState(durationSec);
     let skin: GolfPuttSkinConfig = resolveGolfPuttSkin(context.snapshot.skin);
-    let cachedRect = context.container.getBoundingClientRect();
     let destroyed = false;
     let paused = false;
-    const loadSprite = (_next: GolfPuttSkinConfig): void => {};
-    const syncSize = (): void => {
-      if (!ctx || destroyed) return;
-      cachedRect = context.container.getBoundingClientRect();
-      const dpr = win && Number.isFinite(win.devicePixelRatio) ? win.devicePixelRatio : 1;
-      scaler.applyToCanvas(canvas, ctx, Math.max(1, Math.round(cachedRect.width || 340)), Math.max(1, Math.round(cachedRect.height || 400)), dpr);
-    };
-    const render = (): void => { if (ctx && !destroyed) renderGolfPutt(ctx, state, skin); };
-    const emitScore = (delta: number): void => {
-      if (delta !== 0 && !destroyed) context.emit({ kind: "score", score: state.score, delta, combo: state.combo });
-    };
+    let clockSec = 0;
     let lastProgressBucket = -1;
+
+    let dragging = false;
+    let activePointerId: number | null = null;
+    let dragStartX = 0;
+    let dragStartY = 0;
+
+    const renderFrame = (): void => {
+      if (!stage.ctx || destroyed) return;
+      stage.applyTransform();
+      renderGolfPutt(stage.ctx, state, skin, {
+        particles,
+        images: spriteBank.getAll(),
+        clockSec,
+      });
+    };
+
+    const spriteBank = new SkinSpriteBank({
+      timeoutMs: 4000,
+      onUpdate: () => {
+        if (!destroyed) renderFrame();
+      },
+    });
+
+    const emitScore = (delta: number): void => {
+      if (delta !== 0 && !destroyed) {
+        context.emit({
+          kind: "score",
+          score: state.score,
+          delta,
+          combo: state.combo,
+        });
+      }
+    };
+
     const emitProgress = (): void => {
       if (destroyed) return;
       const totalMs = Math.max(1, Math.round(state.durationSec * 1000));
@@ -51,76 +107,273 @@ export const golfPuttModule: GameModule = {
         progress: Math.min(1, elapsedMs / totalMs),
       });
     };
+
+    const resetDragState = (): void => {
+      dragging = false;
+      activePointerId = null;
+      cancelGolfAimDrag(state);
+    };
+
+    const onWindowBlur = (): void => {
+      if (!destroyed && dragging) {
+        resetDragState();
+      }
+    };
+    win?.addEventListener("blur", onWindowBlur);
+
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: GOLF_LOGICAL_WIDTH,
+      logicalHeight: GOLF_LOGICAL_HEIGHT,
+      maxDpr: 2,
+      fit: "contain",
+      ariaLabel: golfPuttManifest.name,
+      onResize: () => {
+        renderFrame();
+      },
+      onPointerDown: (pt, event) => {
+        if (destroyed || paused || state.phase !== "playing" || state.moving) {
+          return;
+        }
+        void audio.unlock();
+        dragging = true;
+        activePointerId = event.pointerId;
+        dragStartX = pt.x;
+        dragStartY = pt.y;
+        try {
+          stage.canvas.setPointerCapture?.(event.pointerId);
+        } catch {
+          // Ignore synthetic PointerEvents without active capture pointerId
+        }
+      },
+      onPointerMove: (pt, event) => {
+        if (destroyed || paused || !dragging) return;
+        if (activePointerId !== null && event.pointerId !== activePointerId) {
+          return;
+        }
+        setGolfAimDrag(state, dragStartX, dragStartY, pt.x, pt.y);
+      },
+      onPointerUp: (pt, event) => {
+        if (destroyed || !dragging) return;
+        if (activePointerId !== null && event.pointerId !== activePointerId) {
+          return;
+        }
+        const dragDist = Math.hypot(pt.x - dragStartX, pt.y - dragStartY);
+        const hadAim = state.aim !== null;
+        dragging = false;
+        activePointerId = null;
+        if (paused || state.phase !== "playing") {
+          cancelGolfAimDrag(state);
+          return;
+        }
+        const launched =
+          hadAim && dragDist >= 18
+            ? releaseGolfAimDrag(state)
+            : puttBall(state, pt.x, pt.y);
+        cancelGolfAimDrag(state);
+        if (launched) {
+          audio.play("tick");
+        }
+      },
+      onPointerCancel: (_pt, event) => {
+        if (activePointerId === null || event.pointerId === activePointerId) {
+          resetDragState();
+        }
+      },
+      onKeyDown: (event) => {
+        if (destroyed || paused || state.phase !== "playing") return;
+        if (event.code === "Space") {
+          event.preventDefault();
+          void audio.unlock();
+          if (puttBall(state, state.holeX, state.holeY)) {
+            audio.play("tick");
+          }
+        }
+      },
+    });
+    stage.canvas.style.cursor = "pointer";
+
     const loop = new FixedTimestepLoop({
       update: (dt) => {
+        clockSec += dt;
+        particles.update(dt);
         const res = stepGolfPutt(state, dt);
+
+        for (const ev of res.events) {
+          if (destroyed) return;
+          if (ev.kind === "bumperHit") {
+            audio.play("catch");
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: Math.max(8, Math.round(14 * ev.intensity)),
+              colors: [skin.accentColor, "#FEF08A", "#FFFFFF"],
+              speedMin: 80,
+              speedMax: 240,
+              gravity: 160,
+              drag: 0.94,
+              shapes: ["circle", "star"],
+            });
+          } else if (ev.kind === "wallHit") {
+            audio.play("tick");
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: 7,
+              colors: [skin.accentColor, "#BBF7D0", "#FFFFFF"],
+              speedMin: 55,
+              speedMax: 165,
+              gravity: 120,
+              drag: 0.92,
+              shapes: ["circle"],
+            });
+          } else if (ev.kind === "holeIn") {
+            audio.play("win");
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: ev.bankShot ? 36 : 26,
+              colors: [
+                skin.accentColor,
+                skin.themePrimary,
+                "#38BDF8",
+                "#FFFFFF",
+              ],
+              speedMin: 110,
+              speedMax: 340,
+              gravity: 340,
+              drag: 0.96,
+              shapes: ["star", "rect", "circle"],
+            });
+          }
+        }
+
         emitScore(res.scoreDelta);
         emitProgress();
+
         if (res.ended && !destroyed) {
+          resetDragState();
           audio.play("win");
-          context.emit({ kind: "finish", score: state.score, durationMs: Math.round(state.elapsedSec * 1000) });
+          context.emit({
+            kind: "finish",
+            score: state.score,
+            durationMs: Math.round(state.elapsedSec * 1000),
+            metrics: {
+              holesSunk: state.holesSunk,
+              bankShots: state.bankShots,
+              maxCombo: state.maxCombo,
+              strokes: state.strokes,
+            },
+          });
           loop.pause();
         }
       },
-      render,
+      render: renderFrame,
     });
 
-    const onPointerDown = (e: PointerEvent): void => {
-      if (destroyed || paused || state.phase !== "playing") return;
-      void audio.unlock();
-      const w = cachedRect.width || 340;
-      const h = cachedRect.height || 400;
-      const lx = ((e.clientX - cachedRect.left) / w) * 750;
-      const ly = ((e.clientY - cachedRect.top) / h) * 900;
-      void lx; void ly;
-      puttBall(state, lx, ly);
-    };
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (destroyed || paused || state.phase !== "playing") return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (e.code === "Space") { e.preventDefault(); puttBall(state, state.holeX, state.holeY); }
-    };
-    canvas.addEventListener("pointerdown", onPointerDown);
-    win?.addEventListener("keydown", onKeyDown);
-    loadSprite(skin);
-    syncSize();
-    render();
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      ro = new ResizeObserver(() => { syncSize(); render(); });
-      ro.observe(context.container);
-    }
+    void spriteBank.sync(collectGolfImages(skin));
+    renderFrame();
+
     return {
       start(): void {
         if (destroyed) return;
         paused = false;
+        resetDragState();
+        particles.clear();
+        void audio.unlock();
         startGolfPutt(state);
         lastProgressBucket = -1;
         emitProgress();
         context.emit({ kind: "score", score: 0, delta: 0, combo: 0 });
-        if (loop.getState() === "idle") loop.start(); else loop.resume();
-        render();
+        if (loop.getState() === "idle") {
+          loop.start();
+        } else {
+          loop.resume();
+        }
+        renderFrame();
       },
-      pause(): void { paused = true; loop.pause(); },
-      resume(): void { paused = false; if (state.phase === "playing") loop.resume(); },
-      reset(): void { startGolfPutt(state); state.phase = "idle"; loop.pause(); render(); },
-      setMuted(m: boolean): void { audio.setMuted(m); },
-      applySkin(next: Readonly<Record<string, string>>): void { skin = resolveGolfPuttSkin(next); loadSprite(skin); render(); },
+      pause(): void {
+        if (destroyed) return;
+        paused = true;
+        resetDragState();
+        loop.pause();
+      },
+      resume(): void {
+        if (destroyed) return;
+        paused = false;
+        if (state.phase === "playing") {
+          loop.resume();
+        }
+      },
+      reset(): void {
+        if (destroyed) return;
+        paused = false;
+        resetDragState();
+        particles.clear();
+        resetGolfPutt(state);
+        loop.pause();
+        renderFrame();
+      },
+      setMuted(m: boolean): void {
+        audio.setMuted(m);
+      },
+      applySkin(next: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
+        skin = resolveGolfPuttSkin(next);
+        void spriteBank.sync(collectGolfImages(skin));
+        renderFrame();
+      },
       dispatch(_cmd: ShellCommand): void {},
       destroy(): void {
         if (destroyed) return;
         destroyed = true;
+        resetDragState();
+        win?.removeEventListener("blur", onWindowBlur);
         loop.destroy();
-        ro?.disconnect();
-        canvas.removeEventListener("pointerdown", onPointerDown);
-        win?.removeEventListener("keydown", onKeyDown);
+        particles.clear();
+        spriteBank.clear();
+        spriteBank.dispose();
+        destroyGolfPuttState(state);
+        stage.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) context.container.removeChild(canvas);
       },
     };
   },
 };
 
-export { DEFAULT_GOLF_PUTT_SKIN, golfPuttEngineParamsSchema, engineParamsSchema, golfPuttManifest, resolveGolfPuttSkin, type GolfPuttSkinConfig } from "./manifest.js";
-export { createGolfPuttState, startGolfPutt, stepGolfPutt } from "./simulation.js";
+export {
+  DEFAULT_GOLF_PUTT_SKIN,
+  engineParamsSchema,
+  golfPuttEngineParamsSchema,
+  golfPuttManifest,
+  resolveGolfPuttSkin,
+  type GolfPuttEngineParams,
+  type GolfPuttSkinConfig,
+} from "./manifest.js";
+export {
+  BALL_RADIUS,
+  CUP_CAPTURE_RADIUS,
+  CUP_RADIUS,
+  GREEN_BOTTOM,
+  GREEN_LEFT,
+  GREEN_RIGHT,
+  GREEN_TOP,
+  TEE_X,
+  TEE_Y,
+  cancelGolfAimDrag,
+  createGolfPuttState,
+  destroyGolfPuttState,
+  puttBall,
+  releaseGolfAimDrag,
+  resetGolfPutt,
+  setGolfAimDrag,
+  startGolfPutt,
+  stepGolfPutt,
+  type GolfAimGuide,
+  type GolfBumper,
+  type GolfDeflector,
+  type GolfPopup,
+  type GolfPuttState,
+  type GolfPuttStepEvent,
+  type GolfPuttStepResult,
+} from "./simulation.js";
