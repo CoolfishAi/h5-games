@@ -44,19 +44,31 @@ export type SpaceShooterEvent =
   | {
       readonly kind: "enemy_destroyed";
       readonly enemyKind: SpaceEnemyKind;
+      readonly x: number;
+      readonly y: number;
       readonly points: number;
       readonly appliedDelta: number;
       readonly score: number;
       readonly combo: number;
     }
   | {
+      readonly kind: "enemy_hit";
+      readonly enemyKind: SpaceEnemyKind;
+      readonly x: number;
+      readonly y: number;
+    }
+  | {
       readonly kind: "player_hit";
+      readonly x: number;
+      readonly y: number;
       readonly penalty: number;
       readonly appliedDelta: number;
       readonly score: number;
     }
   | {
       readonly kind: "laser_fired";
+      readonly x: number;
+      readonly y: number;
     }
   | {
       readonly kind: "finish";
@@ -285,8 +297,9 @@ export function createSpaceShooterSimulation(
       fireAccumSec += dt;
       if (fireAccumSec >= FIRE_INTERVAL_SEC) {
         fireAccumSec -= FIRE_INTERVAL_SEC;
-        bolts.push({ id: nextId++, x: shipX, y: shipY - 46, vy: BOLT_SPEED });
-        events.push({ kind: "laser_fired" });
+        const boltY = shipY - 46;
+        bolts.push({ id: nextId++, x: shipX, y: boltY, vy: BOLT_SPEED });
+        events.push({ kind: "laser_fired", x: shipX, y: boltY });
       }
 
       // Spawn enemies
@@ -368,6 +381,8 @@ export function createSpaceShooterSimulation(
               events.push({
                 kind: "enemy_destroyed",
                 enemyKind: en.kind,
+                x: en.x,
+                y: en.y,
                 points: pts,
                 appliedDelta,
                 score,
@@ -376,6 +391,12 @@ export function createSpaceShooterSimulation(
               break;
             }
             spawnExplosion(b.x, b.y, "#FDE047", 4);
+            events.push({
+              kind: "enemy_hit",
+              enemyKind: en.kind,
+              x: b.x,
+              y: b.y,
+            });
           }
         }
 
@@ -409,6 +430,8 @@ export function createSpaceShooterSimulation(
             });
             events.push({
               kind: "player_hit",
+              x: shipX,
+              y: shipY,
               penalty: hitPenalty,
               appliedDelta,
               score,

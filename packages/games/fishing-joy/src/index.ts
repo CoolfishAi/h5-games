@@ -1,9 +1,9 @@
 import {
-  AssetLoader,
   AudioController,
   FixedTimestepLoop,
-  ViewportScaler,
-  type AssetImageLike,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
 } from "@h5-games/canvas-kit";
 import type {
   GameModule,
@@ -24,6 +24,14 @@ import {
   type FishingJoyStatus,
 } from "./simulation.js";
 
+const IGNORED_INPUT_TAGS: ReadonlySet<string> = new Set([
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "BUTTON",
+  "A",
+]);
+
 export function shouldAssignFishingJoyRelativePosition(
   computedPosition: string | undefined,
 ): boolean {
@@ -37,10 +45,29 @@ export function shouldAcceptFishingJoyInput(
 ): boolean {
   if (status !== "running" || paused) return false;
   if (target && typeof target === "object") {
-    const el = target as { tagName?: string; isContentEditable?: boolean };
-    if (el.isContentEditable) return false;
-    const tag = (el.tagName ?? "").toUpperCase();
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+    if (Reflect.get(target, "isContentEditable") === true) return false;
+    const rawTag = Reflect.get(target, "tagName");
+    if (
+      typeof rawTag === "string" &&
+      IGNORED_INPUT_TAGS.has(rawTag.toUpperCase())
+    ) {
+      return false;
+    }
+    const getAttr = Reflect.get(target, "getAttribute");
+    if (
+      typeof getAttr === "function" &&
+      String(getAttr.call(target, "role") ?? "").toLowerCase() === "button"
+    ) {
+      return false;
+    }
+    const closest = Reflect.get(target, "closest");
+    if (
+      typeof closest === "function" &&
+      closest.call(
+        target,
+        "button,a,[role='button'],input,textarea,select,[contenteditable]",
+      )
+    ) {
       return false;
     }
   }
@@ -50,11 +77,11 @@ export function shouldAcceptFishingJoyInput(
 function collectFishImages(
   skin: FishingJoySkinConfig,
 ): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (skin.fishImage) out.fishImage = skin.fishImage;
-  if (skin.koiImage) out.koiImage = skin.koiImage;
-  if (skin.pufferImage) out.pufferImage = skin.pufferImage;
-  return out;
+  return {
+    fishImage: skin.fishImage,
+    koiImage: skin.koiImage,
+    pufferImage: skin.pufferImage,
+  };
 }
 
 export const fishingJoyModule: GameModule = {
@@ -69,28 +96,8 @@ export const fishingJoyModule: GameModule = {
       context.container.style.position = "relative";
     }
 
-    const canvas = doc.createElement("canvas");
-    canvas.style.position = "absolute";
-    canvas.style.inset = "0";
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    canvas.style.touchAction = "manipulation";
-    canvas.style.userSelect = "none";
-    canvas.style.cursor = "crosshair";
-    canvas.setAttribute("aria-label", fishingJoyManifest.name);
-
-    context.container.textContent = "";
-    context.container.appendChild(canvas);
-
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({
-      logicalWidth: fishingJoyManifest.logicalWidth,
-      logicalHeight: fishingJoyManifest.logicalHeight,
-      fit: "contain",
-    });
     const audio = new AudioController({ muted: context.muted });
-    const assetLoader = new AssetLoader({ timeoutMs: 4000 });
+    const particles = new ParticleSystem({ maxParticles: 160 });
 
     const durationSec = context.snapshot.rules.gameDurationSec ?? 25;
     const parsedParams = fishingJoyEngineParamsSchema.safeParse(
@@ -113,114 +120,197 @@ export const fishingJoyModule: GameModule = {
     let skin: FishingJoySkinConfig = resolveFishingJoySkin(
       context.snapshot.skin,
     );
-    let loadedImages: ReadonlyMap<string, AssetImageLike> = new Map();
-    let skinLoadSeq = 0;
     let paused = false;
     let destroyed = false;
     let lastProgressEmitSec = -1;
-    let lastMeasuredWidth = 0;
-    let lastMeasuredHeight = 0;
-    let lastMeasuredDpr = 0;
-    let pendingResizeRaf: number | null = null;
 
     const renderFrame = (): void => {
-      if (!ctx || destroyed) return;
+      if (!stage.ctx || destroyed) return;
+      stage.applyTransform();
       renderFishingJoyCanvas({
-        ctx,
+        ctx: stage.ctx,
         snapshot: sim.getSnapshot(),
         skin,
-        images: loadedImages,
+        images: spriteBank.getAll(),
+        particles,
       });
     };
 
-    const loadSkinImages = (targetSkin: FishingJoySkinConfig): void => {
-      const seq = ++skinLoadSeq;
-      const manifest = collectFishImages(targetSkin);
-      if (Object.keys(manifest).length === 0) {
-        loadedImages = new Map();
-        renderFrame();
-        return;
-      }
-      void assetLoader.load(manifest).then((report) => {
-        if (!destroyed && seq === skinLoadSeq) {
-          loadedImages = report.images;
-          renderFrame();
-        }
-      });
-    };
-
-    const syncCanvasSize = (): void => {
-      if (!ctx || destroyed) return;
-      const rect = context.container.getBoundingClientRect();
-      const width = Math.round(rect.width > 0 ? rect.width : 375);
-      const height = Math.round(rect.height > 0 ? rect.height : 560);
-      const rawDpr = win?.devicePixelRatio ?? 1;
-      const dpr = Number.isFinite(rawDpr) ? rawDpr : 1;
-      if (
-        width === lastMeasuredWidth &&
-        height === lastMeasuredHeight &&
-        dpr === lastMeasuredDpr
-      ) {
-        return;
-      }
-      lastMeasuredWidth = width;
-      lastMeasuredHeight = height;
-      lastMeasuredDpr = dpr;
-      scaler.applyToCanvas(canvas, ctx, width, height, dpr);
-    };
+    const spriteBank = new SkinSpriteBank({
+      timeoutMs: 4000,
+      onUpdate: () => {
+        if (!destroyed) renderFrame();
+      },
+    });
 
     const handleEvents = (events: readonly FishingJoyEvent[]): void => {
       for (const ev of events) {
         if (destroyed) return;
-        if (ev.kind === "shot_fired") {
-          audio.play("tick");
-        } else if (ev.kind === "fish_caught") {
-          audio.play(ev.count >= 2 ? "win" : "catch");
-          context.emit({
-            kind: "score",
-            score: ev.score,
-            delta: ev.appliedDelta,
-            combo: ev.combo,
-          });
-        } else if (ev.kind === "puffer_hit") {
-          audio.play("bomb");
-          context.emit({
-            kind: "score",
-            score: ev.score,
-            delta: ev.appliedDelta,
-            combo: 0,
-          });
-        } else {
-          context.emit({
-            kind: "progress",
-            remainingMs: 0,
-            elapsedMs: ev.durationMs,
-            progress: 1,
-          });
-          context.emit({
-            kind: "finish",
-            score: ev.score,
-            durationMs: ev.durationMs,
-            metrics: ev.metrics,
-          });
+        switch (ev.kind) {
+          case "shot_fired": {
+            audio.play("tick");
+            const snap = sim.getSnapshot();
+            const muzzleX = snap.cannonX + Math.cos(snap.cannonAngle) * 68;
+            const muzzleY = snap.cannonY + Math.sin(snap.cannonAngle) * 68;
+            particles.burst({
+              x: muzzleX,
+              y: muzzleY,
+              count: 8,
+              colors: [skin.netColor, "#E0F2FE", "#BAE6FD"],
+              speedMin: 60,
+              speedMax: 180,
+              angleMin: snap.cannonAngle - 0.5,
+              angleMax: snap.cannonAngle + 0.5,
+              sizeMin: 4,
+              sizeMax: 9,
+              lifeMin: 0.25,
+              lifeMax: 0.55,
+              gravity: -140,
+              drag: 0.94,
+              shapes: ["circle"],
+            });
+            break;
+          }
+          case "net_cast": {
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: 14,
+              colors: [skin.netColor, "#E0F2FE", "#BAE6FD", "#FFFFFF"],
+              speedMin: 70,
+              speedMax: 210,
+              sizeMin: 4,
+              sizeMax: 10,
+              lifeMin: 0.35,
+              lifeMax: 0.75,
+              gravity: -160,
+              drag: 0.95,
+              shapes: ["circle"],
+            });
+            break;
+          }
+          case "fish_caught": {
+            audio.play(ev.count >= 2 ? "win" : "catch");
+            const isJackpot = ev.count >= 2 || ev.hasKoi;
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: isJackpot ? 24 : 14,
+              colors: isJackpot
+                ? ["#FDE047", skin.accentColor, "#FEF08A", "#FFFFFF"]
+                : [skin.accentColor, "#FDE047", "#FFFFFF", skin.netColor],
+              speedMin: 90,
+              speedMax: isJackpot ? 290 : 220,
+              sizeMin: 5,
+              sizeMax: isJackpot ? 13 : 10,
+              lifeMin: 0.35,
+              lifeMax: 0.8,
+              gravity: -70,
+              drag: 0.94,
+              shapes: ["star", "circle"],
+            });
+            context.emit({
+              kind: "score",
+              score: ev.score,
+              delta: ev.appliedDelta,
+              combo: ev.combo,
+            });
+            break;
+          }
+          case "puffer_hit": {
+            audio.play("bomb");
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: 16,
+              colors: ["#EF4444", "#F59E0B", "#FCA5A5"],
+              speedMin: 80,
+              speedMax: 240,
+              sizeMin: 5,
+              sizeMax: 11,
+              lifeMin: 0.3,
+              lifeMax: 0.65,
+              gravity: 60,
+              drag: 0.93,
+              shapes: ["circle", "rect"],
+            });
+            context.emit({
+              kind: "score",
+              score: ev.score,
+              delta: ev.appliedDelta,
+              combo: 0,
+            });
+            break;
+          }
+          case "finish": {
+            context.emit({
+              kind: "progress",
+              remainingMs: 0,
+              elapsedMs: ev.durationMs,
+              progress: 1,
+            });
+            context.emit({
+              kind: "finish",
+              score: ev.score,
+              durationMs: ev.durationMs,
+              metrics: ev.metrics,
+            });
+            break;
+          }
+          default: {
+            const _exhaustive: never = ev;
+            return _exhaustive;
+          }
         }
       }
     };
 
-    const toLogical = (
-      event: PointerEvent,
-    ): { readonly x: number; readonly y: number } => {
-      const rect = canvas.getBoundingClientRect();
-      return scaler.toLogicalPoint(event.clientX, event.clientY, {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width || 375,
-        height: rect.height || 560,
-      });
-    };
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: fishingJoyManifest.logicalWidth,
+      logicalHeight: fishingJoyManifest.logicalHeight,
+      maxDpr: 2,
+      fit: "contain",
+      ariaLabel: fishingJoyManifest.name,
+      onResize: () => {
+        renderFrame();
+      },
+      onPointerDown: (pt, event) => {
+        if (
+          destroyed ||
+          !shouldAcceptFishingJoyInput(
+            sim.getSnapshot().status,
+            paused,
+            event.target,
+          )
+        ) {
+          return;
+        }
+        void audio.unlock();
+        handleEvents(sim.fireAt(pt.x, pt.y));
+      },
+      onKeyDown: (event) => {
+        if (event.code === "Space") {
+          if (
+            !destroyed &&
+            shouldAcceptFishingJoyInput(
+              sim.getSnapshot().status,
+              paused,
+              event.target,
+            )
+          ) {
+            event.preventDefault();
+            void audio.unlock();
+            handleEvents(sim.quickFire());
+          }
+        }
+      },
+    });
+    stage.canvas.style.cursor = "crosshair";
 
     const loop = new FixedTimestepLoop({
       update: (dt) => {
+        particles.update(dt);
         const events = sim.step(dt * 1000);
         handleEvents(events);
         const snap = sim.getSnapshot();
@@ -242,58 +332,16 @@ export const fishingJoyModule: GameModule = {
       },
       render: () => {
         renderFrame();
-        if (sim.getSnapshot().status !== "running") {
+        if (
+          sim.getSnapshot().status !== "running" &&
+          particles.getActiveCount() === 0
+        ) {
           loop.pause();
         }
       },
     });
 
-    const handlePointerDown = (event: PointerEvent): void => {
-      if (!shouldAcceptFishingJoyInput(sim.getSnapshot().status, paused)) return;
-      void audio.unlock();
-      const pt = toLogical(event);
-      handleEvents(sim.fireAt(pt.x, pt.y));
-    };
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.code === "Space") {
-        if (
-          shouldAcceptFishingJoyInput(
-            sim.getSnapshot().status,
-            paused,
-            event.target,
-          )
-        ) {
-          event.preventDefault();
-          void audio.unlock();
-          handleEvents(sim.quickFire());
-        }
-      }
-    };
-
-    canvas.addEventListener("pointerdown", handlePointerDown);
-    win?.addEventListener("keydown", handleKeyDown);
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      resizeObserver = new ResizeObserver(() => {
-        if (destroyed || pendingResizeRaf !== null) return;
-        if (win && typeof win.requestAnimationFrame === "function") {
-          pendingResizeRaf = win.requestAnimationFrame(() => {
-            pendingResizeRaf = null;
-            syncCanvasSize();
-            renderFrame();
-          });
-        } else {
-          syncCanvasSize();
-          renderFrame();
-        }
-      });
-      resizeObserver.observe(context.container);
-    }
-
-    loadSkinImages(skin);
-    syncCanvasSize();
+    void spriteBank.sync(collectFishImages(skin));
     renderFrame();
 
     return {
@@ -301,6 +349,7 @@ export const fishingJoyModule: GameModule = {
         if (destroyed) return;
         paused = false;
         lastProgressEmitSec = -1;
+        particles.clear();
         void audio.unlock();
         sim.start();
         if (loop.getState() === "idle") {
@@ -331,7 +380,9 @@ export const fishingJoyModule: GameModule = {
       reset(): void {
         paused = false;
         lastProgressEmitSec = -1;
+        particles.clear();
         sim.reset();
+        loop.pause();
         renderFrame();
       },
       setMuted(muted: boolean): void {
@@ -339,7 +390,7 @@ export const fishingJoyModule: GameModule = {
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
         skin = resolveFishingJoySkin(nextSkin);
-        loadSkinImages(skin);
+        void spriteBank.sync(collectFishImages(skin));
         renderFrame();
       },
       dispatch(_command: ShellCommand): void {
@@ -349,22 +400,10 @@ export const fishingJoyModule: GameModule = {
         if (destroyed) return;
         destroyed = true;
         loop.destroy();
-        resizeObserver?.disconnect();
-        if (
-          pendingResizeRaf !== null &&
-          win &&
-          typeof win.cancelAnimationFrame === "function"
-        ) {
-          win.cancelAnimationFrame(pendingResizeRaf);
-          pendingResizeRaf = null;
-        }
-        canvas.removeEventListener("pointerdown", handlePointerDown);
-        win?.removeEventListener("keydown", handleKeyDown);
-        assetLoader.clear();
+        particles.clear();
+        spriteBank.dispose();
+        stage.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) {
-          context.container.removeChild(canvas);
-        }
       },
     };
   },

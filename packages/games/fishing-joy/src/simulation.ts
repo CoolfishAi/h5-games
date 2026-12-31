@@ -56,7 +56,15 @@ export type FishingJoyEvent =
       readonly targetY: number;
     }
   | {
+      readonly kind: "net_cast";
+      readonly x: number;
+      readonly y: number;
+    }
+  | {
       readonly kind: "fish_caught";
+      readonly x: number;
+      readonly y: number;
+      readonly hasKoi: boolean;
       readonly count: number;
       readonly multiBonus: number;
       readonly points: number;
@@ -66,6 +74,8 @@ export type FishingJoyEvent =
     }
   | {
       readonly kind: "puffer_hit";
+      readonly x: number;
+      readonly y: number;
       readonly penalty: number;
       readonly appliedDelta: number;
       readonly score: number;
@@ -244,15 +254,20 @@ export function createFishingJoySimulation(
       }
     }
 
-    const events: FishingJoyEvent[] = [];
+    const events: FishingJoyEvent[] = [{ kind: "net_cast", x: nx, y: ny }];
 
     if (goodHits.length > 0) {
       const multiBonus = goodHits.length >= 2 ? 5 : 0;
       let rawGain = multiBonus;
+      let hasKoi = false;
       for (const f of goodHits) {
         rawGain += f.kind === "koi" ? koiPoints : fishPoints;
-        if (f.kind === "koi") koiCaught += 1;
-        else fishCaught += 1;
+        if (f.kind === "koi") {
+          koiCaught += 1;
+          hasKoi = true;
+        } else {
+          fishCaught += 1;
+        }
         combo += 1;
         if (combo > maxCombo) maxCombo = combo;
       }
@@ -272,6 +287,9 @@ export function createFishingJoySimulation(
       });
       events.push({
         kind: "fish_caught",
+        x: nx,
+        y: ny,
+        hasKoi,
         count: goodHits.length,
         multiBonus,
         points: rawGain,
@@ -298,6 +316,8 @@ export function createFishingJoySimulation(
       });
       events.push({
         kind: "puffer_hit",
+        x: nx,
+        y: ny,
         penalty: pufferPenalty,
         appliedDelta,
         score,

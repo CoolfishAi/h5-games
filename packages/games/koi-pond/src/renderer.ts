@@ -1,27 +1,18 @@
-import type { AssetImageLike } from "@h5-games/canvas-kit";
+import {
+  drawRoundedRectPath,
+  isDrawableImage,
+  type AssetImageLike,
+  type ParticleSystem,
+} from "@h5-games/canvas-kit";
 import type { KoiPondSkinConfig } from "./manifest.js";
 import type { KoiPondState } from "./simulation.js";
-
-function drawRoundedRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  const rad = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.lineTo(x + w - rad, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-  ctx.lineTo(x + w, y + h - rad);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-  ctx.lineTo(x + rad, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-  ctx.lineTo(x, y + rad);
-  ctx.quadraticCurveTo(x, y, x + rad, y);
-  ctx.closePath();
-}
 
 export function renderKoiPondCanvas(
   ctx: CanvasRenderingContext2D,
   state: KoiPondState,
   skin: KoiPondSkinConfig,
   koiImage: AssetImageLike | undefined,
+  particles?: ParticleSystem,
 ): void {
   ctx.clearRect(0, 0, 750, 900);
 
@@ -44,6 +35,12 @@ export function renderKoiPondCanvas(
   ctx.fill();
   ctx.lineWidth = 6;
   ctx.strokeStyle = skin.accentColor;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(375, 450, 276, 0, Math.PI * 2);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = skin.themePrimary;
   ctx.stroke();
 
   // Concentric ripple rings
@@ -72,10 +69,11 @@ export function renderKoiPondCanvas(
   ctx.fill();
 
   // Animated swimming golden koi
+  ctx.save();
   ctx.translate(state.koiX, state.koiY);
   ctx.rotate(state.koiAngleRad + Math.PI / 2);
-  if (koiImage) {
-    ctx.drawImage(koiImage as unknown as CanvasImageSource, -96, -96, 192, 192);
+  if (isDrawableImage(koiImage)) {
+    ctx.drawImage(koiImage, -96, -96, 192, 192);
   } else {
     ctx.beginPath();
     ctx.ellipse(0, 0, 36, 74, 0, 0, Math.PI * 2);
@@ -85,5 +83,9 @@ export function renderKoiPondCanvas(
     ctx.strokeStyle = "#FEF08A";
     ctx.stroke();
   }
+  ctx.restore();
+
+  // Shimmering water-petal and golden luck particles in pond coordinates
+  particles?.render(ctx);
   ctx.restore();
 }

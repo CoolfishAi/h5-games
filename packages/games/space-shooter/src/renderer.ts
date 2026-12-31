@@ -1,4 +1,9 @@
-import type { AssetImageLike } from "@h5-games/canvas-kit";
+import {
+  drawRoundedRectPath,
+  isDrawableImage,
+  type AssetImageLike,
+  type ParticleSystem,
+} from "@h5-games/canvas-kit";
 import type { SpaceShooterSkinConfig } from "./manifest.js";
 import type { SpaceShooterSnapshot } from "./simulation.js";
 
@@ -10,37 +15,16 @@ export function resolveSpaceShooterBackdropMode(
   return skin.bgImage.trim().length > 0 ? "transparent" : "gradient";
 }
 
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-): void {
-  const r = Math.min(radius, width / 2, height / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + width - r, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-  ctx.lineTo(x + width, y + height - r);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-  ctx.lineTo(x + r, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
 export interface SpaceShooterRenderArgs {
   readonly ctx: CanvasRenderingContext2D;
   readonly snapshot: SpaceShooterSnapshot;
   readonly skin: SpaceShooterSkinConfig;
   readonly images: ReadonlyMap<string, AssetImageLike>;
+  readonly particles?: ParticleSystem;
 }
 
 export function renderSpaceShooterCanvas(args: SpaceShooterRenderArgs): void {
-  const { ctx, snapshot, skin, images } = args;
+  const { ctx, snapshot, skin, images, particles } = args;
   const { logicalWidth: w, logicalHeight: h } = snapshot;
 
   ctx.clearRect(0, 0, w, h);
@@ -82,8 +66,8 @@ export function renderSpaceShooterCanvas(args: SpaceShooterRenderArgs): void {
     ctx.translate(en.x, en.y);
     if (en.kind === "boss") {
       const img = images.get("bossImage");
-      if (img && (img.naturalWidth ?? 0) > 0 && (img.naturalHeight ?? 0) > 0) {
-        ctx.drawImage(img as CanvasImageSource, -72, -62, 144, 124);
+      if (isDrawableImage(img)) {
+        ctx.drawImage(img, -72, -62, 144, 124);
       } else {
         ctx.beginPath();
         ctx.ellipse(0, 0, 58, 36, 0, 0, Math.PI * 2);
@@ -108,8 +92,8 @@ export function renderSpaceShooterCanvas(args: SpaceShooterRenderArgs): void {
       ctx.fill();
     } else {
       const img = images.get("enemyImage");
-      if (img && (img.naturalWidth ?? 0) > 0 && (img.naturalHeight ?? 0) > 0) {
-        ctx.drawImage(img as CanvasImageSource, -46, -46, 92, 92);
+      if (isDrawableImage(img)) {
+        ctx.drawImage(img, -46, -46, 92, 92);
       } else {
         ctx.beginPath();
         ctx.moveTo(0, 34);
@@ -145,12 +129,8 @@ export function renderSpaceShooterCanvas(args: SpaceShooterRenderArgs): void {
     ctx.save();
     ctx.translate(snapshot.shipX, snapshot.shipY);
     const shipImg = images.get("shipImage");
-    if (
-      shipImg &&
-      (shipImg.naturalWidth ?? 0) > 0 &&
-      (shipImg.naturalHeight ?? 0) > 0
-    ) {
-      ctx.drawImage(shipImg as CanvasImageSource, -58, -62, 116, 124);
+    if (isDrawableImage(shipImg)) {
+      ctx.drawImage(shipImg, -58, -62, 116, 124);
     } else {
       ctx.shadowColor = skin.laserColor;
       ctx.shadowBlur = 18;
@@ -181,6 +161,9 @@ export function renderSpaceShooterCanvas(args: SpaceShooterRenderArgs): void {
     }
     ctx.restore();
   }
+
+  // Plasma thrusters, laser impacts, and explosion bursts
+  particles?.render(ctx);
 
   // Score popups
   for (const pop of snapshot.popups) {
