@@ -136,8 +136,8 @@ describe("resolvePageEntry", () => {
     expect(matched).toBeNull();
   });
 
-  it("auto-discovers all 140 real Wave 1–24 game pages via Vite glob", () => {
-    expect(REGISTERED_GAME_PAGES).toHaveLength(140);
+  it("auto-discovers all 160 real Wave 1–28 game pages via Vite glob", () => {
+    expect(REGISTERED_GAME_PAGES).toHaveLength(160);
     const expected: readonly [string, string][] = [
       ["act-spring-wheel", "wheel"],
       ["act-nine-grid", "nine-grid"],
@@ -279,6 +279,26 @@ describe("resolvePageEntry", () => {
       ["act-laser-mirror", "laser-mirror"],
       ["act-mahjong-pair", "mahjong-pair"],
       ["act-gomoku-blitz", "gomoku-blitz"],
+      ["act-amber-fossil", "amber-fossil"],
+      ["act-perfume-mist", "perfume-mist"],
+      ["act-kite-fly", "kite-fly"],
+      ["act-river-lantern", "river-lantern"],
+      ["act-jade-pendant", "jade-pendant"],
+      ["act-marble-maze", "marble-maze"],
+      ["act-domino-chain", "domino-chain"],
+      ["act-tennis-rally", "tennis-rally"],
+      ["act-kayak-rapids", "kayak-rapids"],
+      ["act-trampoline-flip", "trampoline-flip"],
+      ["act-dimsum-steam", "dimsum-steam"],
+      ["act-taco-truck", "taco-truck"],
+      ["act-pottery-wheel", "pottery-wheel"],
+      ["act-cocktail-mix", "cocktail-mix"],
+      ["act-violin-bow", "violin-bow"],
+      ["act-xiangqi-endgame", "xiangqi-endgame"],
+      ["act-bridges-hashi", "bridges-hashi"],
+      ["act-sokoban-mini", "sokoban-mini"],
+      ["act-tile-triple", "tile-triple"],
+      ["act-go-capture", "go-capture"],
     ];
     for (const [activityId, pageId] of expected) {
       expect(

@@ -1,0 +1,85 @@
+{
+  "activityId": "act-trampoline-flip",
+  "engineId": "trampoline-flip",
+  "title": "蹦床空翻王 · 30秒高空连翻",
+  "subtitle": "腾空按住连续空翻收集悬浮星环，落地前松手稳落甜区满 55 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#8B5CF6",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#2E1065",
+    "themeBgBottom": "#09071A",
+    "propImage": "/assets/nano-banana/prop-trampoline-star.png",
+    "bgImage": "/assets/nano-banana/trampoline-flip-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 55,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，腾空时按住屏幕或空格高速翻滚并触碰空中星环，落地前及时松手摆正姿势。",
+      "2. 直立稳落发光甜区可提升弹跳高度并叠加多周空翻连击分，单局满 55 分解锁赛后抽奖。",
+      "3. 成绩实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "蹦床空翻王 · 30秒高空连翻",
+    "description": "腾空按住连续空翻收集悬浮星环，落地前松手稳落甜区满 55 分抽奖",
+    "imageUrl": "/assets/saas/cover-trampoline-flip.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "tf5-prize-1",
+      "kind": "lead_capture",
+      "name": "空翻头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "tf5-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "tf5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "tf5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 现磨咖啡免单券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换现磨咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "tf5-miss-1",
+      "kind": "none",
+      "name": "腾空节奏渐稳 · 再翻一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

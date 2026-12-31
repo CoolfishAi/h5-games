@@ -35,6 +35,11 @@ export const propTapAnimPresetSchema = z.enum([
   "bottle",
   "drum",
   "crane",
+  "amber",
+  "perfume",
+  "kite",
+  "river",
+  "jade",
 ]);
 
 export type PropTapAnimPreset = z.infer<typeof propTapAnimPresetSchema>;

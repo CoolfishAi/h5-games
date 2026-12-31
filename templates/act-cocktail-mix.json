@@ -1,0 +1,85 @@
+{
+  "activityId": "act-cocktail-mix",
+  "engineId": "cocktail-mix",
+  "title": "星夜调酒师 · 35秒分层特调",
+  "subtitle": "按特调配方依次倒入 3 层缤纷酒液，连点雪克杯 2 次点缀出品满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0EA5E9",
+    "accentColor": "#F472B6",
+    "themeBgTop": "#1E1B4B",
+    "themeBgBottom": "#09071A",
+    "propImage": "/assets/nano-banana/prop-cocktail-shaker.png",
+    "bgImage": "/assets/nano-banana/cocktail-mix-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，依据顶部星夜配方依次点击 3 层对应基酒（蓝柑 / 蜜桃 / 金酒 / 石榴红 / 青柠气泡）注入渐变酒杯。",
+      "2. 倒满 3 层酒液后连点雪克杯 2 次（或按空格键）冰摇点缀出品，每杯基础 +25 分并叠加连击与 VIP 加急奖励，倒错层次将重置连击。",
+      "3. 单局满 60 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "星夜调酒师 · 35秒分层特调",
+    "description": "按特调配方依次倒入 3 层缤纷酒液，连点雪克杯 2 次点缀出品满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-cocktail-mix.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "cm5-prize-1",
+      "kind": "lead_capture",
+      "name": "星夜吧台头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "cm5-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 天台酒吧 VIP 双人特调券",
+      "imageUrl": "/assets/nano-banana/prize-vip.jpg",
+      "weight": 20,
+      "totalStock": 18,
+      "instructions": "凭券码在指定天台酒廊核销使用",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cm5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元微醺特调满减券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 32,
+      "totalStock": 80,
+      "instructions": "买单结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cm5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 星空香氛氛围礼盒券",
+      "imageUrl": "/assets/nano-banana/prize-aroma.jpg",
+      "weight": 20,
+      "totalStock": 50,
+      "instructions": "凭券码兑换星空香氛礼盒 1 份",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cm5-miss-1",
+      "kind": "none",
+      "name": "夜色微醺 · 再调一杯",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

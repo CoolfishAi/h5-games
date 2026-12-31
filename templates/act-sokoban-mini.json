@@ -1,0 +1,84 @@
+{
+  "activityId": "act-sokoban-mini",
+  "engineId": "sokoban-mini",
+  "title": "迷你推箱子 · 45秒仓库奇兵",
+  "subtitle": "精选 6 关 5×5 / 6×6 暖木仓库推箱闯关，支持点按滑动方向键与单步撤回，满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#D97706",
+    "accentColor": "#4ADE80",
+    "themeBgTop": "#451A03",
+    "themeBgBottom": "#170B04",
+    "bgImage": "/assets/nano-banana/sokoban-mini-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 45,
+    "rulesText": [
+      "1. 每局限时 45 秒，使用方向键、棋盘滑动或点按相邻格将木箱推上发光目标位，支持单步撤回与重置本关。",
+      "2. 每推动一只木箱入位得 15 分，全箱入位再获 40 分基础分及参考步数效率奖，满 60 分解锁抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "迷你推箱子 · 45秒仓库奇兵",
+    "description": "精选 6 关 5×5 / 6×6 暖木仓库推箱闯关，支持点按滑动方向键与单步撤回，满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-sokoban-mini.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "sk5-prize-1",
+      "kind": "lead_capture",
+      "name": "高分头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "sk5-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "sk5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "sk5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 电影通兑券",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码在合作影院核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "sk5-miss-1",
+      "kind": "none",
+      "name": "再接再厉 · 智推入库",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

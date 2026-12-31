@@ -1,0 +1,85 @@
+{
+  "activityId": "act-taco-truck",
+  "engineId": "taco-truck",
+  "title": "街头塔可餐车 · 35秒极速出餐",
+  "subtitle": "按街头客单向玉米饼依次装入 3 层风味馅料，热辣出餐叠连击满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EA580C",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#7C2D12",
+    "themeBgBottom": "#1C0F0A",
+    "propImage": "/assets/nano-banana/prop-taco-shell.png",
+    "bgImage": "/assets/nano-banana/taco-truck-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，依据顶部餐车客单顺序依次点击 3 层对应馅料（烤牛肉 / 鳄梨酱 / 番茄莎莎 / 芝士碎 / 青柠汁）铺入玉米饼。",
+      "2. 铺满 3 层后点击“热辣出餐”（或按空格键）递送顾客，每份基础 +25 分并叠加连击与加急奖励，顺序放错将重置连击。",
+      "3. 单局满 60 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "街头塔可餐车 · 35秒极速出餐",
+    "description": "按街头客单向玉米饼依次装入 3 层风味馅料，热辣出餐叠连击满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-taco-truck.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "tt5-prize-1",
+      "kind": "lead_capture",
+      "name": "餐车主厨头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "tt5-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 风味轻食双人礼盒券",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 20,
+      "totalStock": 18,
+      "instructions": "凭券码在指定轻食餐厅核销领取",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "tt5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元美食满减券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 32,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "tt5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 冰爽手冲咖啡兑换券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 20,
+      "totalStock": 50,
+      "instructions": "凭券码兑换特调饮品 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "tt5-miss-1",
+      "kind": "none",
+      "name": "热辣开胃 · 再卷一份",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

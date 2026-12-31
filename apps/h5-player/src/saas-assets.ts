@@ -16,6 +16,10 @@ import {
   BATCH8_VISUAL_BY_ACTIVITY_ID,
   BATCH8_VISUAL_BY_ENGINE_ID,
 } from "./saas-assets-batch8.js";
+import {
+  BATCH9_VISUAL_BY_ACTIVITY_ID,
+  BATCH9_VISUAL_BY_ENGINE_ID,
+} from "./saas-assets-batch9.js";
 
 export type WorkbenchView =
   | "home"
@@ -492,6 +496,7 @@ const VISUAL_BY_ENGINE_ID: Readonly<Record<string, ActivityVisualMeta>> = {
   ...BATCH6_VISUAL_BY_ENGINE_ID,
   ...BATCH7_VISUAL_BY_ENGINE_ID,
   ...BATCH8_VISUAL_BY_ENGINE_ID,
+  ...BATCH9_VISUAL_BY_ENGINE_ID,
 };
 
 const DEFAULT_VISUAL_META: ActivityVisualMeta = {
@@ -512,6 +517,7 @@ export function resolveActivityVisualMeta(
     BATCH6_VISUAL_BY_ACTIVITY_ID[activity.activityId] ??
     BATCH7_VISUAL_BY_ACTIVITY_ID[activity.activityId] ??
     BATCH8_VISUAL_BY_ACTIVITY_ID[activity.activityId] ??
+    BATCH9_VISUAL_BY_ACTIVITY_ID[activity.activityId] ??
     VISUAL_BY_ENGINE_ID[activity.engineId] ??
     DEFAULT_VISUAL_META
   );

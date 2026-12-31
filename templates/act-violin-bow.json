@@ -1,0 +1,85 @@
+{
+  "activityId": "act-violin-bow",
+  "engineId": "violin-bow",
+  "title": "星空提琴手 · 35秒四弦狂想",
+  "subtitle": "金色音符与延音绸带沿 G/D/A/E 四弦坠落，按弦运弓斩获连击满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#D97706",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#1E1B4B",
+    "themeBgBottom": "#09071A",
+    "propImage": "/assets/nano-banana/prop-golden-violin.png",
+    "bgImage": "/assets/nano-banana/violin-bow-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，金色音符与延音绸带沿 G / D / A / E 四弦轨道下滑至金色琴码判定线。",
+      "2. 点击或长按对应弦轨（或按 D / F / J / K 键）卡点运弓触发 PERFECT（+20）、GOOD（+10）与长弓华彩（+15），5 连击享 2x、10 连击享 3x 狂想倍率。",
+      "3. 漏音或空按将重置连击，单局满 60 分即可解锁赛后幸运抽奖。"
+    ]
+  },
+  "share": {
+    "title": "星空提琴手 · 35秒四弦狂想",
+    "description": "金色音符与延音绸带沿 G/D/A/E 四弦坠落，按弦运弓斩获连击满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-violin-bow.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "vb5-prize-1",
+      "kind": "lead_capture",
+      "name": "首席提琴头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "vb5-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 Hi-Fi 降噪耳机体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定音频体验店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "vb5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元音乐厅演出满减券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "购票结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "vb5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 星空交响 VIP 坐席权益券",
+      "imageUrl": "/assets/nano-banana/prize-vip.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换演出专属权益 1 份",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "vb5-miss-1",
+      "kind": "none",
+      "name": "弦音绕梁 · 再奏华章",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

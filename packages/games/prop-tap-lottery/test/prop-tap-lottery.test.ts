@@ -28,9 +28,12 @@ interface FakeEl {
     background: string;
     border: string;
     borderColor: string;
+    boxShadow: string;
     color: string;
     display: string;
+    opacity: string;
     transform: string;
+    animation: string;
     setProperty(k: string, v: string): void;
   };
   onerror: (() => void) | null;
@@ -63,9 +66,12 @@ function createFakeDomContainer() {
         background: "",
         border: "",
         borderColor: "",
+        boxShadow: "",
         color: "",
         display: "",
+        opacity: "",
         transform: "",
+        animation: "",
         setProperty(k: string, v: string) {
           cssProps.set(k, v);
         },
@@ -212,6 +218,16 @@ describe("prop-tap-lottery parameterized archetype engine", () => {
     runtime.setMuted(false);
     runtime.reset();
     runtime.destroy();
+
+    // Post-destroy applySkin must be a no-op
+    runtime.applySkin({
+      themePrimary: "#000000",
+      accentColor: "#111111",
+      centerButtonText: "已销毁不应更新",
+    });
+    expect(cssProps.get("--h5-theme-primary")).toBe("#06B6D4");
+    expect(attrs.get("data-skin-primary")).toBe("#06B6D4");
+    expect(attrs.get("aria-label")).toBe("开启马卡龙");
   });
 
   it("supports all 5 Batch 7 consolidated animPresets (prism, ribbon, pot, seal, compass) end to end", async () => {
@@ -493,6 +509,249 @@ describe("prop-tap-lottery parameterized archetype engine", () => {
         const completes = events.filter((e) => e.kind === "reveal_complete");
         expect(completes).toEqual([{ kind: "reveal_complete", prizeId }]);
         expect(imgEl?.style.transform).toBe("scale(1.06)");
+
+        runtime.destroy();
+      }),
+    );
+  });
+
+  it("supports all 5 Wave 25 bespoke animPresets (amber, perfume, kite, river, jade) with keyframes, FX accents, live applySkin, and draw completion", async () => {
+    const wave25Cases = [
+      {
+        animPreset: "amber",
+        activityId: "act-amber-fossil",
+        propImage: "/assets/nano-banana/prop-amber-fossil.png",
+        updatedPropImage: "/assets/nano-banana/prop-amber-fossil.png",
+        themePrimary: "#D97706",
+        accentColor: "#FDE047",
+        themeBgTop: "#78350F",
+        themeBgBottom: "#271205",
+        nextPrimary: "#B45309",
+        nextAccent: "#FEF08A",
+        nextLabel: "金珀裂光开宝",
+        expectedTransform: "scale(1.15) rotate(-5deg) translateY(-4px)",
+        expectedImgAnim: "ptl-amber-shatter",
+        expectedAuraAnim: "ptl-amber-fissure",
+        expectedParticleAnim: "ptl-amber-shard",
+      },
+      {
+        animPreset: "perfume",
+        activityId: "act-perfume-mist",
+        propImage: "/assets/nano-banana/prop-perfume-bottle.png",
+        updatedPropImage: "/assets/nano-banana/prop-perfume-bottle.png",
+        themePrimary: "#9333EA",
+        accentColor: "#F9A8D4",
+        themeBgTop: "#3B0764",
+        themeBgBottom: "#140426",
+        nextPrimary: "#7E22CE",
+        nextAccent: "#FBCFE8",
+        nextLabel: "星夜雾化开瓶",
+        expectedTransform: "scale(1.12) translateY(5px) rotate(-4deg)",
+        expectedImgAnim: "ptl-perfume-press",
+        expectedAuraAnim: "ptl-perfume-plume",
+        expectedParticleAnim: "ptl-perfume-mist",
+      },
+      {
+        animPreset: "kite",
+        activityId: "act-kite-fly",
+        propImage: "/assets/nano-banana/prop-spring-kite.png",
+        updatedPropImage: "/assets/nano-banana/prop-spring-kite.png",
+        themePrimary: "#E11D48",
+        accentColor: "#FDE047",
+        themeBgTop: "#0284C7",
+        themeBgBottom: "#082F49",
+        nextPrimary: "#BE123C",
+        nextAccent: "#FEF08A",
+        nextLabel: "乘风纸鸢祈福",
+        expectedTransform: "scale(1.13) translateY(-18px) rotate(9deg)",
+        expectedImgAnim: "ptl-kite-soar",
+        expectedAuraAnim: "ptl-kite-breeze",
+        expectedParticleAnim: "ptl-kite-ribbon",
+      },
+      {
+        animPreset: "river",
+        activityId: "act-river-lantern",
+        propImage: "/assets/nano-banana/prop-river-lantern.png",
+        updatedPropImage: "/assets/nano-banana/prop-river-lantern.png",
+        themePrimary: "#EC4899",
+        accentColor: "#FDE047",
+        themeBgTop: "#0F766E",
+        themeBgBottom: "#042F2E",
+        nextPrimary: "#DB2777",
+        nextAccent: "#FEF08A",
+        nextLabel: "莲灯随波许愿",
+        expectedTransform: "scale(1.11) translateY(-8px) rotate(-3deg)",
+        expectedImgAnim: "ptl-river-bob",
+        expectedAuraAnim: "ptl-river-ripple",
+        expectedParticleAnim: "ptl-river-candle",
+      },
+      {
+        animPreset: "jade",
+        activityId: "act-jade-pendant",
+        propImage: "/assets/nano-banana/prop-jade-pendant.png",
+        updatedPropImage: "/assets/nano-banana/prop-jade-pendant.png",
+        themePrimary: "#059669",
+        accentColor: "#FACC15",
+        themeBgTop: "#064E3B",
+        themeBgBottom: "#022C22",
+        nextPrimary: "#047857",
+        nextAccent: "#FDE047",
+        nextLabel: "翠玉流光开福",
+        expectedTransform: "scale(1.14) rotate(18deg) translateY(-6px)",
+        expectedImgAnim: "ptl-jade-spin",
+        expectedAuraAnim: "ptl-jade-aura",
+        expectedParticleAnim: "ptl-jade-spark",
+      },
+    ] as const;
+
+    const findDescendant = (
+      node: FakeEl,
+      pred: (el: FakeEl) => boolean,
+    ): FakeEl | undefined => {
+      if (pred(node)) return node;
+      for (const ch of node.children) {
+        const hit = findDescendant(ch, pred);
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+
+    const collectDescendants = (
+      node: FakeEl,
+      pred: (el: FakeEl) => boolean,
+      out: FakeEl[] = [],
+    ): FakeEl[] => {
+      if (pred(node)) out.push(node);
+      for (const ch of node.children) {
+        collectDescendants(ch, pred, out);
+      }
+      return out;
+    };
+
+    await Promise.all(
+      wave25Cases.map(async (item) => {
+        expect(
+          propTapLotteryEngineParamsSchema.parse({
+            animPreset: item.animPreset,
+            revealDurationMs: 700,
+          }),
+        ).toEqual({ animPreset: item.animPreset, revealDurationMs: 700 });
+
+        const { container, attrs, cssProps } = createFakeDomContainer();
+        const events: GameEvent[] = [];
+        const snapshot = ActivitySnapshotSchema.parse({
+          activityId: item.activityId,
+          engineId: "prop-tap-lottery",
+          title: `Wave25 ${item.animPreset}`,
+          status: "active",
+          startsAt: "2026-01-01T00:00:00+08:00",
+          endsAt: "2028-12-31T23:59:59+08:00",
+          skin: {
+            themePrimary: item.themePrimary,
+            accentColor: item.accentColor,
+            themeBgTop: item.themeBgTop,
+            themeBgBottom: item.themeBgBottom,
+            centerButtonText: "立即抽奖",
+            propImage: item.propImage,
+          },
+          rules: { maxPlaysPerDay: 5, rulesText: ["规则1"] },
+          share: {
+            title: `Wave25 ${item.animPreset}`,
+            description: "说明",
+            imageUrl: `/assets/saas/cover-${item.activityId.replace("act-", "")}.jpg`,
+          },
+          prizes: [
+            {
+              prizeId: "p-1",
+              kind: "none",
+              name: "再试一次",
+              imageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
+              weight: 100,
+            },
+          ],
+          engineParams: { animPreset: item.animPreset, revealDurationMs: 700 },
+        });
+
+        const runtime = await propTapLotteryModule.mount({
+          container,
+          snapshot,
+          hostEnv: "browser",
+          muted: true,
+          emit: (e) => events.push(e),
+        });
+
+        expect(attrs.get("data-anim-preset")).toBe(item.animPreset);
+        expect(cssProps.get("--h5-theme-primary")).toBe(item.themePrimary);
+        expect(cssProps.get("--ptl-duration")).toBe("700ms");
+
+        const rootEl = container as unknown as FakeEl;
+        const styleEl = findDescendant(rootEl, (el) => el.tagName === "STYLE");
+        expect(styleEl?.textContent).toContain(`@keyframes ${item.expectedImgAnim}`);
+        expect(styleEl?.textContent).toContain(`@keyframes ${item.expectedAuraAnim}`);
+        expect(styleEl?.textContent).toContain(`@keyframes ${item.expectedParticleAnim}`);
+
+        const imgEl = findDescendant(rootEl, (el) => el.tagName === "IMG");
+        const auraEl = findDescendant(
+          rootEl,
+          (el) => el.getAttribute("data-fx-ring") === item.animPreset,
+        );
+        const particles = collectDescendants(
+          rootEl,
+          (el) => el.getAttribute("data-fx-particle") !== null,
+        );
+        expect(imgEl?.src).toBe(item.propImage);
+        expect(auraEl).toBeDefined();
+        expect(particles.length).toBe(6);
+
+        runtime.applySkin({
+          themePrimary: item.nextPrimary,
+          accentColor: item.nextAccent,
+          themeBgTop: item.themeBgTop,
+          themeBgBottom: item.themeBgBottom,
+          centerButtonText: item.nextLabel,
+          propImage: item.updatedPropImage,
+        });
+        expect(cssProps.get("--h5-theme-primary")).toBe(item.nextPrimary);
+        expect(cssProps.get("--h5-accent-color")).toBe(item.nextAccent);
+        expect(attrs.get("data-skin-primary")).toBe(item.nextPrimary);
+        expect(attrs.get("aria-label")).toBe(item.nextLabel);
+        expect(auraEl?.style.border).toContain(item.nextAccent);
+
+        runtime.start();
+        expect(events).toEqual([{ kind: "draw_request", source: "wheel_spin" }]);
+
+        const prizeId = parsePrizeId("p-1");
+        runtime.dispatch({
+          kind: "reveal_draw",
+          prizeId,
+          outcome: {
+            kind: "win",
+            record: {
+              recordId: parsePrizeRecordId(`rec-${item.animPreset}`),
+              activityId: parseActivityId(item.activityId),
+              participantId: parseParticipantId("u-wave25"),
+              prizeId,
+              prizeName: "头奖",
+              prizeImageUrl: "/assets/nano-banana/prize-giftbox.jpg",
+              wonAt: "2026-06-01T10:00:00+08:00",
+              status: "issued",
+              kind: "redeem_code",
+              redeemCode: parseRedeemCode("CF-2525-8888"),
+              instructions: "核销",
+              expiresAt: "2028-12-31T23:59:59+08:00",
+            },
+          },
+        });
+        expect(imgEl?.style.transform).toBe(item.expectedTransform);
+        expect(imgEl?.style.animation).toContain(item.expectedImgAnim);
+        expect(auraEl?.style.animation).toContain(item.expectedAuraAnim);
+        expect(particles.every((p) => p.style.animation.includes(item.expectedParticleAnim))).toBe(true);
+
+        await new Promise((r) => setTimeout(r, 760));
+        const completes = events.filter((e) => e.kind === "reveal_complete");
+        expect(completes).toEqual([{ kind: "reveal_complete", prizeId }]);
+        expect(imgEl?.style.transform).toBe("scale(1.06)");
+        expect(imgEl?.style.animation).toBe("");
 
         runtime.destroy();
       }),

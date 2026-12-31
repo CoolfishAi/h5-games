@@ -769,8 +769,8 @@ describe("review fix regressions", () => {
         onSelectActivity: () => {},
       }),
     );
-    expect(html).toContain("118 大自研互动游戏引擎");
-    expect(html).toContain("118 大引擎即选即用");
+    expect(html).toContain("133 大自研互动游戏引擎");
+    expect(html).toContain("133 大引擎即选即用");
     expect(html).not.toContain("5 大引擎");
   });
 });

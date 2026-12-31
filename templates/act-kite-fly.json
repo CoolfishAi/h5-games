@@ -1,0 +1,97 @@
+{
+  "activityId": "act-kite-fly",
+  "engineId": "prop-tap-lottery",
+  "title": "春日纸鸢 · 放飞风筝祈福",
+  "subtitle": "轻牵绯红金纹春日纸鸢，乘风扶摇云端收获踏青好礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#E11D48",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#0284C7",
+    "themeBgBottom": "#082F49",
+    "centerButtonText": "放飞春日纸鸢",
+    "propImage": "/assets/nano-banana/prop-spring-kite.png",
+    "bgImage": "/assets/nano-banana/kite-fly-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费放飞春日祈福纸鸢抽奖机会。",
+      "2. 点击舞台春日纸鸢或下方主按钮即可乘风扶摇揭晓踏青惊喜。",
+      "3. 奖品结果由服务端权威结算，公平随机，实时发放至我的奖品。"
+    ]
+  },
+  "share": {
+    "title": "春日纸鸢 · 放飞风筝祈福",
+    "description": "轻牵绯红金纹春日纸鸢，乘风扶摇赢取无线蓝牙耳机、保温随行杯与代金券！",
+    "imageUrl": "/assets/saas/cover-kite-fly.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "kf5-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "kf5-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 质感保温随行杯",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 12,
+      "totalStock": 14,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "kf5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "kf5-miss-1",
+      "kind": "none",
+      "name": "春风拂线 · 再放一鸢",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "kf5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 招牌奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销指定奶茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "kf5-miss-2",
+      "kind": "none",
+      "name": "扶摇青云 · 下鸢必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "animPreset": "kite",
+    "revealDurationMs": 1350
+  }
+}

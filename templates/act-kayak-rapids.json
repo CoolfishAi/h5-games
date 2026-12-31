@@ -1,0 +1,85 @@
+{
+  "activityId": "act-kayak-rapids",
+  "engineId": "kayak-rapids",
+  "title": "激流皮划艇 · 30秒急流冲浪",
+  "subtitle": "三道峡谷激流闪避礁石与漩涡，穿越发光旗门与金浮标满 55 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#06B6D4",
+    "accentColor": "#FBBF24",
+    "themeBgTop": "#0E4F6B",
+    "themeBgBottom": "#062133",
+    "propImage": "/assets/nano-banana/prop-kayak-paddle.png",
+    "bgImage": "/assets/nano-banana/kayak-rapids-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 55,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，点击左/中/右航道或左右滑动（方向键）操控皮划艇穿越发光旗门与金色浮标。",
+      "2. 连续穿越可累积连击倍率，注意躲避峡谷礁石与旋转漩涡，单局满 55 分解锁赛后抽奖。",
+      "3. 成绩实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "激流皮划艇 · 30秒急流冲浪",
+    "description": "三道峡谷激流闪避礁石与漩涡，穿越发光旗门与金浮标满 55 分抽奖",
+    "imageUrl": "/assets/saas/cover-kayak-rapids.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "kr5-prize-1",
+      "kind": "lead_capture",
+      "name": "激流头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "kr5-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "kr5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "kr5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 现磨咖啡免单券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换现磨咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "kr5-miss-1",
+      "kind": "none",
+      "name": "劈波斩浪渐稳 · 再冲一程",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

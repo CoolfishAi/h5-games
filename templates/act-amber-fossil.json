@@ -1,0 +1,97 @@
+{
+  "activityId": "act-amber-fossil",
+  "engineId": "prop-tap-lottery",
+  "title": "琥珀寻宝 · 敲开远古琥珀",
+  "subtitle": "轻敲透亮远古金珀，唤醒时光裂纹赢取典藏珍宝好礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#D97706",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#78350F",
+    "themeBgBottom": "#271205",
+    "centerButtonText": "敲开远古琥珀",
+    "propImage": "/assets/nano-banana/prop-amber-fossil.png",
+    "bgImage": "/assets/nano-banana/amber-fossil-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费敲开远古金珀寻宝抽奖机会。",
+      "2. 点击舞台远古琥珀或下方主按钮即可唤醒金光裂纹揭晓珍宝好礼。",
+      "3. 奖品结果由服务端权威结算，公平随机，实时发放至我的奖品。"
+    ]
+  },
+  "share": {
+    "title": "琥珀寻宝 · 敲开远古琥珀",
+    "description": "轻敲透亮远古金珀，解锁限量潮玩手办、臻享伴手礼盒与精品咖啡券！",
+    "imageUrl": "/assets/saas/cover-amber-fossil.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "af5-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "af5-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 臻享伴手礼盒",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 12,
+      "totalStock": 12,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "af5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "af5-miss-1",
+      "kind": "none",
+      "name": "琥珀流光 · 再敲一颗",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "af5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 精品咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销指定精品咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "af5-miss-2",
+      "kind": "none",
+      "name": "时光蓄能 · 下敲必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "animPreset": "amber",
+    "revealDurationMs": 1350
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "activityId": "act-jade-pendant",
+  "engineId": "prop-tap-lottery",
+  "title": "御玉启福 · 玉佩流光开礼",
+  "subtitle": "轻触翠润鎏金祥云玉佩，御韵流光开启国潮典藏好礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#059669",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#064E3B",
+    "themeBgBottom": "#022C22",
+    "centerButtonText": "启福翠玉开礼",
+    "propImage": "/assets/nano-banana/prop-jade-pendant.png",
+    "bgImage": "/assets/nano-banana/jade-pendant-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费轻触御赐玉佩流光启福抽奖机会。",
+      "2. 点击舞台祥云玉佩或下方主按钮即可流光旋启揭晓国潮好礼。",
+      "3. 奖品结果由服务端权威结算，公平随机，实时发放至我的奖品。"
+    ]
+  },
+  "share": {
+    "title": "御玉启福 · 玉佩流光开礼",
+    "description": "轻触翠润鎏金祥云玉佩，开启臻享伴手礼盒、限量潮玩手办与代金券大奖！",
+    "imageUrl": "/assets/saas/cover-jade-pendant.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "jp5-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 臻享伴手礼盒",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "jp5-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "jp5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "jp5-miss-1",
+      "kind": "none",
+      "name": "翠玉涵光 · 再启一佩",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "jp5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 招牌奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销指定奶茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "jp5-miss-2",
+      "kind": "none",
+      "name": "吉玉生辉 · 下启必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "animPreset": "jade",
+    "revealDurationMs": 1350
+  }
+}

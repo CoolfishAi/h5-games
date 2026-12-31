@@ -1,0 +1,84 @@
+{
+  "activityId": "act-tile-triple",
+  "engineId": "tile-triple",
+  "title": "国潮三消堆叠 · 45秒七槽清台",
+  "subtitle": "三层立体国潮叠牌与七格手牌槽自动三连消除，满槽免费重置续战，满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#059669",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#064E3B",
+    "themeBgBottom": "#041C16",
+    "bgImage": "/assets/nano-banana/tile-triple-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 45,
+    "rulesText": [
+      "1. 每局限时 45 秒，点击三层叠牌中未被上层压盖的亮牌收入七格手牌槽，凑齐 3 张同花色自动消除得 30 分加连消奖。",
+      "2. 全盘清台额外奖励 50 分并秒发新台；若七槽集满未成三连将免费清槽重开不扣分，支持撤回与洗牌复位，满 60 分抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "国潮三消堆叠 · 45秒七槽清台",
+    "description": "三层立体国潮叠牌与七格手牌槽自动三连消除，满槽免费重置续战，满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-tile-triple.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "tp5-prize-1",
+      "kind": "lead_capture",
+      "name": "高分头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "tp5-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "tp5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "tp5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 招牌奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码在合作茶饮门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "tp5-miss-1",
+      "kind": "none",
+      "name": "再接再厉 · 锦绣清台",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

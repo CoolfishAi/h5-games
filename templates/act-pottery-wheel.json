@@ -1,0 +1,85 @@
+{
+  "activityId": "act-pottery-wheel",
+  "engineId": "pottery-wheel",
+  "title": "国风陶艺拉坯 · 35秒青花塑形",
+  "subtitle": "旋转拉坯台拖动塑形 7 层泥坯贴合青花目标轮廓，精度满 82% 出窑满 55 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#2563EB",
+    "accentColor": "#FDE68A",
+    "themeBgTop": "#1E3A5F",
+    "themeBgBottom": "#0B162C",
+    "propImage": "/assets/nano-banana/prop-porcelain-vase.png",
+    "bgImage": "/assets/nano-banana/pottery-wheel-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 55,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，在旋转拉坯台上横向/纵向拖动 7 层陶瓷泥坯，或点击下方“收窄/扩宽”与键盘方向键精准塑形。",
+      "2. 将泥坯轮廓贴合至金色虚线青花瓷器型，贴合度达到 82% 即可窑变出窑并收获连窑加分，自动开启下一款经典器型。",
+      "3. 单局满 55 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "国风陶艺拉坯 · 35秒青花塑形",
+    "description": "旋转拉坯台拖动塑形 7 层泥坯贴合青花目标轮廓，精度满 82% 出窑满 55 分抽奖",
+    "imageUrl": "/assets/saas/cover-pottery-wheel.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "pw5-prize-1",
+      "kind": "lead_capture",
+      "name": "陶艺大师头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "pw5-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 东方禅意香薰礼盒券",
+      "imageUrl": "/assets/nano-banana/prize-aroma.jpg",
+      "weight": 20,
+      "totalStock": 18,
+      "instructions": "凭券码在指定文创门店核销领取",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pw5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元手作陶艺体验券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 32,
+      "totalStock": 80,
+      "instructions": "预约手作工坊时输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pw5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 国风青花茶器礼盒券",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 20,
+      "totalStock": 50,
+      "instructions": "凭券码兑换国风青花礼盒 1 份",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pw5-miss-1",
+      "kind": "none",
+      "name": "匠心入窑 · 再拉一坯",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

@@ -1,0 +1,85 @@
+{
+  "activityId": "act-dimsum-steam",
+  "engineId": "dimsum-steam",
+  "title": "广式早茶蒸笼 · 35秒点心出笼",
+  "subtitle": "按早茶客单拣选 3 件点心装入竹蒸笼，点击揭盖出笼叠连击满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#D97706",
+    "accentColor": "#FEF08A",
+    "themeBgTop": "#7C2D12",
+    "themeBgBottom": "#1F0E08",
+    "propImage": "/assets/nano-banana/prop-dimsum-basket.png",
+    "bgImage": "/assets/nano-banana/dimsum-steam-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，依据顶部早茶客单点击 3 件对应招牌点心（虾饺 / 烧卖 / 叉烧包 / 蛋挞 / 凤爪）码入竹蒸笼。",
+      "2. 装满 3 件点心后点击“揭盖出笼”（或按空格键）热气上桌，每笼基础 +25 分并叠加连击与加急奖励，拿错点心将重置连击。",
+      "3. 单局满 60 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "广式早茶蒸笼 · 35秒点心出笼",
+    "description": "按早茶客单拣选 3 件点心装入竹蒸笼，点击揭盖出笼叠连击满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-dimsum-steam.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "ds5-prize-1",
+      "kind": "lead_capture",
+      "name": "早茶点心头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "ds5-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 广式茗茶礼盒兑换券",
+      "imageUrl": "/assets/nano-banana/prize-mooncake-box.jpg",
+      "weight": 20,
+      "totalStock": 18,
+      "instructions": "凭券码在指定茶楼门店核销领取礼盒",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ds5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元早茶满减券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 32,
+      "totalStock": 80,
+      "instructions": "点单结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ds5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 暖心随行保温杯",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 20,
+      "totalStock": 50,
+      "instructions": "凭券码兑换品牌定制保温杯 1 件",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ds5-miss-1",
+      "kind": "none",
+      "name": "一盅两件 · 再蒸一笼",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

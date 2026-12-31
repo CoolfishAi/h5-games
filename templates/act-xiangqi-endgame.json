@@ -1,0 +1,84 @@
+{
+  "activityId": "act-xiangqi-endgame",
+  "engineId": "xiangqi-endgame",
+  "title": "象棋残局破阵 · 45秒绝杀闯关",
+  "subtitle": "5×6 九宫楚汉残局一步绝杀闯关，纯正车马炮兵帅规则实战破阵，满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#DC2626",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#7F1D1D",
+    "themeBgBottom": "#1F0708",
+    "bgImage": "/assets/nano-banana/xiangqi-endgame-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 45,
+    "rulesText": [
+      "1. 每局限时 45 秒，执红先行在 5×6 九宫残局中点击红子查看合法落点，遵循真实车、马（蹩马腿）、炮（隔山打牛）、兵与将帅照面规则。",
+      "2. 一步绝杀黑将立获 45 分加连杀奖并立即切换下一残局，支持锦囊提示辅助破阵，满 60 分解锁抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "象棋残局破阵 · 45秒绝杀闯关",
+    "description": "5×6 九宫楚汉残局一步绝杀闯关，纯正车马炮兵帅规则实战破阵，满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-xiangqi-endgame.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "xq5-prize-1",
+      "kind": "lead_capture",
+      "name": "高分头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "xq5-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "xq5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "xq5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 保温杯礼券",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码在合作门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "xq5-miss-1",
+      "kind": "none",
+      "name": "再接再厉 · 楚汉破阵",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

@@ -1,0 +1,85 @@
+{
+  "activityId": "act-marble-maze",
+  "engineId": "marble-maze",
+  "title": "重力迷珠台 · 35秒物理滚珠",
+  "subtitle": "倾斜木质迷宫掌控滚珠重力方向，收集金星落入终点洞满 60 分解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#D97706",
+    "accentColor": "#34D399",
+    "themeBgTop": "#3B1F0E",
+    "themeBgBottom": "#140A05",
+    "propImage": "/assets/nano-banana/prop-glass-marble.png",
+    "bgImage": "/assets/nano-banana/marble-maze-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，拖拽或点击木台方向（或方向键）倾斜重力，控制玻璃滚珠绕过黄铜挡板与弹针。",
+      "2. 收集金星与全星落入发光翡翠终点洞可触发连击与通关高分，单局满 60 分解锁赛后抽奖。",
+      "3. 成绩实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "重力迷珠台 · 35秒物理滚珠",
+    "description": "倾斜木质迷宫掌控滚珠重力方向，收集金星落入终点洞满 60 分解锁抽奖",
+    "imageUrl": "/assets/saas/cover-marble-maze.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "mm5-prize-1",
+      "kind": "lead_capture",
+      "name": "迷珠头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "mm5-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "mm5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "mm5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 现磨咖啡免单券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换现磨咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "mm5-miss-1",
+      "kind": "none",
+      "name": "手感渐入佳境 · 再滚一盘",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

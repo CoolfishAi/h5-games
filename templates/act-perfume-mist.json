@@ -1,0 +1,97 @@
+{
+  "activityId": "act-perfume-mist",
+  "engineId": "prop-tap-lottery",
+  "title": "星夜香氛 · 按压雾化盲瓶",
+  "subtitle": "轻按星夜紫晶香氛喷头，漫溢幽香雾光开启浪漫礼遇",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#9333EA",
+    "accentColor": "#F9A8D4",
+    "themeBgTop": "#3B0764",
+    "themeBgBottom": "#140426",
+    "centerButtonText": "按压星夜香氛",
+    "propImage": "/assets/nano-banana/prop-perfume-bottle.png",
+    "bgImage": "/assets/nano-banana/perfume-mist-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费按压星夜香氛盲瓶抽奖机会。",
+      "2. 点击舞台香氛盲瓶或下方主按钮即可释放星尘香雾揭晓浪漫好礼。",
+      "3. 奖品结果由服务端权威结算，公平随机，实时发放至我的奖品。"
+    ]
+  },
+  "share": {
+    "title": "星夜香氛 · 按压雾化盲瓶",
+    "description": "轻按星夜紫晶香氛喷头，解锁高定香薰礼盒、无线蓝牙耳机与双人观影券！",
+    "imageUrl": "/assets/saas/cover-perfume-mist.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "pm5-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 高定香薰礼盒",
+      "imageUrl": "/assets/nano-banana/prize-aroma.jpg",
+      "weight": 8,
+      "totalStock": 8,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "pm5-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "pm5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 双人电影通兑券",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "凭券码在合作影院兑换 2 张常规厅电影票",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pm5-miss-1",
+      "kind": "none",
+      "name": "星雾留香 · 再按一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "pm5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 招牌奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销指定奶茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pm5-miss-2",
+      "kind": "none",
+      "name": "暗香盈袖 · 下喷必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "animPreset": "perfume",
+    "revealDurationMs": 1350
+  }
+}

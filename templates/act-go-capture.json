@@ -1,0 +1,84 @@
+{
+  "activityId": "act-go-capture",
+  "engineId": "go-capture",
+  "title": "围棋极速提子 · 160款压轴巅峰",
+  "subtitle": "7×7 围棋实战打吃提子压轴巅峰，实时气数标示、禁着点校验与白棋逃逸应手，满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#7C3AED",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#2E1065",
+    "themeBgBottom": "#0B071D",
+    "bgImage": "/assets/nano-banana/go-capture-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 45,
+    "rulesText": [
+      "1. 每局限时 45 秒，执黑落子收紧 7×7 棋盘上白棋气口，遵循真实连通块气数计算与自杀禁着点校验，白棋将尝试长气突围。",
+      "2. 每提吃 1 颗白子得 20 分，全歼本阵白棋再享 25 分清阵奖与连破加分并晋级下一手筋阵法，满 60 分解锁抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "围棋极速提子 · 160款压轴巅峰",
+    "description": "7×7 围棋实战打吃提子压轴巅峰，实时气数标示、禁着点校验与白棋逃逸应手，满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-go-capture.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "gc5-prize-1",
+      "kind": "lead_capture",
+      "name": "压轴头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "gc5-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "gc5-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "gc5-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 尊享会员月卡",
+      "imageUrl": "/assets/nano-banana/prize-vip.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码在官方会员页兑换",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "gc5-miss-1",
+      "kind": "none",
+      "name": "再接再厉 · 手谈登峰",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}
