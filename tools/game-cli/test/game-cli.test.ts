@@ -895,6 +895,9 @@ describe("validate command", () => {
         `  { applySkin(s: Readonly<Record<string, string>>) { console.log(s); } },`,
         `  { applySkin: (s: Readonly<Record<string, string>>) => (currentSkin = resolveGuardTestSkin(s)) },`,
         `  { applySkin: (_s: Readonly<Record<string, string>>) => undefined },`,
+        `  { skin: { ...currentSkin }, applySkin(s: Readonly<Record<string, string>>) { Object.assign(this.skin, s); } },`,
+        `  { applySkin(s: Readonly<Record<string, string>>) { void Object.keys(s); } },`,
+        `  { skin: currentSkin, applySkin(s: Readonly<Record<string, string>>) { this.skin = Object.freeze({ ...currentSkin, ...s }); } },`,
         `];`,
         `export const getSkin = () => currentSkin;`,
       ].join("\n"),
@@ -914,7 +917,7 @@ describe("validate command", () => {
     const noopSkinErrors = escapeAndNoRenderFail.errors.filter(
       (e) => e.code === "NOOP_APPLY_SKIN",
     );
-    expect(noopSkinErrors).toHaveLength(5);
+    expect(noopSkinErrors).toHaveLength(8);
 
     await writeFile(
       indexPath,
@@ -1071,6 +1074,107 @@ describe("validate command", () => {
     });
     expect(missingEntryFail.ok).toBe(false);
     expect(missingEntryFail.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "ENGINE_CHUNK_BUDGET_EXCEEDED",
+          path: "lazyEngines.guard-test",
+        }),
+      ]),
+    );
+
+    // Missing index.html entry must NOT fall back to workbench.html as C-end
+    await writeFile(
+      path.join(viteDir, "manifest.json"),
+      JSON.stringify({
+        "workbench.html": {
+          file: "assets/workbench.js",
+          src: "workbench.html",
+          isEntry: true,
+        },
+      }),
+      "utf8",
+    );
+    const missingIndexFail = await runValidate({
+      root,
+      checkBudget: true,
+      maxHeavyEngineGzipKb: 60,
+      maxWorkbenchJsGzipKb: 30,
+    });
+    expect(missingIndexFail.ok).toBe(false);
+    expect(missingIndexFail.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: "BUDGET_DIST_MISSING", path: "index.html" }),
+      ]),
+    );
+
+    // Missing shared chunk import in C-end static graph must fail closed
+    await writeFile(
+      path.join(viteDir, "manifest.json"),
+      JSON.stringify({
+        "index.html": {
+          file: "assets/player.js",
+          src: "index.html",
+          isEntry: true,
+          imports: ["_missing-shared.js"],
+          dynamicImports: ["../../packages/games/guard-test/src/index.ts"],
+        },
+        "workbench.html": {
+          file: "assets/workbench.js",
+          src: "workbench.html",
+          isEntry: true,
+        },
+        "../../packages/games/guard-test/src/index.ts": {
+          file: "assets/guard-heavy.js",
+          src: "../../packages/games/guard-test/src/index.ts",
+          isDynamicEntry: true,
+        },
+      }),
+      "utf8",
+    );
+    const missingSharedFail = await runValidate({
+      root,
+      checkBudget: true,
+      maxHeavyEngineGzipKb: 60,
+      maxWorkbenchJsGzipKb: 30,
+    });
+    expect(missingSharedFail.ok).toBe(false);
+    expect(missingSharedFail.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: "BUDGET_DIST_MISSING" }),
+      ]),
+    );
+
+    // Engine entry with empty file path must fail closed instead of reporting 0 KB
+    await writeFile(
+      path.join(viteDir, "manifest.json"),
+      JSON.stringify({
+        "index.html": {
+          file: "assets/player.js",
+          src: "index.html",
+          isEntry: true,
+          dynamicImports: ["../../packages/games/guard-test/src/index.ts"],
+        },
+        "workbench.html": {
+          file: "assets/workbench.js",
+          src: "workbench.html",
+          isEntry: true,
+        },
+        "../../packages/games/guard-test/src/index.ts": {
+          file: "",
+          src: "../../packages/games/guard-test/src/index.ts",
+          isDynamicEntry: true,
+        },
+      }),
+      "utf8",
+    );
+    const emptyEngineFileFail = await runValidate({
+      root,
+      checkBudget: true,
+      maxHeavyEngineGzipKb: 60,
+      maxWorkbenchJsGzipKb: 30,
+    });
+    expect(emptyEngineFileFail.ok).toBe(false);
+    expect(emptyEngineFileFail.errors).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           code: "ENGINE_CHUNK_BUDGET_EXCEEDED",

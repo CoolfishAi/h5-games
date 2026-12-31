@@ -238,12 +238,43 @@ function isDomVisualPropertyWrite(prop: ts.PropertyAccessExpression): boolean {
   );
 }
 
-function isConsoleCall(call: ts.CallExpression): boolean {
-  return (
-    ts.isPropertyAccessExpression(call.expression) &&
-    ts.isIdentifier(call.expression.expression) &&
-    call.expression.expression.text === "console"
-  );
+const NON_VISUAL_RECEIVERS: ReadonlySet<string> = new Set([
+  "Object",
+  "Array",
+  "JSON",
+  "Math",
+  "Number",
+  "String",
+  "Boolean",
+  "Date",
+  "Map",
+  "Set",
+  "Symbol",
+  "Reflect",
+  "Promise",
+  "console",
+]);
+
+const VISUAL_CALL_PATTERN =
+  /^(?:render|paint|draw|redraw|sync|refresh|update|apply.*skin|bind.*skin|load(?:skin|sprite|image|asset|foil|koi)|set(?:property|attribute|style|theme|src))/i;
+
+function isVisualRenderCall(call: ts.CallExpression): boolean {
+  if (isPureResolveSkinCall(call)) {
+    return false;
+  }
+  if (ts.isIdentifier(call.expression)) {
+    return VISUAL_CALL_PATTERN.test(call.expression.text);
+  }
+  if (ts.isPropertyAccessExpression(call.expression)) {
+    if (
+      ts.isIdentifier(call.expression.expression) &&
+      NON_VISUAL_RECEIVERS.has(call.expression.expression.text)
+    ) {
+      return false;
+    }
+    return VISUAL_CALL_PATTERN.test(call.expression.name.text);
+  }
+  return false;
 }
 
 function hasEffectiveSkinEffect(body: ts.ConciseBody): boolean {
@@ -265,11 +296,7 @@ function hasEffectiveSkinEffect(body: ts.ConciseBody): boolean {
       hasSideEffect = true;
       return;
     }
-    if (
-      ts.isCallExpression(node) &&
-      !isPureResolveSkinCall(node) &&
-      !isConsoleCall(node)
-    ) {
+    if (ts.isCallExpression(node) && isVisualRenderCall(node)) {
       hasSideEffect = true;
       return;
     }

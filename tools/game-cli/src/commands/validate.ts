@@ -374,10 +374,14 @@ function collectStaticAssetGraph(
   readonly jsFiles: ReadonlySet<string>;
   readonly cssFiles: ReadonlySet<string>;
   readonly dynamicImports: ReadonlySet<string>;
+  readonly missingNodes: readonly string[];
+  readonly emptyFileNodes: readonly string[];
 } {
   const jsFiles = new Set<string>();
   const cssFiles = new Set<string>();
   const dynamicImports = new Set<string>();
+  const missingNodes: string[] = [];
+  const emptyFileNodes: string[] = [];
   const visited = new Set<string>();
   const queue: string[] = [entryKey];
 
@@ -389,12 +393,16 @@ function collectStaticAssetGraph(
     visited.add(key);
     const entry = manifest[key];
     if (entry === undefined) {
+      missingNodes.push(key);
       continue;
     }
-    if (entry.file.endsWith(".js")) {
-      jsFiles.add(entry.file);
-    } else if (entry.file.endsWith(".css")) {
-      cssFiles.add(entry.file);
+    const trimmedFile = entry.file.trim();
+    if (trimmedFile.length === 0) {
+      emptyFileNodes.push(key);
+    } else if (trimmedFile.endsWith(".js")) {
+      jsFiles.add(trimmedFile);
+    } else if (trimmedFile.endsWith(".css")) {
+      cssFiles.add(trimmedFile);
     }
     for (const css of entry.css ?? []) {
       cssFiles.add(css);
@@ -409,7 +417,7 @@ function collectStaticAssetGraph(
     }
   }
 
-  return { jsFiles, cssFiles, dynamicImports };
+  return { jsFiles, cssFiles, dynamicImports, missingNodes, emptyFileNodes };
 }
 
 function collectReachableEngineDynamicKeys(
@@ -577,10 +585,61 @@ async function checkBundleBudget(params: {
       const entryKey =
         manifest["index.html"] !== undefined
           ? "index.html"
-          : Object.entries(manifest).find(([, entry]) => entry.isEntry)?.[0];
+          : Object.entries(manifest).find(
+              ([key, entry]) => entry.isEntry && key !== "workbench.html",
+            )?.[0];
+
+      if (entryKey === undefined) {
+        return {
+          budget: {
+            checked: true,
+            mode: "vite-manifest",
+            distAssetsDir: displayDir,
+            maxJsGzipKb: params.maxJsGzipKb,
+            totalGzipBytes: 0,
+            totalGzipKb: 0,
+            entryCssGzipBytes: 0,
+            entryCssGzipKb: 0,
+            entryTotalGzipKb: 0,
+            workbenchJsGzipKb: null,
+            maxEngineChunkGzipKb: null,
+            lazyEngines: [],
+            maxTemplateJsonKb,
+            withinBudget: false,
+            files: [],
+            cssFiles: [],
+          },
+          errors: [
+            {
+              code: "BUDGET_DIST_MISSING",
+              file: toPosixRelative(params.root, viteManifestPath),
+              path: "index.html",
+              message:
+                'C-end entry "index.html" is missing from Vite manifest.',
+            },
+          ],
+        };
+      }
 
       if (entryKey !== undefined) {
         const cEndGraph = collectStaticAssetGraph(manifest, entryKey);
+        const manifestGraphErrors: ValidationIssue<ValidationErrorCode>[] = [];
+        for (const missing of cEndGraph.missingNodes) {
+          manifestGraphErrors.push({
+            code: "BUDGET_DIST_MISSING",
+            file: toPosixRelative(params.root, viteManifestPath),
+            path: `index.html.imports.${missing}`,
+            message: `C-end static graph references missing manifest entry "${missing}".`,
+          });
+        }
+        for (const emptyNode of cEndGraph.emptyFileNodes) {
+          manifestGraphErrors.push({
+            code: "BUDGET_DIST_MISSING",
+            file: toPosixRelative(params.root, viteManifestPath),
+            path: `index.html.file.${emptyNode}`,
+            message: `C-end static graph entry "${emptyNode}" has an empty file path.`,
+          });
+        }
         const jsMeasured = await measureAssetSizes({
           root: params.root,
           distDir,
@@ -612,10 +671,40 @@ async function checkBundleBudget(params: {
             });
             continue;
           }
+          if (!entryRecord.file.trim().endsWith(".js")) {
+            engineChunkErrors.push({
+              code: "ENGINE_CHUNK_BUDGET_EXCEEDED",
+              file: toPosixRelative(params.root, viteManifestPath),
+              path: `lazyEngines.${engineId}`,
+              message: `Lazy engine "${engineId}" manifest entry "${dynKey}" has invalid JS file "${entryRecord.file}".`,
+            });
+            continue;
+          }
           const dynGraph = collectStaticAssetGraph(manifest, dynKey);
+          if (
+            dynGraph.missingNodes.length > 0 ||
+            dynGraph.emptyFileNodes.length > 0
+          ) {
+            engineChunkErrors.push({
+              code: "ENGINE_CHUNK_BUDGET_EXCEEDED",
+              file: toPosixRelative(params.root, viteManifestPath),
+              path: `lazyEngines.${engineId}`,
+              message: `Lazy engine "${engineId}" chunk graph has missing or empty manifest nodes (${[...dynGraph.missingNodes, ...dynGraph.emptyFileNodes].join(", ")}).`,
+            });
+            continue;
+          }
           const incrementalJs = [...dynGraph.jsFiles].filter(
             (rel) => !cEndGraph.jsFiles.has(rel),
           );
+          if (incrementalJs.length === 0) {
+            engineChunkErrors.push({
+              code: "ENGINE_CHUNK_BUDGET_EXCEEDED",
+              file: toPosixRelative(params.root, viteManifestPath),
+              path: `lazyEngines.${engineId}`,
+              message: `Lazy engine "${engineId}" has no isolated incremental JS chunk outside the C-end entry.`,
+            });
+            continue;
+          }
           const measured = await measureAssetSizes({
             root: params.root,
             distDir,
@@ -664,6 +753,22 @@ async function checkBundleBudget(params: {
         const workbenchErrors: ValidationIssue<ValidationErrorCode>[] = [];
         if (manifest["workbench.html"] !== undefined) {
           const wbGraph = collectStaticAssetGraph(manifest, "workbench.html");
+          for (const missing of wbGraph.missingNodes) {
+            manifestGraphErrors.push({
+              code: "BUDGET_DIST_MISSING",
+              file: toPosixRelative(params.root, viteManifestPath),
+              path: `workbench.html.imports.${missing}`,
+              message: `Workbench static graph references missing manifest entry "${missing}".`,
+            });
+          }
+          for (const emptyNode of wbGraph.emptyFileNodes) {
+            manifestGraphErrors.push({
+              code: "BUDGET_DIST_MISSING",
+              file: toPosixRelative(params.root, viteManifestPath),
+              path: `workbench.html.file.${emptyNode}`,
+              message: `Workbench static graph entry "${emptyNode}" has an empty file path.`,
+            });
+          }
           const wbMeasured = await measureAssetSizes({
             root: params.root,
             distDir,
@@ -699,6 +804,7 @@ async function checkBundleBudget(params: {
             : null;
         const cEndWithinBudget = totalGzipKb <= params.maxJsGzipKb;
         const errors: ValidationIssue<ValidationErrorCode>[] = [
+          ...manifestGraphErrors,
           ...(cEndWithinBudget
             ? []
             : [
