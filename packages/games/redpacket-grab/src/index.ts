@@ -53,16 +53,24 @@ export const redpacketGrabModule: GameModule = {
 
     return {
       start(): void {
-        controller.requestGrab();
+        if (!destroyed) {
+          controller.requestGrab();
+        }
       },
       pause(): void {
-        controller.setPaused(true);
+        if (!destroyed) {
+          controller.setPaused(true);
+        }
       },
       resume(): void {
-        controller.setPaused(false);
+        if (!destroyed) {
+          controller.setPaused(false);
+        }
       },
       reset(): void {
-        controller.reset();
+        if (!destroyed) {
+          controller.reset();
+        }
       },
       setMuted(_muted: boolean): void {
         // DOM lottery visual feedback only

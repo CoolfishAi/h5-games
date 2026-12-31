@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  ActivitySnapshotSchema,
   GameEngineManifestSchema,
   parseActivityId,
   parseParticipantId,
@@ -16,6 +17,7 @@ import {
   resolveShakeGiftSkin,
   shakeGiftEngineParamsSchema,
   shakeGiftManifest,
+  shakeGiftModule,
 } from "../src/index.js";
 import { createShakeGiftView } from "../src/view.js";
 
@@ -39,10 +41,19 @@ function makeWinOutcome(): DrawOutcome {
   };
 }
 
+interface FakeWindow {
+  listeners: Map<string, Set<(event: unknown) => void>>;
+  DeviceMotionEvent?: { requestPermission: () => Promise<"granted" | "denied"> };
+  addEventListener: (ev: string, fn: (event: unknown) => void) => void;
+  removeEventListener: (ev: string, fn: (event: unknown) => void) => void;
+  dispatch: (ev: string, payload: unknown) => void;
+}
+
 interface FakeEl {
   tagName: string;
   className: string;
   dataset: Record<string, string>;
+  attrs: Map<string, string>;
   style: Record<string, string> & { setProperty: (k: string, v: string) => void };
   children: FakeEl[];
   parentElement: FakeEl | null;
@@ -54,7 +65,10 @@ interface FakeEl {
   _src: string;
   src: string;
   listeners: Map<string, Set<() => void>>;
-  ownerDocument: { createElement: (tag: string) => FakeEl };
+  ownerDocument: {
+    createElement: (tag: string) => FakeEl;
+    defaultView: FakeWindow;
+  };
   append: (...nodes: FakeEl[]) => void;
   appendChild: (node: FakeEl) => FakeEl;
   removeChild: (node: FakeEl) => FakeEl;
@@ -65,9 +79,38 @@ interface FakeEl {
   dispatch: (ev: string) => void;
 }
 
-function createFakeDom(): { container: FakeEl; findAll: (pred: (el: FakeEl) => boolean) => FakeEl[] } {
+function createFakeDom(options?: {
+  requestPermission?: () => Promise<"granted" | "denied">;
+}): {
+  container: FakeEl;
+  win: FakeWindow;
+  findAll: (pred: (el: FakeEl) => boolean) => FakeEl[];
+} {
+  const winListeners = new Map<string, Set<(event: unknown) => void>>();
+  const win: FakeWindow = {
+    listeners: winListeners,
+    ...(options?.requestPermission
+      ? { DeviceMotionEvent: { requestPermission: options.requestPermission } }
+      : {}),
+    addEventListener(ev: string, fn: (event: unknown) => void) {
+      let set = winListeners.get(ev);
+      if (!set) {
+        set = new Set();
+        winListeners.set(ev, set);
+      }
+      set.add(fn);
+    },
+    removeEventListener(ev: string, fn: (event: unknown) => void) {
+      winListeners.get(ev)?.delete(fn);
+    },
+    dispatch(ev: string, payload: unknown) {
+      for (const fn of winListeners.get(ev) ?? []) fn(payload);
+    },
+  };
   const doc = {
+    defaultView: win,
     createElement(tag: string): FakeEl {
+      const attrs = new Map<string, string>();
       const styleMap: Record<string, string> = {};
       const style = Object.assign(styleMap, {
         setProperty(k: string, v: string) {
@@ -78,6 +121,7 @@ function createFakeDom(): { container: FakeEl; findAll: (pred: (el: FakeEl) => b
         tagName: tag.toUpperCase(),
         className: "",
         dataset: {},
+        attrs,
         style,
         children: [],
         parentElement: null,
@@ -108,9 +152,11 @@ function createFakeDom(): { container: FakeEl; findAll: (pred: (el: FakeEl) => b
           node.parentElement = null;
           return node;
         },
-        setAttribute() {},
+        setAttribute(k: string, v: string) {
+          attrs.set(k, v);
+        },
         getAttribute(k: string) {
-          return k === "src" ? (this._src || null) : null;
+          return k === "src" ? (this._src || null) : (attrs.get(k) ?? null);
         },
         addEventListener(ev: string, fn: () => void) {
           let set = this.listeners.get(ev);
@@ -140,7 +186,7 @@ function createFakeDom(): { container: FakeEl; findAll: (pred: (el: FakeEl) => b
     walk(container);
     return out;
   };
-  return { container, findAll };
+  return { container, win, findAll };
 }
 
 afterEach(() => {
@@ -261,5 +307,159 @@ describe("createShakeGiftView broken image resilience", () => {
     expect(prizeFallback.style["display"]).toBe("inline-flex");
 
     view.destroy();
+  });
+
+  it("defers reveal completion while paused, guards overlapping reveal_draw, and ignores reset after destroy", () => {
+    vi.useFakeTimers();
+    const events: GameEvent[] = [];
+    const states: string[] = [];
+    const controller = new ShakeGiftController({
+      shakeDurationMs: 1000,
+      onEmit: (ev) => events.push(ev),
+      onStateChange: (s) => states.push(s.kind),
+    });
+
+    expect(controller.triggerShake()).toBe(true);
+    const outcome = makeWinOutcome();
+    const prizeId = parsePrizeId("prize-1");
+    expect(controller.dispatch({ kind: "reveal_draw", prizeId, outcome })).toBe(true);
+
+    // Overlapping reveal_draw during shaking must be ignored
+    expect(
+      controller.dispatch({
+        kind: "reveal_draw",
+        prizeId: parsePrizeId("prize-2"),
+        outcome,
+      }),
+    ).toBe(false);
+
+    // Pause defers reveal completion until resumed
+    controller.setPaused(true);
+    vi.advanceTimersByTime(1500);
+    expect(controller.getState().kind).toBe("shaking");
+    expect(events).toHaveLength(1);
+
+    controller.setPaused(false);
+    expect(controller.getState().kind).toBe("revealed");
+    expect(events).toEqual([
+      { kind: "draw_request", source: "wheel_spin" },
+      { kind: "reveal_complete", prizeId },
+    ]);
+
+    // Destroy cancels timers and makes reset() a no-op
+    expect(controller.triggerShake()).toBe(true);
+    expect(controller.dispatch({ kind: "reveal_draw", prizeId, outcome })).toBe(true);
+    const stateCount = states.length;
+    controller.destroy();
+    controller.reset();
+    vi.advanceTimersByTime(2000);
+    expect(states.length).toBe(stateCount);
+    expect(controller.getState().kind).toBe("shaking");
+    expect(events).toHaveLength(3);
+  });
+
+  it("mounts runtime with bindSkinCssVars, updates visuals on applySkin, triggers devicemotion, and cleans up all listeners on destroy", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-01T10:00:00.000Z"));
+    let permissionRequested = 0;
+    const { container, win, findAll } = createFakeDom({
+      requestPermission: async () => {
+        permissionRequested += 1;
+        return "granted";
+      },
+    });
+    const events: GameEvent[] = [];
+    const snapshot = ActivitySnapshotSchema.parse({
+      activityId: "act-shake-gift",
+      engineId: "shake-gift",
+      title: "摇一摇送好礼",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: {
+        themePrimary: "#E11D48",
+        accentColor: "#FDE047",
+        themeBgTop: "#9D174D",
+        themeBgBottom: "#3B0726",
+        giftBoxImage: "/assets/gift-v1.png",
+      },
+      rules: { maxPlaysPerDay: 5, rulesText: ["规则"] },
+      share: {
+        title: "摇一摇送好礼",
+        description: "摇动开礼盒",
+        imageUrl: "/assets/cover.jpg",
+      },
+      prizes: [
+        {
+          prizeId: "prize-1",
+          kind: "redeem_code",
+          name: "惊喜礼盒大奖",
+          imageUrl: "/assets/nano-banana/prize-giftbox.jpg",
+          weight: 50,
+          totalStock: 10,
+          instructions: "到店核销",
+          expiresAt: "2028-12-31T23:59:59+08:00",
+        },
+      ],
+      engineParams: { shakeDurationMs: 900 },
+    });
+
+    const runtime = await shakeGiftModule.mount({
+      container: container as unknown as HTMLElement,
+      snapshot,
+      hostEnv: "browser",
+      muted: true,
+      emit: (e) => events.push(e),
+    });
+
+    const stage = findAll((el) => el.dataset["role"] === "shake-gift-stage")[0]!;
+    const trigger = findAll((el) => el.dataset["role"] === "shake-gift-trigger")[0]!;
+    const giftImg = findAll((el) => el.className === "sg-gift-img")[0]!;
+    const motionBtn = findAll((el) => el.className === "sg-motion-btn")[0]!;
+
+    expect(stage.style["--h5-theme-primary"]).toBe("#E11D48");
+    expect(stage.style["--sg-primary"]).toBe("#E11D48");
+    expect(stage.attrs.get("data-skin-primary")).toBe("#E11D48");
+    expect(giftImg.src).toBe("/assets/gift-v1.png");
+    expect(win.listeners.get("devicemotion")?.size).toBe(1);
+
+    motionBtn.dispatch("click");
+    await Promise.resolve();
+    expect(permissionRequested).toBe(1);
+
+    runtime.applySkin({
+      themePrimary: "#7C3AED",
+      accentColor: "#38BDF8",
+      themeBgTop: "#312E81",
+      themeBgBottom: "#0F172A",
+      giftBoxImage: "/assets/gift-v2.png",
+    });
+    expect(stage.style["--h5-theme-primary"]).toBe("#7C3AED");
+    expect(stage.style["--h5-accent-color"]).toBe("#38BDF8");
+    expect(stage.attrs.get("data-skin-primary")).toBe("#7C3AED");
+    expect(stage.attrs.get("data-skin-accent")).toBe("#38BDF8");
+    expect(stage.style["--sg-primary"]).toBe("#7C3AED");
+    expect(giftImg.src).toBe("/assets/gift-v2.png");
+
+    // Trigger via devicemotion and verify duplicate click debounce
+    win.dispatch("devicemotion", {
+      accelerationIncludingGravity: { x: 18, y: 10, z: 5 },
+    });
+    trigger.dispatch("click");
+    expect(events).toEqual([{ kind: "draw_request", source: "wheel_spin" }]);
+
+    // Destroy removes devicemotion listener and DOM listeners
+    runtime.destroy();
+    expect(win.listeners.get("devicemotion")?.size ?? 0).toBe(0);
+    expect(container.children).toHaveLength(0);
+    expect(trigger.listeners.get("click")?.size ?? 0).toBe(0);
+
+    vi.advanceTimersByTime(2000);
+    win.dispatch("devicemotion", {
+      accelerationIncludingGravity: { x: 25, y: 25, z: 25 },
+    });
+    runtime.reset();
+    runtime.start();
+    expect(events).toHaveLength(1);
   });
 });

@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import {
   FESTIVE_RIDDLES,
   LANTERN_FEEDBACK_TEXT,
@@ -357,6 +358,7 @@ export function createLanternRiddleView(
   container.appendChild(root);
 
   const applySkin = (skin: LanternRiddleSkinConfig): void => {
+    bindSkinCssVars(root, { ...skin });
     root.style.setProperty("--lr-primary", skin.themePrimary);
     root.style.setProperty("--lr-accent", skin.accentColor);
     root.style.setProperty("--lr-bg-top", skin.themeBgTop);

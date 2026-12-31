@@ -34,7 +34,7 @@ export const gridLotteryModule: GameModule = {
     });
 
     const triggerUserDraw = (preferredBoxIndex?: number): void => {
-      if (destroyed) {
+      if (destroyed || controller.isPaused()) {
         return;
       }
       if (controller.getState().kind === "revealed") {

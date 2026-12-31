@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import type {
   EightGridSlots,
   GridLotteryState,
@@ -141,6 +142,14 @@ export function createGridBoardView(
   options.container.appendChild(stage);
 
   const paintAll = (): void => {
+    bindSkinCssVars(stage, {
+      themePrimary: skin.themePrimary,
+      accentColor: skin.accentColor,
+      cellBg: skin.cellBg,
+      activeGlowColor: skin.activeGlowColor,
+      themeBgTop: skin.themeBgTop,
+      themeBgBottom: skin.themeBgBottom,
+    });
     const activeGlow =
       lastState.kind === "animating" || lastState.kind === "revealed";
     const hasBgArt = skin.bgImage.trim().length > 0;

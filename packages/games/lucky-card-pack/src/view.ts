@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import type { CardRarity, LuckyCardPackState } from "./controller.js";
 import type { LuckyCardPackSkinConfig } from "./manifest.js";
 
@@ -386,6 +387,7 @@ export function createLuckyCardPackView(
   container.appendChild(root);
 
   const applySkin = (skin: LuckyCardPackSkinConfig): void => {
+    bindSkinCssVars(root, { ...skin });
     root.style.setProperty("--lcp-primary", skin.themePrimary);
     root.style.setProperty("--lcp-accent", skin.accentColor);
     root.style.setProperty("--lcp-bg-top", skin.themeBgTop);

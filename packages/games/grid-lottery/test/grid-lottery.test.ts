@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  ActivitySnapshotSchema,
   GameEngineManifestSchema,
   parseActivityId,
   parseParticipantId,
@@ -21,6 +22,7 @@ import {
   getContrastRatio,
   getRelativeLuminance,
   gridLotteryManifest,
+  gridLotteryModule,
   mapPrizesToEightSlots,
   parseGridEngineParams,
   parseHexRgb,
@@ -669,5 +671,321 @@ describe("GridLotteryController blind_box mode", () => {
       kind: "reveal_complete",
       prizeId: null,
     });
+  });
+
+  it("defers blind_box reveal completion while paused and cancels timers cleanly on destroy", () => {
+    vi.useFakeTimers();
+    const prizes = makePrizes(4);
+    const events: GameEvent[] = [];
+
+    const controller = new GridLotteryController({
+      prizes,
+      engineParams: { variant: "blind_box" },
+      blindBoxRevealDelayMs: 500,
+      onEmit: (event) => events.push(event),
+    });
+
+    expect(controller.requestDraw(2)).toBe(true);
+    const prizeId = parsePrizeId("prize-1");
+    expect(
+      controller.dispatch({
+        kind: "reveal_draw",
+        prizeId,
+        outcome: makeWinOutcome("prize-1", "定制礼盒"),
+      }),
+    ).toBe(true);
+
+    controller.pause();
+    vi.advanceTimersByTime(1500);
+    expect(controller.getState().kind).toBe("animating");
+    expect(events).toHaveLength(1);
+
+    controller.resume();
+    expect(controller.getState().kind).toBe("revealed");
+    expect(events).toEqual([
+      { kind: "draw_request", source: "wheel_spin" },
+      { kind: "reveal_complete", prizeId },
+    ]);
+
+    controller.reset();
+    expect(controller.requestDraw(5)).toBe(true);
+    expect(
+      controller.dispatch({
+        kind: "reveal_draw",
+        prizeId,
+        outcome: makeWinOutcome("prize-1", "定制礼盒"),
+      }),
+    ).toBe(true);
+    controller.destroy();
+    vi.advanceTimersByTime(5000);
+    expect(events).toHaveLength(3);
+    expect(controller.requestDraw(1)).toBe(false);
+  });
+});
+
+interface GridFakeEl {
+  tagName: string;
+  className: string;
+  type: string;
+  disabled: boolean;
+  src: string;
+  alt: string;
+  textContent: string;
+  dataset: Record<string, string>;
+  attrs: Map<string, string>;
+  cssVars: Map<string, string>;
+  style: Record<string, string> & { setProperty(k: string, v: string): void };
+  children: GridFakeEl[];
+  parentElement: GridFakeEl | null;
+  listeners: Map<string, Set<() => void>>;
+  setAttribute(k: string, v: string): void;
+  getAttribute(k: string): string | null;
+  addEventListener(ev: string, fn: () => void): void;
+  removeEventListener(ev: string, fn: () => void): void;
+  appendChild(child: GridFakeEl): GridFakeEl;
+  removeChild(child: GridFakeEl): GridFakeEl;
+  click(): void;
+}
+
+function createGridFakeDom() {
+  const makeEl = (tag: string): GridFakeEl => {
+    const attrs = new Map<string, string>();
+    const cssVars = new Map<string, string>();
+    const styleMap: Record<string, string> = {};
+    const style = Object.assign(styleMap, {
+      setProperty(k: string, v: string) {
+        cssVars.set(k, v);
+        styleMap[k] = v;
+      },
+    });
+    const el: GridFakeEl = {
+      tagName: tag.toUpperCase(),
+      className: "",
+      type: "",
+      disabled: false,
+      src: "",
+      alt: "",
+      textContent: "",
+      dataset: {},
+      attrs,
+      cssVars,
+      style,
+      children: [],
+      parentElement: null,
+      listeners: new Map(),
+      setAttribute(k: string, v: string) {
+        attrs.set(k, v);
+      },
+      getAttribute(k: string) {
+        return attrs.get(k) ?? null;
+      },
+      addEventListener(ev: string, fn: () => void) {
+        let set = el.listeners.get(ev);
+        if (!set) {
+          set = new Set();
+          el.listeners.set(ev, set);
+        }
+        set.add(fn);
+      },
+      removeEventListener(ev: string, fn: () => void) {
+        el.listeners.get(ev)?.delete(fn);
+      },
+      appendChild(child: GridFakeEl) {
+        child.parentElement = el;
+        el.children.push(child);
+        return child;
+      },
+      removeChild(child: GridFakeEl) {
+        child.parentElement = null;
+        el.children = el.children.filter((c) => c !== child);
+        return child;
+      },
+      click() {
+        for (const fn of el.listeners.get("click") ?? []) fn();
+      },
+    };
+    return el;
+  };
+  const container = makeEl("div");
+  Object.assign(container, { ownerDocument: { createElement: makeEl } });
+  const findAll = (pred: (el: GridFakeEl) => boolean): GridFakeEl[] => {
+    const out: GridFakeEl[] = [];
+    const walk = (node: GridFakeEl) => {
+      if (pred(node)) out.push(node);
+      for (const child of node.children) walk(child);
+    };
+    walk(container);
+    return out;
+  };
+  return { container, findAll };
+}
+
+describe("gridLotteryModule mounted DOM integration", () => {
+  it("binds skin CSS vars on applySkin, preserves WCAG surfaceTone & opacity=1 subtitle, debounces clicks, and cleans up on destroy", async () => {
+    vi.useFakeTimers();
+    const { container, findAll } = createGridFakeDom();
+    const events: GameEvent[] = [];
+    const prizes = makePrizes(8);
+    const snapshot = ActivitySnapshotSchema.parse({
+      activityId: "act-grid-nine",
+      engineId: "grid-lottery",
+      title: "九宫格抽奖",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: {
+        themePrimary: "#E63946",
+        accentColor: "#FFD166",
+        cellBg: "#FFF7ED",
+        activeGlowColor: "#F59E0B",
+        themeBgTop: "#7F1D1D",
+        themeBgBottom: "#2A0808",
+      },
+      rules: { maxPlaysPerDay: 5, rulesText: ["规则1"] },
+      share: {
+        title: "九宫格抽奖",
+        description: "说明",
+        imageUrl: "/assets/saas/cover-grid.jpg",
+      },
+      prizes: [...prizes],
+      engineParams: { variant: "nine_grid" },
+    });
+
+    const runtime = await gridLotteryModule.mount({
+      container: container as unknown as HTMLElement,
+      snapshot,
+      hostEnv: "browser",
+      muted: true,
+      emit: (e) => events.push(e),
+    });
+
+    const stage = container.children[0]!;
+    expect(stage.cssVars.get("--h5-theme-primary")).toBe("#E63946");
+    expect(stage.cssVars.get("--h5-cell-bg")).toBe("#FFF7ED");
+    expect(stage.attrs.get("data-skin-primary")).toBe("#E63946");
+    expect(stage.attrs.get("data-skin-accent")).toBe("#FFD166");
+
+    // Apply dark preset skin and verify both CSS vars and WCAG surfaceTone
+    runtime.applySkin({
+      themePrimary: "#7C3AED",
+      accentColor: "#F472B6",
+      cellBg: "#2E1065",
+      activeGlowColor: "#FACC15",
+      themeBgTop: "#1E1B4B",
+      themeBgBottom: "#09051A",
+    });
+    expect(stage.cssVars.get("--h5-theme-primary")).toBe("#7C3AED");
+    expect(stage.cssVars.get("--h5-cell-bg")).toBe("#2E1065");
+    expect(stage.attrs.get("data-skin-primary")).toBe("#7C3AED");
+    const tiles = findAll((el) => el.dataset["role"] === "prize-cell");
+    expect(tiles).toHaveLength(8);
+    expect(tiles[0]!.dataset["surfaceTone"]).toBe("dark");
+
+    // Duplicate click debounce on center CTA
+    const centerBtn = findAll((el) => el.dataset["role"] === "center-cta")[0]!;
+    centerBtn.click();
+    centerBtn.click();
+    expect(events).toEqual([{ kind: "draw_request", source: "wheel_spin" }]);
+
+    // Destroy mid-animation clears timers, detaches DOM, and removes listener
+    runtime.dispatch({
+      kind: "reveal_draw",
+      prizeId: prizes[0]!.prizeId,
+      outcome: makeWinOutcome(prizes[0]!.prizeId, prizes[0]!.name),
+    });
+    runtime.destroy();
+    expect(container.children).toHaveLength(0);
+    expect(centerBtn.listeners.get("click")?.size ?? 0).toBe(0);
+    vi.advanceTimersByTime(20_000);
+    expect(events).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("preserves blind_box opacity=1 revealed subtitle and pause-deferred reveal through gridLotteryModule", async () => {
+    vi.useFakeTimers();
+    const { container, findAll } = createGridFakeDom();
+    const events: GameEvent[] = [];
+    const prizes = makePrizes(4);
+    const snapshot = ActivitySnapshotSchema.parse({
+      activityId: "act-grid-blind",
+      engineId: "grid-lottery",
+      title: "九宫格盲盒",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: {
+        themePrimary: "#7C3AED",
+        accentColor: "#F472B6",
+        cellBg: "#2E1065",
+        activeGlowColor: "#FACC15",
+        themeBgTop: "#1E1B4B",
+        themeBgBottom: "#09051A",
+      },
+      rules: { maxPlaysPerDay: 5, rulesText: ["规则1"] },
+      share: {
+        title: "九宫格盲盒",
+        description: "说明",
+        imageUrl: "/assets/saas/cover-blind-box.jpg",
+      },
+      prizes: [...prizes],
+      engineParams: { variant: "blind_box" },
+    });
+
+    const runtime = await gridLotteryModule.mount({
+      container: container as unknown as HTMLElement,
+      snapshot,
+      hostEnv: "browser",
+      muted: true,
+      emit: (e) => events.push(e),
+    });
+
+    const boxes = findAll((el) => el.dataset["role"] === "blind-box");
+    expect(boxes).toHaveLength(9);
+    boxes[3]!.click();
+    boxes[5]!.click();
+    expect(events).toEqual([{ kind: "draw_request", source: "wheel_spin" }]);
+
+    const prizeId = prizes[0]!.prizeId;
+    runtime.dispatch({
+      kind: "reveal_draw",
+      prizeId,
+      outcome: makeWinOutcome(prizeId, "定制礼盒"),
+    });
+
+    runtime.pause();
+    vi.advanceTimersByTime(1500);
+    expect(events).toHaveLength(1);
+
+    runtime.resume();
+    expect(events).toEqual([
+      { kind: "draw_request", source: "wheel_spin" },
+      { kind: "reveal_complete", prizeId },
+    ]);
+
+    // Revealed box subtitle preserves opacity=1 and WCAG AA contrast
+    const subtitle = boxes[3]!.children[4]!;
+    expect(subtitle.textContent).toBe("中奖啦");
+    expect(subtitle.style["opacity"]).toBe("1");
+    expect(
+      getContrastRatio(subtitle.style["color"] ?? "", "#2E1065") ?? 0,
+    ).toBeGreaterThanOrEqual(4.5);
+
+    // Pause after reveal (as shell does when PrizeResultModal opens): clicks, start(), and reset() must NOT unpause or emit draw_request
+    runtime.pause();
+    boxes[1]!.click();
+    runtime.start();
+    runtime.reset();
+    boxes[2]!.click();
+    runtime.start();
+    expect(events).toHaveLength(2);
+
+    // Resuming restores normal draw interaction
+    runtime.resume();
+    boxes[4]!.click();
+    expect(events).toHaveLength(3);
+
+    runtime.destroy();
+    expect(container.children).toHaveLength(0);
+    expect(boxes[0]!.listeners.get("click")?.size ?? 0).toBe(0);
   });
 });

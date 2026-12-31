@@ -5,6 +5,11 @@ import type {
   PrizeId,
   ShellCommand,
 } from "@h5-games/contract";
+import {
+  createLotteryController,
+  type DomLotteryController,
+  type DomLotteryState,
+} from "@h5-games/dom-kit";
 
 export type BobingRankLabel = "状元" | "对堂" | "三红" | "一秀" | "再接再厉";
 
@@ -89,85 +94,120 @@ const IDLE_DICE: readonly [number, number, number, number, number, number] = [
 
 export class DiceBobingController {
   private readonly prizes: readonly PrizeConfig[];
-  private readonly rollDurationMs: number;
-  private readonly onEmit: (event: GameEvent) => void;
   private readonly onStateChange: ((state: DiceBobingState) => void) | undefined;
+  private readonly core: DomLotteryController;
+  private lastDice: readonly [number, number, number, number, number, number] =
+    IDLE_DICE;
   private state: DiceBobingState = { kind: "idle", dice: IDLE_DICE };
-  private paused = false;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private destroyed = false;
 
   constructor(options: DiceBobingControllerOptions) {
     this.prizes = options.prizes;
-    this.rollDurationMs = options.rollDurationMs ?? 1350;
-    this.onEmit = options.onEmit;
     this.onStateChange = options.onStateChange;
+    this.core = createLotteryController({
+      durationMs: options.rollDurationMs ?? 1350,
+      onEmit: (event) => {
+        if (!this.destroyed) {
+          options.onEmit(event);
+        }
+      },
+      onStateChange: (domState) => {
+        if (this.destroyed) {
+          return;
+        }
+        const next = this.mapDomState(domState);
+        this.state = next;
+        this.onStateChange?.(next);
+      },
+    });
   }
 
   getState(): DiceBobingState {
     return this.state;
   }
 
+  isPaused(): boolean {
+    return this.core.isPaused();
+  }
+
   setPaused(paused: boolean): void {
-    this.paused = paused;
+    if (this.destroyed) {
+      return;
+    }
+    this.core.setPaused(paused);
   }
 
   rollDice(): boolean {
-    if (this.paused) {
+    if (this.destroyed) {
       return false;
     }
-    if (this.state.kind === "requesting" || this.state.kind === "rolling") {
-      return false;
-    }
-    this.setState({ kind: "requesting", dice: this.state.dice });
-    this.onEmit({ kind: "draw_request", source: "wheel_spin" });
-    return true;
+    return this.core.requestDraw(0);
   }
 
   dispatch(command: ShellCommand): boolean {
-    if (command.kind !== "reveal_draw") {
+    if (this.destroyed || command.kind !== "reveal_draw") {
       return false;
     }
-    this.clearTimer();
-    const resolved = resolveBobingRollForOutcome(this.prizes, command.outcome);
-    this.setState({
-      kind: "rolling",
-      targetDice: resolved.dice,
-      rankLabel: resolved.rankLabel,
-      prizeId: command.prizeId,
-      outcome: command.outcome,
-    });
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      this.setState({
-        kind: "revealed",
-        dice: resolved.dice,
-        rankLabel: resolved.rankLabel,
-        prizeId: command.prizeId,
-        outcome: command.outcome,
-      });
-      this.onEmit({ kind: "reveal_complete", prizeId: command.prizeId });
-    }, this.rollDurationMs);
+    if (this.core.getState().kind === "animating") {
+      return false;
+    }
+    this.core.dispatch(command);
     return true;
   }
 
   reset(): void {
-    this.clearTimer();
-    this.setState({ kind: "idle", dice: IDLE_DICE });
+    if (this.destroyed) {
+      return;
+    }
+    this.core.reset();
   }
 
   destroy(): void {
-    this.clearTimer();
-  }
-
-  private clearTimer(): void {
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
+    if (this.destroyed) {
+      return;
     }
+    this.destroyed = true;
+    this.core.destroy();
   }
 
-  private setState(next: DiceBobingState): void {
-    this.state = next;
-    this.onStateChange?.(next);
+  private mapDomState(domState: DomLotteryState): DiceBobingState {
+    switch (domState.kind) {
+      case "idle":
+        this.lastDice = IDLE_DICE;
+        return { kind: "idle", dice: IDLE_DICE };
+      case "requesting":
+        return { kind: "requesting", dice: this.lastDice };
+      case "animating": {
+        const resolved = resolveBobingRollForOutcome(
+          this.prizes,
+          domState.outcome,
+        );
+        return {
+          kind: "rolling",
+          targetDice: resolved.dice,
+          rankLabel: resolved.rankLabel,
+          prizeId: domState.prizeId,
+          outcome: domState.outcome,
+        };
+      }
+      case "revealed": {
+        const resolved = resolveBobingRollForOutcome(
+          this.prizes,
+          domState.outcome,
+        );
+        this.lastDice = resolved.dice;
+        return {
+          kind: "revealed",
+          dice: resolved.dice,
+          rankLabel: resolved.rankLabel,
+          prizeId: domState.prizeId,
+          outcome: domState.outcome,
+        };
+      }
+      default: {
+        const _exhaustive: never = domState;
+        return _exhaustive;
+      }
+    }
   }
 }

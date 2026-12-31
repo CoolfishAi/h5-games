@@ -38,16 +38,17 @@ export const capsuleVendingModule: GameModule = {
         if (!destroyed) controller.requestDraw();
       },
       pause(): void {
-        controller.setPaused(true);
+        if (!destroyed) controller.setPaused(true);
       },
       resume(): void {
-        controller.setPaused(false);
+        if (!destroyed) controller.setPaused(false);
       },
       reset(): void {
         if (!destroyed) controller.reset();
       },
       setMuted(_muted: boolean): void {},
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
         skin = resolveCapsuleVendingSkin(nextSkin);
         view?.sync(controller.getState(), skin);
       },
@@ -59,6 +60,7 @@ export const capsuleVendingModule: GameModule = {
         destroyed = true;
         controller.destroy();
         view?.destroy();
+        view = null;
       },
     };
   },

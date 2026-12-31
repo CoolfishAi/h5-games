@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  ActivitySnapshotSchema,
   GameEngineManifestSchema,
   parseActivityId,
   parseParticipantId,
@@ -14,6 +15,7 @@ import {
   FortuneStickController,
   fortuneStickEngineParamsSchema,
   fortuneStickManifest,
+  fortuneStickModule,
   resolveFortuneBlessing,
   resolveFortuneStickSkin,
 } from "../src/index.js";
@@ -62,6 +64,7 @@ interface FakeEl {
   draggable: boolean;
   _src: string;
   src: string;
+  attrs: Map<string, string>;
   listeners: Map<string, Set<() => void>>;
   ownerDocument: { createElement: (tag: string) => FakeEl };
   append: (...nodes: FakeEl[]) => void;
@@ -83,6 +86,7 @@ function createFakeDom(): { container: FakeEl; findAll: (pred: (el: FakeEl) => b
           styleMap[k] = v;
         },
       });
+      const attrs = new Map<string, string>();
       const el: FakeEl = {
         tagName: tag.toUpperCase(),
         className: "",
@@ -102,6 +106,7 @@ function createFakeDom(): { container: FakeEl; findAll: (pred: (el: FakeEl) => b
         set src(val: string) {
           this._src = val;
         },
+        attrs,
         listeners: new Map(),
         ownerDocument: doc,
         append(...nodes: FakeEl[]) {
@@ -117,9 +122,12 @@ function createFakeDom(): { container: FakeEl; findAll: (pred: (el: FakeEl) => b
           node.parentElement = null;
           return node;
         },
-        setAttribute() {},
+        setAttribute(k: string, v: string) {
+          attrs.set(k, v);
+        },
         getAttribute(k: string) {
-          return k === "src" ? (this._src || null) : null;
+          if (k === "src") return this._src || null;
+          return attrs.get(k) ?? null;
         },
         addEventListener(ev: string, fn: () => void) {
           let set = this.listeners.get(ev);
@@ -186,12 +194,14 @@ describe("fortune-stick manifest, strict params, and blessing mapping", () => {
 });
 
 describe("FortuneStickController lifecycle and double-click guard", () => {
-  it("shakes, reveals stick, ignores taps while paused/busy, allows redraw, and resets", () => {
+  it("shakes, guards rapid taps, overlapping reveals, and pause-deferred completion, allows redraw, and cleans up on destroy", () => {
     vi.useFakeTimers();
     const events: GameEvent[] = [];
+    const phases: string[] = [];
     const controller = new FortuneStickController({
       shakeDurationMs: 1100,
       onEmit: (ev) => events.push(ev),
+      onStateChange: (s) => phases.push(s.kind),
     });
 
     controller.setPaused(true);
@@ -207,8 +217,24 @@ describe("FortuneStickController lifecycle and double-click guard", () => {
     const prizeId = parsePrizeId("prize-1");
     expect(controller.dispatch({ kind: "reveal_draw", prizeId, outcome })).toBe(true);
     expect(controller.getState().kind).toBe("shaking");
+    expect(controller.drawStick()).toBe(false);
 
+    // Overlapping reveal_draw must be ignored while shaking
+    expect(
+      controller.dispatch({
+        kind: "reveal_draw",
+        prizeId: parsePrizeId("prize-miss"),
+        outcome: makeMissOutcome(),
+      }),
+    ).toBe(false);
+
+    // Pause defers reveal completion until resume
+    controller.setPaused(true);
     vi.advanceTimersByTime(1100);
+    expect(controller.getState().kind).toBe("shaking");
+    expect(events).toHaveLength(1);
+
+    controller.setPaused(false);
     expect(controller.getState().kind).toBe("revealed");
     expect(events).toEqual([
       { kind: "draw_request", source: "wheel_spin" },
@@ -217,7 +243,120 @@ describe("FortuneStickController lifecycle and double-click guard", () => {
 
     expect(controller.drawStick()).toBe(true);
     controller.reset();
-    expect(controller.getState().kind).toBe("idle");
+    expect(controller.getState()).toEqual({ kind: "idle", drawCount: 2 });
+
+    // Destroy clears pending timers and turns subsequent reset into a no-op
+    expect(controller.drawStick()).toBe(true);
+    expect(controller.dispatch({ kind: "reveal_draw", prizeId, outcome })).toBe(true);
+    expect(vi.getTimerCount()).toBe(1);
+    const beforeEvents = events.length;
+    const beforePhases = phases.length;
+    controller.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+    controller.reset();
+    expect(controller.getState().kind).toBe("shaking");
+    expect(phases.length).toBe(beforePhases);
+    vi.advanceTimersByTime(2000);
+    expect(events.length).toBe(beforeEvents);
+  });
+});
+
+describe("fortuneStickModule runtime skin binding and lifecycle", () => {
+  it("binds CSS skin vars on mount and applySkin, updates DOM visuals, defers reveal on pause, and cleans up on destroy", async () => {
+    vi.useFakeTimers();
+    const { container, findAll } = createFakeDom();
+    const events: GameEvent[] = [];
+    const snapshot = ActivitySnapshotSchema.parse({
+      activityId: "act-fortune-stick",
+      engineId: "fortune-stick",
+      title: "新春求签",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: {
+        themePrimary: "#DC2626",
+        accentColor: "#FDE047",
+        themeBgTop: "#B91C1C",
+        themeBgBottom: "#450A0A",
+        cylinderImage: "/assets/nano-banana/prop-fortune-cylinder.png",
+      },
+      rules: { maxPlaysPerDay: 5, rulesText: ["规则1"] },
+      share: {
+        title: "新春求签",
+        description: "说明",
+        imageUrl: "/assets/saas/cover-fortune-stick.jpg",
+      },
+      prizes: [
+        {
+          prizeId: "prize-1",
+          kind: "redeem_code",
+          name: "国风香薰礼盒",
+          imageUrl: "/assets/nano-banana/prize-aroma.jpg",
+          weight: 100,
+          totalStock: 10,
+          instructions: "核销",
+          expiresAt: "2028-12-31T23:59:59+08:00",
+        },
+      ],
+      engineParams: { shakeDurationMs: 900 },
+    });
+
+    const runtime = await fortuneStickModule.mount({
+      container: container as unknown as HTMLElement,
+      snapshot,
+      hostEnv: "browser",
+      muted: true,
+      emit: (e) => events.push(e),
+    });
+
+    const stage = container.children[0]!;
+    expect(stage.style["--h5-theme-primary"]).toBe("#DC2626");
+    expect(stage.style["--h5-accent-color"]).toBe("#FDE047");
+    expect(stage.style["--h5-theme-bg-top"]).toBe("#B91C1C");
+    expect(stage.style["--h5-theme-bg-bottom"]).toBe("#450A0A");
+    expect(stage.getAttribute("data-skin-primary")).toBe("#DC2626");
+    expect(stage.getAttribute("data-skin-accent")).toBe("#FDE047");
+
+    runtime.applySkin({
+      themePrimary: "#B45309",
+      accentColor: "#FCD34D",
+      themeBgTop: "#78350F",
+      themeBgBottom: "#1C1917",
+      cylinderImage: "/assets/nano-banana/prop-fortune-cylinder-v2.png",
+    });
+    expect(stage.style["--h5-theme-primary"]).toBe("#B45309");
+    expect(stage.style["--h5-accent-color"]).toBe("#FCD34D");
+    expect(stage.style["--fs-primary"]).toBe("#B45309");
+    expect(stage.style["--fs-accent"]).toBe("#FCD34D");
+    expect(stage.getAttribute("data-skin-primary")).toBe("#B45309");
+    expect(stage.getAttribute("data-skin-accent")).toBe("#FCD34D");
+    const cylImg = findAll((el) => el.className === "fs-cylinder-img")[0]!;
+    expect(cylImg.src).toBe("/assets/nano-banana/prop-fortune-cylinder-v2.png");
+
+    runtime.start();
+    runtime.start();
+    expect(events).toEqual([{ kind: "draw_request", source: "wheel_spin" }]);
+
+    const prizeId = parsePrizeId("prize-1");
+    runtime.dispatch({ kind: "reveal_draw", prizeId, outcome: makeWinOutcome() });
+    runtime.pause();
+    vi.advanceTimersByTime(900);
+    expect(events).toHaveLength(1);
+    runtime.resume();
+    expect(events).toEqual([
+      { kind: "draw_request", source: "wheel_spin" },
+      { kind: "reveal_complete", prizeId },
+    ]);
+
+    runtime.start();
+    runtime.dispatch({ kind: "reveal_draw", prizeId, outcome: makeWinOutcome() });
+    expect(vi.getTimerCount()).toBe(1);
+    runtime.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(container.children).toHaveLength(0);
+    runtime.reset();
+    vi.advanceTimersByTime(2000);
+    expect(events).toHaveLength(3);
   });
 });
 

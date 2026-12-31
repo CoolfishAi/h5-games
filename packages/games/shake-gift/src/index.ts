@@ -15,8 +15,30 @@ import {
 } from "./manifest.js";
 import { createShakeGiftView } from "./view.js";
 
-interface DeviceMotionWithPermission {
-  requestPermission?: () => Promise<"granted" | "denied">;
+function resolveMotionPermissionRequester(
+  win: Window | null,
+): (() => Promise<unknown>) | null {
+  const candidate: unknown =
+    win !== null && "DeviceMotionEvent" in win
+      ? Reflect.get(win, "DeviceMotionEvent")
+      : typeof DeviceMotionEvent !== "undefined"
+        ? DeviceMotionEvent
+        : undefined;
+  if (
+    (typeof candidate !== "function" &&
+      (typeof candidate !== "object" || candidate === null)) ||
+    !("requestPermission" in candidate)
+  ) {
+    return null;
+  }
+  const requestPermission: unknown = Reflect.get(
+    candidate,
+    "requestPermission",
+  );
+  if (typeof requestPermission !== "function") {
+    return null;
+  }
+  return () => Promise.resolve(Reflect.apply(requestPermission, candidate, []));
 }
 
 export const shakeGiftModule: GameModule = {
@@ -30,12 +52,8 @@ export const shakeGiftModule: GameModule = {
       : 1100;
 
     const win = context.container.ownerDocument.defaultView;
-    const motionCtor =
-      typeof DeviceMotionEvent !== "undefined"
-        ? (DeviceMotionEvent as unknown as DeviceMotionWithPermission)
-        : undefined;
-    const canRequestMotionPermission =
-      typeof motionCtor?.requestPermission === "function";
+    const requestMotionPermission = resolveMotionPermissionRequester(win);
+    const canRequestMotionPermission = requestMotionPermission !== null;
 
     let destroyed = false;
     let lastShakeMs = 0;
@@ -65,8 +83,9 @@ export const shakeGiftModule: GameModule = {
       }
       const acc = event.accelerationIncludingGravity ?? event.acceleration;
       if (acc && isShakeAccelerationExceeded(acc.x, acc.y, acc.z)) {
-        lastShakeMs = now;
-        controller.triggerShake();
+        if (controller.triggerShake()) {
+          lastShakeMs = now;
+        }
       }
     };
 
@@ -84,7 +103,7 @@ export const shakeGiftModule: GameModule = {
       canRequestMotionPermission,
       onRequestMotionPermission: async () => {
         try {
-          await motionCtor?.requestPermission?.();
+          await requestMotionPermission?.();
         } catch {
           // Ignore denied permission cleanly; tap CTA remains available
         }
@@ -93,16 +112,24 @@ export const shakeGiftModule: GameModule = {
 
     return {
       start(): void {
-        controller.triggerShake();
+        if (!destroyed) {
+          controller.triggerShake();
+        }
       },
       pause(): void {
-        controller.setPaused(true);
+        if (!destroyed) {
+          controller.setPaused(true);
+        }
       },
       resume(): void {
-        controller.setPaused(false);
+        if (!destroyed) {
+          controller.setPaused(false);
+        }
       },
       reset(): void {
-        controller.reset();
+        if (!destroyed) {
+          controller.reset();
+        }
       },
       setMuted(_muted: boolean): void {
         // Muted state handled by shell

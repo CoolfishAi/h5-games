@@ -4,6 +4,11 @@ import type {
   PrizeId,
   ShellCommand,
 } from "@h5-games/contract";
+import {
+  createLotteryController,
+  type DomLotteryController,
+  type DomLotteryState,
+} from "@h5-games/dom-kit";
 
 export type GashaponState =
   | { readonly kind: "idle"; readonly spinCount: number }
@@ -28,93 +33,117 @@ export interface GashaponControllerOptions {
 }
 
 export class GashaponController {
-  private readonly shakeDurationMs: number;
-  private readonly onEmit?: (event: GameEvent) => void;
   private readonly onStateChange?: (state: GashaponState) => void;
+  private readonly core: DomLotteryController;
 
+  private spinCount = 0;
   private state: GashaponState = { kind: "idle", spinCount: 0 };
-  private dispenseTimerId: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
 
   constructor(options: GashaponControllerOptions = {}) {
-    this.shakeDurationMs = Math.min(
+    const shakeDurationMs = Math.min(
       4000,
       Math.max(600, Math.round(options.shakeDurationMs ?? 1500)),
     );
-    this.onEmit = options.onEmit;
     this.onStateChange = options.onStateChange;
+    this.core = createLotteryController({
+      durationMs: shakeDurationMs,
+      onEmit: (event) => {
+        if (!this.destroyed) {
+          options.onEmit?.(event);
+        }
+      },
+      onStateChange: (domState) => {
+        if (this.destroyed) {
+          return;
+        }
+        const next = this.mapDomState(domState);
+        this.state = next;
+        this.onStateChange?.(next);
+      },
+    });
   }
 
   getState(): GashaponState {
     return this.state;
   }
 
-  turnCrank(): boolean {
+  isPaused(): boolean {
+    return this.core.isPaused();
+  }
+
+  setPaused(paused: boolean): void {
     if (this.destroyed) {
+      return;
+    }
+    this.core.setPaused(paused);
+  }
+
+  turnCrank(): boolean {
+    if (this.destroyed || this.core.isPaused()) {
       return false;
     }
-    if (this.state.kind === "requesting" || this.state.kind === "dispensing") {
+    const kind = this.core.getState().kind;
+    if (kind === "requesting" || kind === "animating") {
       return false;
     }
-    const nextSpin = this.state.spinCount + 1;
-    this.setState({ kind: "requesting", spinCount: nextSpin });
-    this.onEmit?.({ kind: "draw_request", source: "wheel_spin" });
-    return true;
+    this.spinCount += 1;
+    return this.core.requestDraw(this.spinCount);
   }
 
   dispatch(command: ShellCommand): boolean {
     if (this.destroyed) {
       return false;
     }
-    if (command.kind !== "reveal_draw" || this.state.kind !== "requesting") {
+    if (
+      command.kind !== "reveal_draw" ||
+      this.core.getState().kind !== "requesting"
+    ) {
       return false;
     }
-
-    const spinCount = this.state.spinCount;
-    this.setState({
-      kind: "dispensing",
-      spinCount,
-      prizeId: command.prizeId,
-      outcome: command.outcome,
-    });
-
-    this.clearTimer();
-    this.dispenseTimerId = setTimeout(() => {
-      this.dispenseTimerId = null;
-      if (this.destroyed || this.state.kind !== "dispensing") {
-        return;
-      }
-      this.setState({
-        kind: "revealed",
-        spinCount,
-        prizeId: command.prizeId,
-        outcome: command.outcome,
-      });
-      this.onEmit?.({ kind: "reveal_complete", prizeId: command.prizeId });
-    }, this.shakeDurationMs);
-
+    this.core.dispatch(command);
     return true;
   }
 
   reset(): void {
-    this.clearTimer();
-    this.setState({ kind: "idle", spinCount: this.state.spinCount });
+    if (this.destroyed) {
+      return;
+    }
+    this.core.reset();
   }
 
   destroy(): void {
-    this.destroyed = true;
-    this.clearTimer();
-  }
-
-  private clearTimer(): void {
-    if (this.dispenseTimerId !== null) {
-      clearTimeout(this.dispenseTimerId);
-      this.dispenseTimerId = null;
+    if (this.destroyed) {
+      return;
     }
+    this.destroyed = true;
+    this.core.destroy();
   }
 
-  private setState(next: GashaponState): void {
-    this.state = next;
-    this.onStateChange?.(next);
+  private mapDomState(domState: DomLotteryState): GashaponState {
+    switch (domState.kind) {
+      case "idle":
+        return { kind: "idle", spinCount: this.spinCount };
+      case "requesting":
+        return { kind: "requesting", spinCount: this.spinCount };
+      case "animating":
+        return {
+          kind: "dispensing",
+          spinCount: this.spinCount,
+          prizeId: domState.prizeId,
+          outcome: domState.outcome,
+        };
+      case "revealed":
+        return {
+          kind: "revealed",
+          spinCount: this.spinCount,
+          prizeId: domState.prizeId,
+          outcome: domState.outcome,
+        };
+      default: {
+        const _exhaustive: never = domState;
+        return _exhaustive;
+      }
+    }
   }
 }

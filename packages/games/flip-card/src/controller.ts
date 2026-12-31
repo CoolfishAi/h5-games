@@ -4,6 +4,11 @@ import type {
   PrizeId,
   ShellCommand,
 } from "@h5-games/contract";
+import {
+  createLotteryController,
+  type DomLotteryController,
+  type DomLotteryState,
+} from "@h5-games/dom-kit";
 
 export type FlipCardState =
   | { readonly kind: "idle"; readonly cardCount: 6 | 9 }
@@ -37,36 +42,61 @@ export interface FlipCardControllerOptions {
 
 export class FlipCardController {
   private readonly cardCount: 6 | 9;
-  private readonly flipDurationMs: number;
   private readonly rng: () => number;
-  private readonly onEmit?: (event: GameEvent) => void;
   private readonly onStateChange?: (state: FlipCardState) => void;
+  private readonly core: DomLotteryController;
 
   private state: FlipCardState;
-  private flipTimerId: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
 
   constructor(options: FlipCardControllerOptions = {}) {
     this.cardCount = options.cardCount === 9 ? 9 : 6;
-    this.flipDurationMs = Math.min(
+    const flipDurationMs = Math.min(
       3000,
       Math.max(400, Math.round(options.flipDurationMs ?? 950)),
     );
     this.rng = options.rng ?? (() => Math.random());
-    this.onEmit = options.onEmit;
     this.onStateChange = options.onStateChange;
     this.state = { kind: "idle", cardCount: this.cardCount };
+    this.core = createLotteryController({
+      durationMs: flipDurationMs,
+      onEmit: (event) => {
+        if (!this.destroyed) {
+          options.onEmit?.(event);
+        }
+      },
+      onStateChange: (domState) => {
+        if (this.destroyed) {
+          return;
+        }
+        const next = this.mapDomState(domState);
+        this.state = next;
+        this.onStateChange?.(next);
+      },
+    });
   }
 
   getState(): FlipCardState {
     return this.state;
   }
 
-  selectCard(preferredIndex?: number): boolean {
+  isPaused(): boolean {
+    return this.core.isPaused();
+  }
+
+  setPaused(paused: boolean): void {
     if (this.destroyed) {
+      return;
+    }
+    this.core.setPaused(paused);
+  }
+
+  selectCard(preferredIndex?: number): boolean {
+    if (this.destroyed || this.core.isPaused()) {
       return false;
     }
-    if (this.state.kind === "requesting" || this.state.kind === "flipping") {
+    const kind = this.core.getState().kind;
+    if (kind === "requesting" || kind === "animating") {
       return false;
     }
 
@@ -78,70 +108,68 @@ export class FlipCardController {
         ? preferredIndex
         : Math.floor(this.rng() * this.cardCount) % this.cardCount;
 
-    this.setState({
-      kind: "requesting",
-      cardCount: this.cardCount,
-      selectedCardIndex: index,
-    });
-    this.onEmit?.({ kind: "draw_request", source: "wheel_spin" });
-    return true;
+    return this.core.requestDraw(index);
   }
 
   dispatch(command: ShellCommand): boolean {
     if (this.destroyed) {
       return false;
     }
-    if (command.kind !== "reveal_draw" || this.state.kind !== "requesting") {
+    if (
+      command.kind !== "reveal_draw" ||
+      this.core.getState().kind !== "requesting"
+    ) {
       return false;
     }
-
-    const selectedCardIndex = this.state.selectedCardIndex;
-    this.setState({
-      kind: "flipping",
-      cardCount: this.cardCount,
-      selectedCardIndex,
-      prizeId: command.prizeId,
-      outcome: command.outcome,
-    });
-
-    this.clearTimer();
-    this.flipTimerId = setTimeout(() => {
-      this.flipTimerId = null;
-      if (this.destroyed || this.state.kind !== "flipping") {
-        return;
-      }
-      this.setState({
-        kind: "revealed",
-        cardCount: this.cardCount,
-        selectedCardIndex,
-        prizeId: command.prizeId,
-        outcome: command.outcome,
-      });
-      this.onEmit?.({ kind: "reveal_complete", prizeId: command.prizeId });
-    }, this.flipDurationMs);
-
+    this.core.dispatch(command);
     return true;
   }
 
   reset(): void {
-    this.clearTimer();
-    this.setState({ kind: "idle", cardCount: this.cardCount });
+    if (this.destroyed) {
+      return;
+    }
+    this.core.reset();
   }
 
   destroy(): void {
-    this.destroyed = true;
-    this.clearTimer();
-  }
-
-  private clearTimer(): void {
-    if (this.flipTimerId !== null) {
-      clearTimeout(this.flipTimerId);
-      this.flipTimerId = null;
+    if (this.destroyed) {
+      return;
     }
+    this.destroyed = true;
+    this.core.destroy();
   }
 
-  private setState(next: FlipCardState): void {
-    this.state = next;
-    this.onStateChange?.(next);
+  private mapDomState(domState: DomLotteryState): FlipCardState {
+    switch (domState.kind) {
+      case "idle":
+        return { kind: "idle", cardCount: this.cardCount };
+      case "requesting":
+        return {
+          kind: "requesting",
+          cardCount: this.cardCount,
+          selectedCardIndex: domState.selectedIndex,
+        };
+      case "animating":
+        return {
+          kind: "flipping",
+          cardCount: this.cardCount,
+          selectedCardIndex: domState.selectedIndex,
+          prizeId: domState.prizeId,
+          outcome: domState.outcome,
+        };
+      case "revealed":
+        return {
+          kind: "revealed",
+          cardCount: this.cardCount,
+          selectedCardIndex: domState.selectedIndex,
+          prizeId: domState.prizeId,
+          outcome: domState.outcome,
+        };
+      default: {
+        const _exhaustive: never = domState;
+        return _exhaustive;
+      }
+    }
   }
 }

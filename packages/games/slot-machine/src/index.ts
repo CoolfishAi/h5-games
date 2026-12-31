@@ -56,10 +56,16 @@ export const slotMachineModule: GameModule = {
         controller.pullLever();
       },
       pause(): void {
-        controller.setPaused(true);
+        if (!destroyed) {
+          controller.setPaused(true);
+          view?.setPaused(true);
+        }
       },
       resume(): void {
-        controller.setPaused(false);
+        if (!destroyed) {
+          controller.setPaused(false);
+          view?.setPaused(false);
+        }
       },
       reset(): void {
         controller.reset();

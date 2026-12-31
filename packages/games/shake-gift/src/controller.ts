@@ -4,6 +4,11 @@ import type {
   PrizeId,
   ShellCommand,
 } from "@h5-games/contract";
+import {
+  createLotteryController,
+  type DomLotteryController,
+  type DomLotteryState,
+} from "@h5-games/dom-kit";
 
 export type ShakeGiftState =
   | { readonly kind: "idle"; readonly shakeCount: number }
@@ -41,17 +46,27 @@ export interface ShakeGiftControllerOptions {
 }
 
 export class ShakeGiftController {
-  private readonly shakeDurationMs: number;
-  private readonly onEmit: (event: GameEvent) => void;
+  private readonly lottery: DomLotteryController;
   private readonly onStateChange: ((state: ShakeGiftState) => void) | undefined;
   private state: ShakeGiftState = { kind: "idle", shakeCount: 0 };
-  private paused = false;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private shakeCount = 0;
+  private destroyed = false;
 
   constructor(options: ShakeGiftControllerOptions) {
-    this.shakeDurationMs = options.shakeDurationMs ?? 1100;
-    this.onEmit = options.onEmit;
     this.onStateChange = options.onStateChange;
+    this.lottery = createLotteryController({
+      durationMs: options.shakeDurationMs ?? 1100,
+      onEmit: (event) => {
+        if (!this.destroyed) {
+          options.onEmit(event);
+        }
+      },
+      onStateChange: (domState) => {
+        if (!this.destroyed) {
+          this.setState(this.mapState(domState));
+        }
+      },
+    });
   }
 
   getState(): ShakeGiftState {
@@ -59,61 +74,71 @@ export class ShakeGiftController {
   }
 
   setPaused(paused: boolean): void {
-    this.paused = paused;
+    if (this.destroyed) {
+      return;
+    }
+    this.lottery.setPaused(paused);
   }
 
   triggerShake(): boolean {
-    if (this.paused) {
+    if (this.destroyed || this.lottery.isPaused()) {
       return false;
     }
-    if (this.state.kind === "requesting" || this.state.kind === "shaking") {
+    const domKind = this.lottery.getState().kind;
+    if (domKind === "requesting" || domKind === "animating") {
       return false;
     }
-    const nextCount = this.state.shakeCount + 1;
-    this.setState({ kind: "requesting", shakeCount: nextCount });
-    this.onEmit({ kind: "draw_request", source: "wheel_spin" });
-    return true;
+    this.shakeCount += 1;
+    return this.lottery.requestDraw(this.shakeCount);
   }
 
   dispatch(command: ShellCommand): boolean {
-    if (command.kind !== "reveal_draw") {
+    if (this.destroyed || command.kind !== "reveal_draw") {
       return false;
     }
-    this.clearTimer();
-    const shakeCount = this.state.shakeCount;
-    this.setState({
-      kind: "shaking",
-      shakeCount,
-      prizeId: command.prizeId,
-      outcome: command.outcome,
-    });
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      this.setState({
-        kind: "revealed",
-        shakeCount,
-        prizeId: command.prizeId,
-        outcome: command.outcome,
-      });
-      this.onEmit({ kind: "reveal_complete", prizeId: command.prizeId });
-    }, this.shakeDurationMs);
+    if (this.lottery.getState().kind === "animating") {
+      return false;
+    }
+    this.lottery.dispatch(command);
     return true;
   }
 
   reset(): void {
-    this.clearTimer();
-    this.setState({ kind: "idle", shakeCount: this.state.shakeCount });
+    if (this.destroyed) {
+      return;
+    }
+    this.lottery.reset();
   }
 
   destroy(): void {
-    this.clearTimer();
+    if (this.destroyed) {
+      return;
+    }
+    this.destroyed = true;
+    this.lottery.destroy();
   }
 
-  private clearTimer(): void {
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
+  private mapState(domState: DomLotteryState): ShakeGiftState {
+    if (domState.kind === "idle") {
+      return { kind: "idle", shakeCount: this.shakeCount };
     }
+    if (domState.kind === "requesting") {
+      return { kind: "requesting", shakeCount: this.shakeCount };
+    }
+    if (domState.kind === "animating") {
+      return {
+        kind: "shaking",
+        shakeCount: this.shakeCount,
+        prizeId: domState.prizeId,
+        outcome: domState.outcome,
+      };
+    }
+    return {
+      kind: "revealed",
+      shakeCount: this.shakeCount,
+      prizeId: domState.prizeId,
+      outcome: domState.outcome,
+    };
   }
 
   private setState(next: ShakeGiftState): void {

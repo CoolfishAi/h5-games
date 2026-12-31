@@ -1,4 +1,5 @@
 import type { DrawOutcome, PrizeConfig } from "@h5-games/contract";
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import { ENVELOPE_COUNT, type RedpacketGrabState } from "./controller.js";
 import type { RedpacketGrabSkinConfig } from "./manifest.js";
 
@@ -438,6 +439,7 @@ export function createRedpacketGrabView(
   container.appendChild(root);
 
   const applySkin = (skin: RedpacketGrabSkinConfig): void => {
+    bindSkinCssVars(root, { ...skin });
     root.style.setProperty("--rg-primary", skin.themePrimary);
     root.style.setProperty("--rg-accent", skin.accentColor);
     root.style.setProperty("--rg-bg-top", skin.themeBgTop);

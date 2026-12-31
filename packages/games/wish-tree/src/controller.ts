@@ -5,6 +5,11 @@ import type {
   PrizeId,
   ShellCommand,
 } from "@h5-games/contract";
+import {
+  createLotteryController,
+  type DomLotteryController,
+  type DomLotteryState,
+} from "@h5-games/dom-kit";
 
 export const WISH_RIBBON_COUNT = 8;
 
@@ -68,23 +73,48 @@ export interface WishTreeControllerOptions {
   readonly onStateChange?: (state: WishTreeState) => void;
 }
 
+const DEFAULT_SELECTED_RIBBON = 3;
+
 export class WishTreeController {
   private readonly prizes: readonly PrizeConfig[];
-  private readonly unfurlDurationMs: number;
-  private readonly onEmit: (event: GameEvent) => void;
   private readonly onStateChange: ((state: WishTreeState) => void) | undefined;
-  private state: WishTreeState = { kind: "idle", selectedRibbon: 3 };
-  private paused = false;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly core: DomLotteryController;
+
+  private state: WishTreeState = {
+    kind: "idle",
+    selectedRibbon: DEFAULT_SELECTED_RIBBON,
+  };
+  private selectedRibbon = DEFAULT_SELECTED_RIBBON;
+  private resolvedRibbon = DEFAULT_SELECTED_RIBBON;
+  private resolvedDisplay: { readonly label: string; readonly imageUrl: string } = {
+    label: "",
+    imageUrl: "",
+  };
+  private destroyed = false;
 
   constructor(options: WishTreeControllerOptions) {
     this.prizes = options.prizes;
-    this.unfurlDurationMs = Math.max(
+    this.onStateChange = options.onStateChange;
+    const unfurlDurationMs = Math.max(
       800,
       Math.min(2600, options.unfurlDurationMs ?? 1200),
     );
-    this.onEmit = options.onEmit;
-    this.onStateChange = options.onStateChange;
+    this.core = createLotteryController({
+      durationMs: unfurlDurationMs,
+      onEmit: (event) => {
+        if (!this.destroyed) {
+          options.onEmit(event);
+        }
+      },
+      onStateChange: (next) => {
+        if (this.destroyed) {
+          return;
+        }
+        const mapped = this.mapState(next);
+        this.state = mapped;
+        this.onStateChange?.(mapped);
+      },
+    });
   }
 
   getState(): WishTreeState {
@@ -92,72 +122,83 @@ export class WishTreeController {
   }
 
   setPaused(paused: boolean): void {
-    this.paused = paused;
+    this.core.setPaused(paused);
   }
 
   requestWish(ribbonIndex?: number): boolean {
-    if (this.paused) return false;
-    if (this.state.kind === "requesting" || this.state.kind === "unfurling") {
+    if (this.destroyed) {
       return false;
     }
     const baseIdx =
-      ribbonIndex !== undefined ? ribbonIndex : this.state.selectedRibbon;
+      ribbonIndex !== undefined ? ribbonIndex : this.selectedRibbon;
     const clampedIdx = Math.max(0, Math.min(WISH_RIBBON_COUNT - 1, baseIdx));
-    this.setState({ kind: "requesting", selectedRibbon: clampedIdx });
-    this.onEmit({ kind: "draw_request", source: "wheel_spin" });
-    return true;
+    return this.core.requestDraw(clampedIdx);
   }
 
   dispatch(command: ShellCommand): boolean {
-    if (command.kind !== "reveal_draw") return false;
-    this.clearTimer();
-    const display = resolveWishPrizeDisplay(this.prizes, command.outcome);
-    const selectedRibbon = resolveWishRibbonIndex(
+    if (
+      this.destroyed ||
+      command.kind !== "reveal_draw" ||
+      this.core.getState().kind === "animating"
+    ) {
+      return false;
+    }
+    this.resolvedDisplay = resolveWishPrizeDisplay(
       this.prizes,
       command.outcome,
-      this.state.selectedRibbon,
     );
-    this.setState({
-      kind: "unfurling",
-      selectedRibbon,
-      prizeId: command.prizeId,
-      prizeLabel: display.label,
-      prizeImageUrl: display.imageUrl,
-      outcome: command.outcome,
-    });
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      this.setState({
-        kind: "revealed",
-        selectedRibbon,
-        prizeId: command.prizeId,
-        prizeLabel: display.label,
-        prizeImageUrl: display.imageUrl,
-        outcome: command.outcome,
-      });
-      this.onEmit({ kind: "reveal_complete", prizeId: command.prizeId });
-    }, this.unfurlDurationMs);
+    this.resolvedRibbon = resolveWishRibbonIndex(
+      this.prizes,
+      command.outcome,
+      this.selectedRibbon,
+    );
+    this.core.dispatch(command);
     return true;
   }
 
   reset(): void {
-    this.clearTimer();
-    this.setState({ kind: "idle", selectedRibbon: 3 });
+    if (this.destroyed) {
+      return;
+    }
+    this.selectedRibbon = DEFAULT_SELECTED_RIBBON;
+    this.resolvedRibbon = DEFAULT_SELECTED_RIBBON;
+    this.resolvedDisplay = { label: "", imageUrl: "" };
+    this.core.reset();
   }
 
   destroy(): void {
-    this.clearTimer();
-  }
-
-  private clearTimer(): void {
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
+    if (this.destroyed) {
+      return;
     }
+    this.destroyed = true;
+    this.core.destroy();
   }
 
-  private setState(next: WishTreeState): void {
-    this.state = next;
-    this.onStateChange?.(next);
+  private mapState(next: DomLotteryState): WishTreeState {
+    switch (next.kind) {
+      case "idle":
+        return { kind: "idle", selectedRibbon: this.selectedRibbon };
+      case "requesting":
+        this.selectedRibbon = next.selectedIndex;
+        return { kind: "requesting", selectedRibbon: next.selectedIndex };
+      case "animating":
+        return {
+          kind: "unfurling",
+          selectedRibbon: this.resolvedRibbon,
+          prizeId: next.prizeId,
+          prizeLabel: this.resolvedDisplay.label,
+          prizeImageUrl: this.resolvedDisplay.imageUrl,
+          outcome: next.outcome,
+        };
+      case "revealed":
+        return {
+          kind: "revealed",
+          selectedRibbon: this.resolvedRibbon,
+          prizeId: next.prizeId,
+          prizeLabel: this.resolvedDisplay.label,
+          prizeImageUrl: this.resolvedDisplay.imageUrl,
+          outcome: next.outcome,
+        };
+    }
   }
 }

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  ActivitySnapshotSchema,
   GameEngineManifestSchema,
   parseActivityId,
   parseParticipantId,
@@ -14,6 +15,7 @@ import {
   GoldenEggController,
   goldenEggEngineParamsSchema,
   goldenEggManifest,
+  goldenEggModule,
   resolveGoldenEggSkin,
 } from "../src/index.js";
 import { createGoldenEggView } from "../src/view.js";
@@ -32,6 +34,7 @@ interface FakeEl {
   draggable: boolean;
   _src: string;
   src: string;
+  attrs: Map<string, string>;
   listeners: Map<string, Set<() => void>>;
   ownerDocument: { createElement: (tag: string) => FakeEl };
   append: (...nodes: FakeEl[]) => void;
@@ -53,6 +56,7 @@ function createFakeDom(): { container: FakeEl; findAll: (pred: (el: FakeEl) => b
           styleMap[k] = v;
         },
       });
+      const attrs = new Map<string, string>();
       const el: FakeEl = {
         tagName: tag.toUpperCase(),
         className: "",
@@ -72,6 +76,7 @@ function createFakeDom(): { container: FakeEl; findAll: (pred: (el: FakeEl) => b
         set src(val: string) {
           this._src = val;
         },
+        attrs,
         listeners: new Map(),
         ownerDocument: doc,
         append(...nodes: FakeEl[]) {
@@ -87,9 +92,12 @@ function createFakeDom(): { container: FakeEl; findAll: (pred: (el: FakeEl) => b
           node.parentElement = null;
           return node;
         },
-        setAttribute() {},
+        setAttribute(k: string, v: string) {
+          attrs.set(k, v);
+        },
         getAttribute(k: string) {
-          return k === "src" ? (this._src || null) : null;
+          if (k === "src") return this._src || null;
+          return attrs.get(k) ?? null;
         },
         addEventListener(ev: string, fn: () => void) {
           let set = this.listeners.get(ev);
@@ -194,16 +202,22 @@ describe("golden-egg manifest and strict engine params", () => {
 });
 
 describe("GoldenEggController lifecycle and double-click guard", () => {
-  it("swings, cracks, reveals, ignores rapid second clicks while busy, and allows redraw directly after reveal", () => {
+  it("swings, cracks, guards rapid taps, overlapping reveals, and pause-deferred completion, allows redraw, and cleans up on destroy", () => {
     vi.useFakeTimers();
     const events: GameEvent[] = [];
+    const phases: string[] = [];
     const controller = new GoldenEggController({
       eggCount: 3,
       crackDurationMs: 900,
       onEmit: (ev) => events.push(ev),
+      onStateChange: (s) => phases.push(s.kind),
     });
 
     expect(controller.getState()).toEqual({ kind: "idle", eggCount: 3 });
+
+    controller.setPaused(true);
+    expect(controller.smashEgg(0)).toBe(false);
+    controller.setPaused(false);
 
     // Select egg 1
     expect(controller.smashEgg(1)).toBe(true);
@@ -224,13 +238,23 @@ describe("GoldenEggController lifecycle and double-click guard", () => {
     expect(controller.dispatch({ kind: "reveal_draw", prizeId, outcome })).toBe(true);
     expect(controller.getState().kind).toBe("cracking");
 
-    // Rapid click during cracking is ignored
+    // Rapid click and overlapping reveal_draw during cracking are ignored
     expect(controller.smashEgg(0)).toBe(false);
+    expect(
+      controller.dispatch({
+        kind: "reveal_draw",
+        prizeId: parsePrizeId("prize-miss"),
+        outcome: makeMissOutcome(),
+      }),
+    ).toBe(false);
 
-    vi.advanceTimersByTime(899);
+    // Pause defers reveal completion until resume
+    controller.setPaused(true);
+    vi.advanceTimersByTime(900);
     expect(controller.getState().kind).toBe("cracking");
+    expect(events).toHaveLength(1);
 
-    vi.advanceTimersByTime(1);
+    controller.setPaused(false);
     expect(controller.getState()).toEqual({
       kind: "revealed",
       eggCount: 3,
@@ -262,6 +286,122 @@ describe("GoldenEggController lifecycle and double-click guard", () => {
 
     controller.reset();
     expect(controller.getState()).toEqual({ kind: "idle", eggCount: 3 });
+
+    // Destroy clears pending timers and turns subsequent reset into a no-op
+    expect(controller.smashEgg(0)).toBe(true);
+    expect(controller.dispatch({ kind: "reveal_draw", prizeId, outcome })).toBe(true);
+    expect(vi.getTimerCount()).toBe(1);
+    const beforeEvents = events.length;
+    const beforePhases = phases.length;
+    controller.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+    controller.reset();
+    expect(controller.getState().kind).toBe("cracking");
+    expect(phases.length).toBe(beforePhases);
+    vi.advanceTimersByTime(2000);
+    expect(events.length).toBe(beforeEvents);
+  });
+});
+
+describe("goldenEggModule runtime skin binding and lifecycle", () => {
+  it("binds CSS skin vars on mount and applySkin, updates DOM visuals, defers reveal on pause, and cleans up on destroy", async () => {
+    vi.useFakeTimers();
+    const { container, findAll } = createFakeDom();
+    const events: GameEvent[] = [];
+    const snapshot = ActivitySnapshotSchema.parse({
+      activityId: "act-golden-egg",
+      engineId: "golden-egg",
+      title: "幸运砸金蛋",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: {
+        themePrimary: "#DC2626",
+        accentColor: "#FBBF24",
+        themeBgTop: "#7F1D1D",
+        themeBgBottom: "#2A0708",
+        eggImage: "/assets/nano-banana/egg-golden-intact.png",
+        hammerImage: "/assets/nano-banana/hammer-gold.png",
+      },
+      rules: { maxPlaysPerDay: 5, rulesText: ["规则1"] },
+      share: {
+        title: "幸运砸金蛋",
+        description: "说明",
+        imageUrl: "/assets/saas/cover-golden-egg.jpg",
+      },
+      prizes: [
+        {
+          prizeId: "prize-1",
+          kind: "redeem_code",
+          name: "智能家电礼盒",
+          imageUrl: "/assets/nano-banana/prize-giftbox.jpg",
+          weight: 100,
+          totalStock: 10,
+          instructions: "核销",
+          expiresAt: "2028-12-31T23:59:59+08:00",
+        },
+      ],
+      engineParams: { eggCount: 3, crackDurationMs: 800 },
+    });
+
+    const runtime = await goldenEggModule.mount({
+      container: container as unknown as HTMLElement,
+      snapshot,
+      hostEnv: "browser",
+      muted: true,
+      emit: (e) => events.push(e),
+    });
+
+    const stage = container.children[0]!;
+    expect(stage.style["--h5-theme-primary"]).toBe("#DC2626");
+    expect(stage.style["--h5-accent-color"]).toBe("#FBBF24");
+    expect(stage.style["--h5-theme-bg-top"]).toBe("#7F1D1D");
+    expect(stage.style["--h5-theme-bg-bottom"]).toBe("#2A0708");
+    expect(stage.getAttribute("data-skin-primary")).toBe("#DC2626");
+    expect(stage.getAttribute("data-skin-accent")).toBe("#FBBF24");
+
+    runtime.applySkin({
+      themePrimary: "#D97706",
+      accentColor: "#FEF08A",
+      themeBgTop: "#92400E",
+      themeBgBottom: "#1C1917",
+      eggImage: "/assets/nano-banana/egg-golden-intact-v2.png",
+      hammerImage: "/assets/nano-banana/hammer-gold-v2.png",
+    });
+    expect(stage.style["--h5-theme-primary"]).toBe("#D97706");
+    expect(stage.style["--h5-accent-color"]).toBe("#FEF08A");
+    expect(stage.getAttribute("data-skin-primary")).toBe("#D97706");
+    expect(stage.getAttribute("data-skin-accent")).toBe("#FEF08A");
+    expect(stage.style["background"]).toBe(
+      "linear-gradient(180deg, #92400E 0%, #1C1917 100%)",
+    );
+    const firstEggImg = findAll((el) => el.className === "ge-egg-img")[0]!;
+    expect(firstEggImg.src).toBe("/assets/nano-banana/egg-golden-intact-v2.png");
+
+    runtime.start();
+    runtime.start();
+    expect(events).toEqual([{ kind: "draw_request", source: "wheel_spin" }]);
+
+    const prizeId = parsePrizeId("prize-1");
+    runtime.dispatch({ kind: "reveal_draw", prizeId, outcome: makeWinOutcome() });
+    runtime.pause();
+    vi.advanceTimersByTime(800);
+    expect(events).toHaveLength(1);
+    runtime.resume();
+    expect(events).toEqual([
+      { kind: "draw_request", source: "wheel_spin" },
+      { kind: "reveal_complete", prizeId },
+    ]);
+
+    runtime.start();
+    runtime.dispatch({ kind: "reveal_draw", prizeId, outcome: makeWinOutcome() });
+    expect(vi.getTimerCount()).toBe(1);
+    runtime.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(container.children).toHaveLength(0);
+    runtime.reset();
+    vi.advanceTimersByTime(2000);
+    expect(events).toHaveLength(3);
   });
 });
 

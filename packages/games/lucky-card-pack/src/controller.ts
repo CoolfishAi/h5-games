@@ -5,6 +5,11 @@ import type {
   PrizeId,
   ShellCommand,
 } from "@h5-games/contract";
+import {
+  createLotteryController,
+  type DomLotteryController,
+  type DomLotteryState,
+} from "@h5-games/dom-kit";
 
 export type CardRarity = "SSR" | "SR" | "R" | "N";
 
@@ -58,21 +63,31 @@ export interface LuckyCardPackControllerOptions {
 
 export class LuckyCardPackController {
   private readonly prizes: readonly PrizeConfig[];
-  private readonly ripDurationMs: number;
-  private readonly onEmit: (event: GameEvent) => void;
+  private readonly lottery: DomLotteryController;
   private readonly onStateChange: ((state: LuckyCardPackState) => void) | undefined;
   private state: LuckyCardPackState = { kind: "idle" };
-  private paused = false;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private destroyed = false;
 
   constructor(options: LuckyCardPackControllerOptions) {
     this.prizes = options.prizes;
-    this.ripDurationMs = Math.max(
+    const ripDurationMs = Math.max(
       800,
       Math.min(2600, options.ripDurationMs ?? 1200),
     );
-    this.onEmit = options.onEmit;
     this.onStateChange = options.onStateChange;
+    this.lottery = createLotteryController({
+      durationMs: ripDurationMs,
+      onEmit: (event) => {
+        if (!this.destroyed) {
+          options.onEmit(event);
+        }
+      },
+      onStateChange: (domState) => {
+        if (!this.destroyed) {
+          this.setState(this.mapState(domState));
+        }
+      },
+    });
   }
 
   getState(): LuckyCardPackState {
@@ -80,59 +95,58 @@ export class LuckyCardPackController {
   }
 
   setPaused(paused: boolean): void {
-    this.paused = paused;
+    if (this.destroyed) return;
+    this.lottery.setPaused(paused);
   }
 
   requestRip(): boolean {
-    if (this.paused) return false;
-    if (this.state.kind === "requesting" || this.state.kind === "ripping") {
-      return false;
-    }
-    this.setState({ kind: "requesting" });
-    this.onEmit({ kind: "draw_request", source: "wheel_spin" });
-    return true;
+    if (this.destroyed) return false;
+    return this.lottery.requestDraw(0);
   }
 
   dispatch(command: ShellCommand): boolean {
-    if (command.kind !== "reveal_draw") return false;
-    this.clearTimer();
-    const rarity = resolveCardRarity(this.prizes, command.outcome);
-    const prizeLabel = resolveCardPrizeLabel(this.prizes, command.outcome);
-    this.setState({
-      kind: "ripping",
-      prizeId: command.prizeId,
-      prizeLabel,
-      rarity,
-      outcome: command.outcome,
-    });
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      this.setState({
-        kind: "revealed",
-        prizeId: command.prizeId,
-        prizeLabel,
-        rarity,
-        outcome: command.outcome,
-      });
-      this.onEmit({ kind: "reveal_complete", prizeId: command.prizeId });
-    }, this.ripDurationMs);
+    if (this.destroyed || command.kind !== "reveal_draw") return false;
+    if (this.lottery.getState().kind === "animating") return false;
+    this.lottery.dispatch(command);
     return true;
   }
 
   reset(): void {
-    this.clearTimer();
-    this.setState({ kind: "idle" });
+    if (this.destroyed) return;
+    this.lottery.reset();
   }
 
   destroy(): void {
-    this.clearTimer();
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.lottery.destroy();
   }
 
-  private clearTimer(): void {
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
+  private mapState(domState: DomLotteryState): LuckyCardPackState {
+    if (domState.kind === "idle") {
+      return { kind: "idle" };
     }
+    if (domState.kind === "requesting") {
+      return { kind: "requesting" };
+    }
+    const rarity = resolveCardRarity(this.prizes, domState.outcome);
+    const prizeLabel = resolveCardPrizeLabel(this.prizes, domState.outcome);
+    if (domState.kind === "animating") {
+      return {
+        kind: "ripping",
+        prizeId: domState.prizeId,
+        prizeLabel,
+        rarity,
+        outcome: domState.outcome,
+      };
+    }
+    return {
+      kind: "revealed",
+      prizeId: domState.prizeId,
+      prizeLabel,
+      rarity,
+      outcome: domState.outcome,
+    };
   }
 
   private setState(next: LuckyCardPackState): void {

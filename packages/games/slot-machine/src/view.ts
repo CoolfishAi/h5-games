@@ -1,4 +1,5 @@
 import type { PrizeConfig } from "@h5-games/contract";
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import type { SlotMachineState } from "./controller.js";
 import type { SlotMachineSkinConfig } from "./manifest.js";
 
@@ -203,6 +204,10 @@ const SLOT_CSS = `
 .sm-pulled .sm-lever-stem {
   transform: scaleY(0.42);
 }
+.sm-paused .sm-reel-body,
+.sm-paused .sm-bulb {
+  animation-play-state: paused;
+}
 @keyframes sm-blink {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.4; transform: scale(0.85); }
@@ -217,6 +222,7 @@ const SLOT_CSS = `
 export interface SlotMachineView {
   applySkin(skin: SlotMachineSkinConfig): void;
   renderState(state: SlotMachineState): void;
+  setPaused(paused: boolean): void;
   destroy(): void;
 }
 
@@ -237,18 +243,32 @@ export function createSlotMachineView(options: {
 }): SlotMachineView {
   const doc = options.container.ownerDocument;
   const spinDurationMs = options.spinDurationMs ?? 2200;
+  const SPIN_STEP_MS = 80;
   let skin = options.initialSkin;
   let state = options.initialState;
-  let spinTimer: ReturnType<typeof setInterval> | null = null;
+  let rafId: number | null = null;
+  let stepTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  let lastFrameTs: number | null = null;
+  let stepAccumulatorMs = 0;
+  let paused = false;
+  let destroyed = false;
   let spinTick = 0;
   let spinElapsedMs = 0;
   let displayedSpinReels: [number, number, number] = [0, 1, 2];
 
   const stopSpinCycle = (): void => {
-    if (spinTimer !== null) {
-      clearInterval(spinTimer);
-      spinTimer = null;
+    if (
+      rafId !== null &&
+      typeof globalThis.cancelAnimationFrame === "function"
+    ) {
+      globalThis.cancelAnimationFrame(rafId);
     }
+    rafId = null;
+    if (stepTimeoutId !== null) {
+      clearTimeout(stepTimeoutId);
+      stepTimeoutId = null;
+    }
+    lastFrameTs = null;
   };
 
   const stage = doc.createElement("div");
@@ -343,6 +363,13 @@ export function createSlotMachineView(options: {
   options.container.appendChild(stage);
 
   const paint = (): void => {
+    bindSkinCssVars(stage, {
+      themePrimary: skin.themePrimary,
+      accentColor: skin.accentColor,
+      themeBgTop: skin.themeBgTop,
+      themeBgBottom: skin.themeBgBottom,
+      cabinetAccent: skin.cabinetAccent,
+    });
     const hasBg = skin.bgImage.trim().length > 0;
     stage.style.background = hasBg
       ? "transparent"
@@ -360,6 +387,9 @@ export function createSlotMachineView(options: {
     }
     if (state.kind === "spinning") {
       wrapClasses.push("sm-spinning");
+    }
+    if (paused) {
+      wrapClasses.push("sm-paused");
     }
     if (state.kind === "revealed" && state.outcome.kind === "win") {
       wrapClasses.push("sm-win");
@@ -402,55 +432,104 @@ export function createSlotMachineView(options: {
     }
   };
 
+  const computeSpinReels = (
+    target: readonly [number, number, number],
+    prizeCount: number,
+  ): void => {
+    const lock0 = Math.round(spinDurationMs * 0.55);
+    const lock1 = Math.round(spinDurationMs * 0.78);
+    const lock2 = Math.round(spinDurationMs * 0.96);
+    displayedSpinReels = [
+      spinElapsedMs >= lock0 ? target[0] : (spinTick + 1) % prizeCount,
+      spinElapsedMs >= lock1 ? target[1] : (spinTick + 2) % prizeCount,
+      spinElapsedMs >= lock2 ? target[2] : (spinTick + 3) % prizeCount,
+    ];
+    // Guarantee frame-0 diversity when 2+ prizes exist so target isn't spoiled upfront
+    if (
+      spinElapsedMs === 0 &&
+      prizeCount >= 2 &&
+      displayedSpinReels[0] === displayedSpinReels[1] &&
+      displayedSpinReels[1] === displayedSpinReels[2]
+    ) {
+      displayedSpinReels[1] = (displayedSpinReels[0] + 1) % prizeCount;
+    }
+  };
+
+  const scheduleNextSpinStep = (): void => {
+    if (destroyed || paused || state.kind !== "spinning") {
+      return;
+    }
+    const lock2 = Math.round(spinDurationMs * 0.96);
+    if (spinElapsedMs >= lock2) {
+      return;
+    }
+    const target = state.targetReels;
+    const prizeCount = Math.max(1, options.prizes.length);
+    const hasRaf =
+      typeof globalThis.requestAnimationFrame === "function" &&
+      typeof globalThis.cancelAnimationFrame === "function";
+
+    if (hasRaf) {
+      rafId = globalThis.requestAnimationFrame((timestamp) => {
+        rafId = null;
+        if (destroyed || paused || state.kind !== "spinning") {
+          return;
+        }
+        const deltaMs =
+          lastFrameTs === null
+            ? 16
+            : Math.max(0, Math.min(250, timestamp - lastFrameTs));
+        lastFrameTs = timestamp;
+        const prevElapsed = spinElapsedMs;
+        spinElapsedMs += deltaMs;
+        stepAccumulatorMs += deltaMs;
+
+        const lock0 = Math.round(spinDurationMs * 0.55);
+        const lock1 = Math.round(spinDurationMs * 0.78);
+        const crossedLock =
+          (prevElapsed < lock0 && spinElapsedMs >= lock0) ||
+          (prevElapsed < lock1 && spinElapsedMs >= lock1) ||
+          (prevElapsed < lock2 && spinElapsedMs >= lock2);
+
+        if (stepAccumulatorMs >= SPIN_STEP_MS || crossedLock) {
+          if (stepAccumulatorMs >= SPIN_STEP_MS) {
+            const ticks = Math.floor(stepAccumulatorMs / SPIN_STEP_MS);
+            spinTick += ticks;
+            stepAccumulatorMs %= SPIN_STEP_MS;
+          }
+          computeSpinReels(target, prizeCount);
+          paint();
+        }
+        scheduleNextSpinStep();
+      });
+      return;
+    }
+
+    stepTimeoutId = setTimeout(() => {
+      stepTimeoutId = null;
+      if (destroyed || paused || state.kind !== "spinning") {
+        return;
+      }
+      spinTick += 1;
+      spinElapsedMs += SPIN_STEP_MS;
+      computeSpinReels(target, prizeCount);
+      paint();
+      scheduleNextSpinStep();
+    }, SPIN_STEP_MS);
+  };
+
   const syncSpinCycle = (): void => {
     if (state.kind !== "spinning") {
       stopSpinCycle();
       return;
     }
     const prizeCount = Math.max(1, options.prizes.length);
-    const target = state.targetReels;
-    const stepDisplay = (): void => {
-      const lockTimes = [
-        Math.round(spinDurationMs * 0.55),
-        Math.round(spinDurationMs * 0.78),
-        Math.round(spinDurationMs * 0.96),
-      ];
-      displayedSpinReels = [
-        spinElapsedMs >= lockTimes[0]!
-          ? target[0]
-          : (spinTick + 1) % prizeCount,
-        spinElapsedMs >= lockTimes[1]!
-          ? target[1]
-          : (spinTick + 2) % prizeCount,
-        spinElapsedMs >= lockTimes[2]!
-          ? target[2]
-          : (spinTick + 3) % prizeCount,
-      ];
-      // Guarantee frame-0 diversity when 2+ prizes exist so target isn't spoiled upfront
-      if (
-        spinElapsedMs === 0 &&
-        prizeCount >= 2 &&
-        displayedSpinReels[0] === displayedSpinReels[1] &&
-        displayedSpinReels[1] === displayedSpinReels[2]
-      ) {
-        displayedSpinReels[1] = (displayedSpinReels[0] + 1) % prizeCount;
-      }
-    };
-
     stopSpinCycle();
     spinTick = 0;
     spinElapsedMs = 0;
-    stepDisplay();
-    spinTimer = setInterval(() => {
-      if (state.kind !== "spinning") {
-        stopSpinCycle();
-        return;
-      }
-      spinTick += 1;
-      spinElapsedMs += 80;
-      stepDisplay();
-      paint();
-    }, 80);
+    stepAccumulatorMs = 0;
+    computeSpinReels(state.targetReels, prizeCount);
+    scheduleNextSpinStep();
   };
 
   syncSpinCycle();
@@ -458,10 +537,16 @@ export function createSlotMachineView(options: {
 
   return {
     applySkin(nextSkin: SlotMachineSkinConfig): void {
+      if (destroyed) {
+        return;
+      }
       skin = nextSkin;
       paint();
     },
     renderState(nextState: SlotMachineState): void {
+      if (destroyed) {
+        return;
+      }
       const prevKind = state.kind;
       state = nextState;
       if (state.kind === "spinning" && prevKind !== "spinning") {
@@ -471,7 +556,23 @@ export function createSlotMachineView(options: {
       }
       paint();
     },
+    setPaused(nextPaused: boolean): void {
+      if (destroyed || paused === nextPaused) {
+        return;
+      }
+      paused = nextPaused;
+      if (paused) {
+        stopSpinCycle();
+      } else if (state.kind === "spinning") {
+        scheduleNextSpinStep();
+      }
+      paint();
+    },
     destroy(): void {
+      if (destroyed) {
+        return;
+      }
+      destroyed = true;
       stopSpinCycle();
       leverBtn.removeEventListener("click", onLeverClick);
       for (const reel of reels) {

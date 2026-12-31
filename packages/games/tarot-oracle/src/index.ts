@@ -43,6 +43,9 @@ export const tarotOracleModule: GameModule = {
       },
       setMuted(_muted: boolean): void {},
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
+        if (destroyed) {
+          return;
+        }
         skin = resolveTarotOracleSkin(nextSkin);
         view?.sync(controller.getState(), skin);
       },

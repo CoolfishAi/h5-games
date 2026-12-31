@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import type { DiceBobingState } from "./controller.js";
 import type { DiceBobingSkinConfig } from "./manifest.js";
 
@@ -260,6 +261,12 @@ export function createDiceBobingView(options: {
   };
 
   const paint = (): void => {
+    bindSkinCssVars(stage, {
+      themePrimary: skin.themePrimary,
+      accentColor: skin.accentColor,
+      themeBgTop: skin.themeBgTop,
+      themeBgBottom: skin.themeBgBottom,
+    });
     const hasBg = skin.bgImage.trim().length > 0;
     stage.style.background = hasBg
       ? "transparent"

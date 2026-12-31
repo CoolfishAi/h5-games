@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import type { WishTreeState } from "./controller.js";
 import type { WishTreeSkinConfig } from "./manifest.js";
 
@@ -256,6 +257,7 @@ const WISH_TREE_CSS = `
 `;
 
 function ensureStyle(doc: Document): void {
+  if (typeof doc.getElementById !== "function" || !doc.head) return;
   if (doc.getElementById(STYLE_ID)) return;
   const style = doc.createElement("style");
   style.id = STYLE_ID;
@@ -402,6 +404,13 @@ export function createWishTreeView(options: WishTreeViewOptions): WishTreeView {
   container.appendChild(root);
 
   const applySkin = (skin: WishTreeSkinConfig): void => {
+    bindSkinCssVars(root, {
+      themePrimary: skin.themePrimary,
+      accentColor: skin.accentColor,
+      themeBgTop: skin.themeBgTop,
+      themeBgBottom: skin.themeBgBottom,
+      petalColor: skin.petalColor,
+    });
     root.style.setProperty("--wt-primary", skin.themePrimary);
     root.style.setProperty("--wt-accent", skin.accentColor);
     root.style.setProperty("--wt-bg-top", skin.themeBgTop);

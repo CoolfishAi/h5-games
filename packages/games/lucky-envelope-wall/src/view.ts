@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import type { LuckyEnvelopeWallPhaseState } from "./controller.js";
 import type { LuckyEnvelopeWallSkinConfig } from "./manifest.js";
 
@@ -7,13 +8,19 @@ export interface LuckyEnvelopeWallViewHandle {
   destroy(): void;
 }
 
+interface EnvelopeCell {
+  readonly btn: HTMLButtonElement;
+  readonly seal: HTMLSpanElement;
+}
+
 export function createLuckyEnvelopeWallView(container: HTMLElement, onTrigger: (index?: number) => void): LuckyEnvelopeWallViewHandle {
   const doc = container.ownerDocument;
+  const cleanups: Array<() => void> = [];
   const root = doc.createElement("div");
   root.style.cssText = "position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;user-select:none;";
   const grid = doc.createElement("div");
   grid.style.cssText = "display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:100%;max-width:336px;padding:12px;border-radius:20px;background:rgba(69,10,10,0.58);border:2px solid rgba(250,204,21,0.75);";
-  const btns: HTMLButtonElement[] = [];
+  const cells: EnvelopeCell[] = [];
   for (let i = 0; i < 12; i += 1) {
     const btn = doc.createElement("button");
     btn.type = "button";
@@ -27,17 +34,22 @@ export function createLuckyEnvelopeWallView(container: HTMLElement, onTrigger: (
     num.style.cssText = "font-size:10px;font-weight:700;color:#fef3c7;";
     btn.appendChild(seal);
     btn.appendChild(num);
-    btn.addEventListener("click", () => onTrigger(i));
-    btns.push(btn);
+    const cellIndex = i;
+    const handleClick = (): void => onTrigger(cellIndex);
+    btn.addEventListener("click", handleClick);
+    cleanups.push(() => btn.removeEventListener("click", handleClick));
+    cells.push({ btn, seal });
     grid.appendChild(btn);
   }
   root.appendChild(grid);
   const sync = (state: LuckyEnvelopeWallPhaseState, skin: LuckyEnvelopeWallSkinConfig): void => {
+    bindSkinCssVars(root, { ...skin });
     const active = state.kind === "animating" || state.kind === "revealed";
     grid.style.borderColor = skin.accentColor;
-    for (let i = 0; i < btns.length; i += 1) {
-      const btn = btns[i]!;
-      const seal = btn.firstElementChild as HTMLElement;
+    for (let i = 0; i < cells.length; i += 1) {
+      const { btn, seal } = cells[i]!;
+      btn.style.borderColor = skin.accentColor;
+      btn.style.background = `linear-gradient(160deg,${skin.themePrimary},${skin.themeBgTop})`;
       seal.style.background = skin.sealColor;
       if (active && i === state.selectedIndex) {
         btn.style.transform = "scale(1.1) translateY(-4px)";
@@ -52,5 +64,17 @@ export function createLuckyEnvelopeWallView(container: HTMLElement, onTrigger: (
   };
   container.textContent = "";
   container.appendChild(root);
-  return { root, sync, destroy(): void { if (root.parentElement === container) container.removeChild(root); } };
+  return {
+    root,
+    sync,
+    destroy(): void {
+      for (const cleanup of cleanups) {
+        cleanup();
+      }
+      cleanups.length = 0;
+      if (root.parentElement === container) {
+        container.removeChild(root);
+      }
+    },
+  };
 }

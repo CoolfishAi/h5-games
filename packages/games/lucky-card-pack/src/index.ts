@@ -52,16 +52,24 @@ export const luckyCardPackModule: GameModule = {
 
     return {
       start(): void {
-        controller.requestRip();
+        if (!destroyed) {
+          controller.requestRip();
+        }
       },
       pause(): void {
-        controller.setPaused(true);
+        if (!destroyed) {
+          controller.setPaused(true);
+        }
       },
       resume(): void {
-        controller.setPaused(false);
+        if (!destroyed) {
+          controller.setPaused(false);
+        }
       },
       reset(): void {
-        controller.reset();
+        if (!destroyed) {
+          controller.reset();
+        }
       },
       setMuted(_muted: boolean): void {
         // DOM lottery visual feedback only

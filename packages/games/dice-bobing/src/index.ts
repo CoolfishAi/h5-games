@@ -54,16 +54,24 @@ export const diceBobingModule: GameModule = {
 
     return {
       start(): void {
-        controller.rollDice();
+        if (!destroyed) {
+          controller.rollDice();
+        }
       },
       pause(): void {
-        controller.setPaused(true);
+        if (!destroyed) {
+          controller.setPaused(true);
+        }
       },
       resume(): void {
-        controller.setPaused(false);
+        if (!destroyed) {
+          controller.setPaused(false);
+        }
       },
       reset(): void {
-        controller.reset();
+        if (!destroyed) {
+          controller.reset();
+        }
       },
       setMuted(_muted: boolean): void {
         // Handled by shell

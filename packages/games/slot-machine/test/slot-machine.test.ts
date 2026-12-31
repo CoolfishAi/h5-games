@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  ActivitySnapshotSchema,
   GameEngineManifestSchema,
   parseActivityId,
   parseParticipantId,
@@ -17,6 +18,7 @@ import {
   resolveSlotReelsForOutcome,
   slotMachineEngineParamsSchema,
   slotMachineManifest,
+  slotMachineModule,
 } from "../src/index.js";
 import { createSlotMachineView } from "../src/view.js";
 
@@ -83,6 +85,7 @@ interface FakeEl {
   tagName: string;
   className: string;
   dataset: Record<string, string>;
+  attrs: Map<string, string>;
   style: Record<string, string> & { setProperty: (k: string, v: string) => void };
   children: FakeEl[];
   parentElement: FakeEl | null;
@@ -108,6 +111,7 @@ interface FakeEl {
 function createFakeDom(): { container: FakeEl; findAll: (pred: (el: FakeEl) => boolean) => FakeEl[] } {
   const doc = {
     createElement(tag: string): FakeEl {
+      const attrs = new Map<string, string>();
       const styleMap: Record<string, string> = {};
       const style = Object.assign(styleMap, {
         setProperty(k: string, v: string) {
@@ -118,6 +122,7 @@ function createFakeDom(): { container: FakeEl; findAll: (pred: (el: FakeEl) => b
         tagName: tag.toUpperCase(),
         className: "",
         dataset: {},
+        attrs,
         style,
         children: [],
         parentElement: null,
@@ -148,9 +153,11 @@ function createFakeDom(): { container: FakeEl; findAll: (pred: (el: FakeEl) => b
           node.parentElement = null;
           return node;
         },
-        setAttribute() {},
+        setAttribute(k: string, v: string) {
+          attrs.set(k, v);
+        },
         getAttribute(k: string) {
-          return k === "src" ? (this._src || null) : null;
+          return k === "src" ? (this._src || null) : (attrs.get(k) ?? null);
         },
         addEventListener(ev: string, fn: () => void) {
           let set = this.listeners.get(ev);
@@ -324,5 +331,154 @@ describe("createSlotMachineView broken image resilience", () => {
     expect(labels[0]!.textContent).toBe("特等奖 定制礼盒");
 
     view.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("drives spin animation with requestAnimationFrame, pauses cleanly, binds skin CSS vars, and cleans up on reset/destroy", async () => {
+    vi.useFakeTimers();
+    const rafQueue = new Map<number, FrameRequestCallback>();
+    let nextRafId = 1;
+    let rafNow = 0;
+    const origRaf = globalThis.requestAnimationFrame;
+    const origCancelRaf = globalThis.cancelAnimationFrame;
+
+    globalThis.requestAnimationFrame = (cb: FrameRequestCallback): number => {
+      const id = nextRafId;
+      nextRafId += 1;
+      rafQueue.set(id, cb);
+      return id;
+    };
+    globalThis.cancelAnimationFrame = (id: number): void => {
+      rafQueue.delete(id);
+    };
+
+    const stepRafFrames = (count: number, stepMs = 16): void => {
+      for (let i = 0; i < count; i += 1) {
+        rafNow += stepMs;
+        const entries = [...rafQueue.entries()];
+        rafQueue.clear();
+        for (const [, cb] of entries) {
+          cb(rafNow);
+        }
+      }
+    };
+
+    try {
+      const { container, findAll } = createFakeDom();
+      const events: GameEvent[] = [];
+      const snapshot = ActivitySnapshotSchema.parse({
+        activityId: "act-slot-machine",
+        engineId: "slot-machine",
+        title: "幸运老虎机",
+        status: "active",
+        startsAt: "2026-01-01T00:00:00+08:00",
+        endsAt: "2028-12-31T23:59:59+08:00",
+        skin: {
+          themePrimary: "#7C3AED",
+          accentColor: "#FACC15",
+          themeBgTop: "#2E1065",
+          themeBgBottom: "#0F0728",
+          cabinetAccent: "#E11D48",
+        },
+        rules: { maxPlaysPerDay: 5, rulesText: ["规则1"] },
+        share: {
+          title: "幸运老虎机",
+          description: "说明",
+          imageUrl: "/assets/saas/cover-slot-machine.jpg",
+        },
+        prizes: [...SAMPLE_PRIZES],
+        engineParams: { spinDurationMs: 2000 },
+      });
+
+      const runtime = await slotMachineModule.mount({
+        container: container as unknown as HTMLElement,
+        snapshot,
+        hostEnv: "browser",
+        muted: true,
+        emit: (e) => events.push(e),
+      });
+
+      const stageEl = container.children[0]!;
+      expect(stageEl.style["--h5-theme-primary"]).toBe("#7C3AED");
+      expect(stageEl.attrs.get("data-skin-primary")).toBe("#7C3AED");
+      expect(stageEl.attrs.get("data-skin-accent")).toBe("#FACC15");
+
+      runtime.applySkin({
+        themePrimary: "#DB2777",
+        accentColor: "#FDE047",
+        themeBgTop: "#831843",
+        themeBgBottom: "#2E091A",
+        cabinetAccent: "#F43F5E",
+      });
+      expect(stageEl.style["--h5-theme-primary"]).toBe("#DB2777");
+      expect(stageEl.style["--h5-accent-color"]).toBe("#FDE047");
+      expect(stageEl.style["--h5-cabinet-accent"]).toBe("#F43F5E");
+      expect(stageEl.attrs.get("data-skin-primary")).toBe("#DB2777");
+
+      // Duplicate lever click debounce
+      const leverBtn = findAll((el) => el.dataset["role"] === "slot-machine-lever")[0]!;
+      leverBtn.dispatch("click");
+      leverBtn.dispatch("click");
+      expect(events).toEqual([{ kind: "draw_request", source: "wheel_spin" }]);
+
+      const prizeId = parsePrizeId("prize-1");
+      runtime.dispatch({
+        kind: "reveal_draw",
+        prizeId,
+        outcome: makeWinOutcome("prize-1", "特等奖 定制礼盒"),
+      });
+      // Overlapping reveal_draw must be ignored
+      runtime.dispatch({
+        kind: "reveal_draw",
+        prizeId: parsePrizeId("prize-2"),
+        outcome: makeWinOutcome("prize-2", "现磨咖啡券"),
+      });
+      expect(rafQueue.size).toBe(1);
+
+      // Pause cancels active rAF handle and defers reveal completion
+      runtime.pause();
+      expect(rafQueue.size).toBe(0);
+      vi.advanceTimersByTime(2500);
+      expect(events).toHaveLength(1);
+
+      // Resume completes deferred reveal cleanly without scheduling extra rAF
+      runtime.resume();
+      expect(events).toEqual([
+        { kind: "draw_request", source: "wheel_spin" },
+        { kind: "reveal_complete", prizeId },
+      ]);
+      expect(rafQueue.size).toBe(0);
+
+      // Second spin: verify rAF advances & locks reel 0, then reset cancels rAF
+      runtime.start();
+      runtime.dispatch({
+        kind: "reveal_draw",
+        prizeId,
+        outcome: makeWinOutcome("prize-1", "特等奖 定制礼盒"),
+      });
+      stepRafFrames(72, 16); // ~1152ms > 1100ms lock0
+      const labels = findAll((el) => el.className === "sm-reel-label");
+      expect(labels[0]!.textContent).toBe("特等奖 定制礼盒");
+
+      runtime.reset();
+      expect(rafQueue.size).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+
+      // Third spin: verify destroy cancels rAF and timer cleanly
+      runtime.start();
+      runtime.dispatch({
+        kind: "reveal_draw",
+        prizeId,
+        outcome: makeWinOutcome("prize-1", "特等奖 定制礼盒"),
+      });
+      expect(rafQueue.size).toBe(1);
+      runtime.destroy();
+      expect(rafQueue.size).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(container.children).toHaveLength(0);
+    } finally {
+      globalThis.requestAnimationFrame = origRaf;
+      globalThis.cancelAnimationFrame = origCancelRaf;
+    }
   });
 });

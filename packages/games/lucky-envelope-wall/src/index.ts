@@ -21,13 +21,23 @@ export const luckyEnvelopeWallModule: GameModule = {
     view.sync(controller.getState(), skin);
     return {
       start(): void { if (!destroyed) controller.requestDraw(); },
-      pause(): void { controller.setPaused(true); },
-      resume(): void { controller.setPaused(false); },
+      pause(): void { if (!destroyed) controller.setPaused(true); },
+      resume(): void { if (!destroyed) controller.setPaused(false); },
       reset(): void { if (!destroyed) controller.reset(); },
       setMuted(_muted: boolean): void {},
-      applySkin(nextSkin: Readonly<Record<string, string>>): void { skin = resolveLuckyEnvelopeWallSkin(nextSkin); view?.sync(controller.getState(), skin); },
+      applySkin(nextSkin: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
+        skin = resolveLuckyEnvelopeWallSkin(nextSkin);
+        view?.sync(controller.getState(), skin);
+      },
       dispatch(command: ShellCommand): void { if (!destroyed) controller.dispatch(command); },
-      destroy(): void { if (destroyed) return; destroyed = true; controller.destroy(); view?.destroy(); },
+      destroy(): void {
+        if (destroyed) return;
+        destroyed = true;
+        controller.destroy();
+        view?.destroy();
+        view = null;
+      },
     };
   },
 };

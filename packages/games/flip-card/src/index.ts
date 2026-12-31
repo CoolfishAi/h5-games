@@ -58,10 +58,14 @@ export const flipCardModule: GameModule = {
         }
       },
       pause(): void {
-        // Flip animation runs deterministically.
+        if (!destroyed) {
+          controller.setPaused(true);
+        }
       },
       resume(): void {
-        // No-op.
+        if (!destroyed) {
+          controller.setPaused(false);
+        }
       },
       reset(): void {
         if (!destroyed) {

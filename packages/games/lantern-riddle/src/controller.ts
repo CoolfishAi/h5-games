@@ -5,6 +5,11 @@ import type {
   PrizeId,
   ShellCommand,
 } from "@h5-games/contract";
+import {
+  createLotteryController,
+  type DomLotteryController,
+  type DomLotteryState,
+} from "@h5-games/dom-kit";
 
 export interface FestiveRiddle {
   readonly id: string;
@@ -102,21 +107,33 @@ export interface LanternRiddleControllerOptions {
 }
 
 export class LanternRiddleController {
-  private readonly revealDurationMs: number;
-  private readonly onEmit: (event: GameEvent) => void;
+  private readonly lottery: DomLotteryController;
   private readonly onStateChange: ((state: LanternRiddleState) => void) | undefined;
   private state: LanternRiddleState = { kind: "idle", riddleIndex: 0 };
-  private paused = false;
-  private timer: ReturnType<typeof setTimeout> | null = null;
   private nextRiddleIndex = 0;
+  private activeRiddleIndex = 0;
+  private overrideSelectedIndex: number | null = null;
+  private destroyed = false;
 
   constructor(options: LanternRiddleControllerOptions) {
-    this.revealDurationMs = Math.max(
+    const revealDurationMs = Math.max(
       700,
       Math.min(2400, options.revealDurationMs ?? 1100),
     );
-    this.onEmit = options.onEmit;
     this.onStateChange = options.onStateChange;
+    this.lottery = createLotteryController({
+      durationMs: revealDurationMs,
+      onEmit: (event) => {
+        if (!this.destroyed) {
+          options.onEmit(event);
+        }
+      },
+      onStateChange: (domState) => {
+        if (!this.destroyed) {
+          this.setState(this.mapState(domState));
+        }
+      },
+    });
   }
 
   getState(): LanternRiddleState {
@@ -128,12 +145,14 @@ export class LanternRiddleController {
   }
 
   setPaused(paused: boolean): void {
-    this.paused = paused;
+    if (this.destroyed) return;
+    this.lottery.setPaused(paused);
   }
 
   requestReveal(optionIndex?: number): boolean {
-    if (this.paused) return false;
-    if (this.state.kind === "requesting" || this.state.kind === "animating") {
+    if (this.destroyed || this.lottery.isPaused()) return false;
+    const domKind = this.lottery.getState().kind;
+    if (domKind === "requesting" || domKind === "animating") {
       return false;
     }
     const riddleIdx =
@@ -144,66 +163,68 @@ export class LanternRiddleController {
       optionIndex !== undefined
         ? Math.max(0, Math.min(2, optionIndex))
         : FESTIVE_RIDDLES[riddleIdx]!.answerIndex;
-    this.setState({
-      kind: "requesting",
-      riddleIndex: riddleIdx,
-      selectedIndex: clampedOption,
-    });
-    this.onEmit({ kind: "draw_request", source: "wheel_spin" });
-    return true;
+    this.activeRiddleIndex = riddleIdx;
+    this.overrideSelectedIndex = null;
+    return this.lottery.requestDraw(clampedOption);
   }
 
   dispatch(command: ShellCommand): boolean {
-    if (command.kind !== "reveal_draw") return false;
-    this.clearTimer();
-    const riddleIndex =
-      this.state.kind === "requesting" || this.state.kind === "animating"
-        ? this.state.riddleIndex
-        : this.nextRiddleIndex % FESTIVE_RIDDLES.length;
-    const selectedIndex =
-      this.state.kind === "requesting" || this.state.kind === "animating"
-        ? this.state.selectedIndex
-        : FESTIVE_RIDDLES[riddleIndex]!.answerIndex;
-
-    this.setState({
-      kind: "animating",
-      riddleIndex,
-      selectedIndex,
-      prizeId: command.prizeId,
-      outcome: command.outcome,
-    });
-
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      this.nextRiddleIndex = (riddleIndex + 1) % FESTIVE_RIDDLES.length;
-      this.setState({
-        kind: "revealed",
-        riddleIndex,
-        selectedIndex,
-        prizeId: command.prizeId,
-        outcome: command.outcome,
-        feedbackText: LANTERN_FEEDBACK_TEXT,
-      });
-      this.onEmit({ kind: "reveal_complete", prizeId: command.prizeId });
-    }, this.revealDurationMs);
+    if (this.destroyed || command.kind !== "reveal_draw") return false;
+    const domKind = this.lottery.getState().kind;
+    if (domKind === "animating") return false;
+    if (domKind !== "requesting") {
+      this.activeRiddleIndex = this.nextRiddleIndex % FESTIVE_RIDDLES.length;
+      this.overrideSelectedIndex =
+        FESTIVE_RIDDLES[this.activeRiddleIndex]!.answerIndex;
+    }
+    this.lottery.dispatch(command);
     return true;
   }
 
   reset(): void {
-    this.clearTimer();
-    this.nextRiddleIndex = 0;
-    this.setState({ kind: "idle", riddleIndex: 0 });
+    if (this.destroyed) return;
+    this.lottery.reset();
   }
 
   destroy(): void {
-    this.clearTimer();
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.lottery.destroy();
   }
 
-  private clearTimer(): void {
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
+  private mapState(domState: DomLotteryState): LanternRiddleState {
+    if (domState.kind === "idle") {
+      this.nextRiddleIndex = 0;
+      this.activeRiddleIndex = 0;
+      this.overrideSelectedIndex = null;
+      return { kind: "idle", riddleIndex: 0 };
     }
+    if (domState.kind === "requesting") {
+      return {
+        kind: "requesting",
+        riddleIndex: this.activeRiddleIndex,
+        selectedIndex: domState.selectedIndex,
+      };
+    }
+    const selectedIndex = this.overrideSelectedIndex ?? domState.selectedIndex;
+    if (domState.kind === "animating") {
+      return {
+        kind: "animating",
+        riddleIndex: this.activeRiddleIndex,
+        selectedIndex,
+        prizeId: domState.prizeId,
+        outcome: domState.outcome,
+      };
+    }
+    this.nextRiddleIndex = (this.activeRiddleIndex + 1) % FESTIVE_RIDDLES.length;
+    return {
+      kind: "revealed",
+      riddleIndex: this.activeRiddleIndex,
+      selectedIndex,
+      prizeId: domState.prizeId,
+      outcome: domState.outcome,
+      feedbackText: LANTERN_FEEDBACK_TEXT,
+    };
   }
 
   private setState(next: LanternRiddleState): void {

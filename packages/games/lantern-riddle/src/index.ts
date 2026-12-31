@@ -48,16 +48,24 @@ export const lanternRiddleModule: GameModule = {
 
     return {
       start(): void {
-        controller.requestReveal();
+        if (!destroyed) {
+          controller.requestReveal();
+        }
       },
       pause(): void {
-        controller.setPaused(true);
+        if (!destroyed) {
+          controller.setPaused(true);
+        }
       },
       resume(): void {
-        controller.setPaused(false);
+        if (!destroyed) {
+          controller.setPaused(false);
+        }
       },
       reset(): void {
-        controller.reset();
+        if (!destroyed) {
+          controller.reset();
+        }
       },
       setMuted(_muted: boolean): void {
         // DOM lottery visual feedback only

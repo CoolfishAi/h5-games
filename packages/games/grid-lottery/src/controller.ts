@@ -6,6 +6,12 @@ import type {
   ShellCommand,
 } from "@h5-games/contract";
 import {
+  createLotteryController,
+  type CancelTimerFn,
+  type DomLotteryController,
+  type DomLotteryState,
+} from "@h5-games/dom-kit";
+import {
   CENTER_CELL_INDEX,
   GRID_CELL_COUNT,
   RING_ORDER,
@@ -15,6 +21,7 @@ import {
   parseGridEngineParams,
   type EightGridSlots,
   type GridVariant,
+  type MarqueePlan,
 } from "./planner.js";
 
 export type GridLotteryState =
@@ -86,15 +93,16 @@ export class GridLotteryController {
   private readonly minStepDelayMs?: number;
   private readonly maxStepDelayMs?: number;
   private readonly blindBoxRevealDelayMs: number;
-  private readonly onEmit: (event: GameEvent) => void;
   private readonly onStateChange?: (state: GridLotteryState) => void;
+  private readonly core: DomLotteryController;
 
   private state: GridLotteryState;
   private lastRingIndex = 0;
-  private paused = false;
+  private activePlan: MarqueePlan | null = null;
+  private activeBlindBoxIndex = CENTER_CELL_INDEX;
   private destroyed = false;
-  private timerId: ReturnType<typeof setTimeout> | null = null;
-  private pausedTask: PendingTimerTask | null = null;
+  private stepTimerId: ReturnType<typeof setTimeout> | null = null;
+  private pausedStepTask: PendingTimerTask | null = null;
 
   constructor(options: GridLotteryControllerOptions) {
     this.variant = parseGridEngineParams(options.engineParams ?? {}).variant;
@@ -104,66 +112,112 @@ export class GridLotteryController {
     this.maxStepDelayMs = options.maxStepDelayMs;
     this.blindBoxRevealDelayMs =
       options.blindBoxRevealDelayMs ?? DEFAULT_BLIND_BOX_REVEAL_DELAY_MS;
-    this.onEmit = options.onEmit;
     this.onStateChange = options.onStateChange;
     this.state = { kind: "idle", variant: this.variant };
+
+    this.core = createLotteryController({
+      durationMs: this.blindBoxRevealDelayMs,
+      onEmit: (event) => {
+        if (!this.destroyed) {
+          options.onEmit(event);
+        }
+      },
+      onStateChange: (next) => {
+        if (!this.destroyed) {
+          this.handleCoreStateChange(next);
+        }
+      },
+      scheduleTimeout: (onDone) => this.scheduleAnimation(onDone),
+    });
   }
 
-  getVariant(): GridVariant { return this.variant; }
-  getSlots(): EightGridSlots { return this.slots; }
-  getState(): GridLotteryState { return this.state; }
-  getLastRingIndex(): number { return this.lastRingIndex; }
+  getVariant(): GridVariant {
+    return this.variant;
+  }
+  getSlots(): EightGridSlots {
+    return this.slots;
+  }
+  getState(): GridLotteryState {
+    return this.state;
+  }
+  getLastRingIndex(): number {
+    return this.lastRingIndex;
+  }
 
   requestDraw(preferredBoxIndex?: number): boolean {
-    if (this.destroyed || this.paused || this.state.kind !== "idle") {
+    if (this.destroyed || this.core.isPaused() || this.state.kind !== "idle") {
       return false;
     }
-    const selectedBoxIndex =
-      this.variant === "blind_box" ? normalizeBoxIndex(preferredBoxIndex) : null;
-    this.setState({ kind: "requesting", variant: this.variant, selectedBoxIndex });
-    this.onEmit({ kind: "draw_request", source: "wheel_spin" });
-    return true;
+    const selectedIndex =
+      this.variant === "blind_box" ? normalizeBoxIndex(preferredBoxIndex) : 0;
+    return this.core.requestDraw(selectedIndex);
   }
 
   dispatch(command: ShellCommand): boolean {
-    if (this.destroyed || command.kind !== "reveal_draw" || this.state.kind === "animating") {
+    if (
+      this.destroyed ||
+      command.kind !== "reveal_draw" ||
+      this.core.getState().kind === "animating"
+    ) {
       return false;
     }
-    this.clearScheduledTimer();
     if (this.variant === "blind_box") {
-      this.startBlindBoxReveal(command.prizeId, command.outcome);
+      this.activeBlindBoxIndex =
+        this.state.kind === "requesting" && this.state.selectedBoxIndex !== null
+          ? this.state.selectedBoxIndex
+          : CENTER_CELL_INDEX;
+      this.activePlan = null;
     } else {
-      this.startMarqueeReveal(command.prizeId, command.outcome);
+      const targetRingIndex = findTargetRingIndex(this.slots, command.prizeId);
+      this.activePlan = computeMarqueePlan({
+        currentRingIndex: this.lastRingIndex,
+        targetRingIndex,
+        extraLaps: this.extraLaps,
+        minDelayMs: this.minStepDelayMs,
+        maxDelayMs: this.maxStepDelayMs,
+      });
     }
+    this.core.dispatch(command);
     return true;
   }
 
+  isPaused(): boolean {
+    return this.core.isPaused();
+  }
+
   pause(): void {
-    if (this.destroyed || this.paused) {
+    if (this.destroyed || this.core.isPaused()) {
       return;
     }
-    this.paused = true;
-    if (this.timerId !== null) {
-      clearTimeout(this.timerId);
-      this.timerId = null;
+    this.core.setPaused(true);
+    if (this.variant === "nine_grid" && this.stepTimerId !== null) {
+      clearTimeout(this.stepTimerId);
+      this.stepTimerId = null;
     }
   }
 
   resume(): void {
-    if (this.destroyed || !this.paused) {
+    if (this.destroyed || !this.core.isPaused()) {
       return;
     }
-    this.paused = false;
-    if (this.pausedTask !== null) {
-      this.scheduleTask(this.pausedTask);
+    this.core.setPaused(false);
+    if (
+      this.variant === "nine_grid" &&
+      this.pausedStepTask !== null &&
+      this.core.getState().kind === "animating"
+    ) {
+      this.scheduleStepTask(this.pausedStepTask);
     }
   }
 
   reset(): void {
-    this.clearScheduledTimer();
-    this.paused = false;
+    if (this.destroyed) {
+      return;
+    }
     this.lastRingIndex = 0;
-    this.setState({ kind: "idle", variant: this.variant });
+    this.activePlan = null;
+    this.activeBlindBoxIndex = CENTER_CELL_INDEX;
+    this.core.reset();
   }
 
   destroy(): void {
@@ -171,7 +225,9 @@ export class GridLotteryController {
       return;
     }
     this.destroyed = true;
-    this.clearScheduledTimer();
+    this.activePlan = null;
+    this.core.destroy();
+    this.clearStepTimer();
   }
 
   private setState(nextState: GridLotteryState): void {
@@ -181,118 +237,185 @@ export class GridLotteryController {
     }
   }
 
-  private clearScheduledTimer(): void {
-    if (this.timerId !== null) {
-      clearTimeout(this.timerId);
-      this.timerId = null;
+  private clearStepTimer(): void {
+    if (this.stepTimerId !== null) {
+      clearTimeout(this.stepTimerId);
+      this.stepTimerId = null;
     }
-    this.pausedTask = null;
+    this.pausedStepTask = null;
   }
 
-  private scheduleTask(task: PendingTimerTask): void {
+  private scheduleStepTask(task: PendingTimerTask): void {
     if (this.destroyed) {
       return;
     }
-    this.pausedTask = task;
-    if (this.paused) {
+    this.pausedStepTask = task;
+    if (this.core.isPaused()) {
       return;
     }
-    this.timerId = setTimeout(() => {
-      this.timerId = null;
-      this.pausedTask = null;
-      if (!this.destroyed && !this.paused) {
+    this.stepTimerId = setTimeout(() => {
+      this.stepTimerId = null;
+      this.pausedStepTask = null;
+      if (!this.destroyed && !this.core.isPaused()) {
         task.run();
       }
     }, task.delayMs);
   }
 
-  private startMarqueeReveal(prizeId: PrizeId | null, outcome: DrawOutcome): void {
-    const targetRingIndex = findTargetRingIndex(this.slots, prizeId);
-    const plan = computeMarqueePlan({
-      currentRingIndex: this.lastRingIndex,
-      targetRingIndex,
-      extraLaps: this.extraLaps,
-      minDelayMs: this.minStepDelayMs,
-      maxDelayMs: this.maxStepDelayMs,
-    });
-
-    const advanceToStep = (stepIndex: number): void => {
-      const step = plan.steps[stepIndex];
-      if (step === undefined) {
+  private handleCoreStateChange(next: DomLotteryState): void {
+    switch (next.kind) {
+      case "idle":
+        this.setState({ kind: "idle", variant: this.variant });
+        return;
+      case "requesting":
+        this.setState({
+          kind: "requesting",
+          variant: this.variant,
+          selectedBoxIndex:
+            this.variant === "blind_box" ? next.selectedIndex : null,
+        });
+        return;
+      case "animating": {
+        if (this.variant === "blind_box") {
+          this.setState({
+            kind: "animating",
+            variant: "blind_box",
+            activeRingIndex: null,
+            activeCellIndex: this.activeBlindBoxIndex,
+            selectedBoxIndex: this.activeBlindBoxIndex,
+            targetRingIndex: null,
+            stepIndex: 0,
+            totalSteps: 1,
+            prizeId: next.prizeId,
+            outcome: next.outcome,
+          });
+          return;
+        }
+        const plan = this.activePlan;
+        if (plan === null) {
+          return;
+        }
+        const firstStep = plan.steps[0];
+        this.setState({
+          kind: "animating",
+          variant: "nine_grid",
+          activeRingIndex: firstStep.ringIndex,
+          activeCellIndex: firstStep.cellIndex,
+          selectedBoxIndex: null,
+          targetRingIndex: plan.targetRingIndex,
+          stepIndex: 0,
+          totalSteps: plan.steps.length,
+          prizeId: next.prizeId,
+          outcome: next.outcome,
+        });
         return;
       }
-      this.setState({
-        kind: "animating",
-        variant: "nine_grid",
-        activeRingIndex: step.ringIndex,
-        activeCellIndex: step.cellIndex,
-        selectedBoxIndex: null,
-        targetRingIndex: plan.targetRingIndex,
-        stepIndex,
-        totalSteps: plan.steps.length,
-        prizeId,
-        outcome,
-      });
+      case "revealed": {
+        if (this.variant === "blind_box") {
+          this.setState({
+            kind: "revealed",
+            variant: "blind_box",
+            activeRingIndex: null,
+            activeCellIndex: this.activeBlindBoxIndex,
+            selectedBoxIndex: this.activeBlindBoxIndex,
+            prizeId: next.prizeId,
+            outcome: next.outcome,
+          });
+          return;
+        }
+        const plan = this.activePlan;
+        if (plan === null) {
+          return;
+        }
+        this.lastRingIndex = plan.targetRingIndex;
+        const finalCell = RING_ORDER[plan.targetRingIndex] ?? plan.targetCellIndex;
+        this.setState({
+          kind: "revealed",
+          variant: "nine_grid",
+          activeRingIndex: plan.targetRingIndex,
+          activeCellIndex: finalCell,
+          selectedBoxIndex: null,
+          prizeId: next.prizeId,
+          outcome: next.outcome,
+        });
+        return;
+      }
+    }
+  }
 
+  private scheduleAnimation(onDone: () => void): CancelTimerFn {
+    if (this.variant === "blind_box") {
+      const handle = setTimeout(() => {
+        this.stepTimerId = null;
+        onDone();
+      }, this.blindBoxRevealDelayMs);
+      this.stepTimerId = handle;
+      return () => {
+        if (this.stepTimerId !== null) {
+          clearTimeout(this.stepTimerId);
+          this.stepTimerId = null;
+        }
+      };
+    }
+
+    const plan = this.activePlan;
+    const coreState = this.core.getState();
+    if (plan === null || coreState.kind !== "animating") {
+      return () => {};
+    }
+    const { prizeId, outcome } = coreState;
+
+    const scheduleStep = (stepIndex: number): void => {
+      const step = plan.steps[stepIndex];
+      if (step === undefined) {
+        onDone();
+        return;
+      }
       const isFinalStep = stepIndex >= plan.steps.length - 1;
-      this.scheduleTask({
+      this.scheduleStepTask({
         delayMs: step.delayMs,
         run: () => {
-          if (isFinalStep) {
-            this.lastRingIndex = plan.targetRingIndex;
-            const finalCell = RING_ORDER[plan.targetRingIndex] ?? plan.targetCellIndex;
-            this.setState({
-              kind: "revealed",
-              variant: "nine_grid",
-              activeRingIndex: plan.targetRingIndex,
-              activeCellIndex: finalCell,
-              selectedBoxIndex: null,
-              prizeId,
-              outcome,
-            });
-            this.onEmit({ kind: "reveal_complete", prizeId });
+          if (this.destroyed || this.activePlan !== plan) {
             return;
           }
-          advanceToStep(stepIndex + 1);
+          if (isFinalStep) {
+            onDone();
+            return;
+          }
+          const nextIndex = stepIndex + 1;
+          const nextStep = plan.steps[nextIndex];
+          if (nextStep === undefined) {
+            onDone();
+            return;
+          }
+          this.setState({
+            kind: "animating",
+            variant: "nine_grid",
+            activeRingIndex: nextStep.ringIndex,
+            activeCellIndex: nextStep.cellIndex,
+            selectedBoxIndex: null,
+            targetRingIndex: plan.targetRingIndex,
+            stepIndex: nextIndex,
+            totalSteps: plan.steps.length,
+            prizeId,
+            outcome,
+          });
+          if (
+            this.destroyed ||
+            this.activePlan !== plan ||
+            this.core.getState().kind !== "animating"
+          ) {
+            return;
+          }
+          scheduleStep(nextIndex);
         },
       });
     };
 
-    advanceToStep(0);
-  }
-
-  private startBlindBoxReveal(prizeId: PrizeId | null, outcome: DrawOutcome): void {
-    const boxIndex =
-      this.state.kind === "requesting" && this.state.selectedBoxIndex !== null
-        ? this.state.selectedBoxIndex
-        : CENTER_CELL_INDEX;
-    this.setState({
-      kind: "animating",
-      variant: "blind_box",
-      activeRingIndex: null,
-      activeCellIndex: boxIndex,
-      selectedBoxIndex: boxIndex,
-      targetRingIndex: null,
-      stepIndex: 0,
-      totalSteps: 1,
-      prizeId,
-      outcome,
-    });
-    this.scheduleTask({
-      delayMs: this.blindBoxRevealDelayMs,
-      run: () => {
-        this.setState({
-          kind: "revealed",
-          variant: "blind_box",
-          activeRingIndex: null,
-          activeCellIndex: boxIndex,
-          selectedBoxIndex: boxIndex,
-          prizeId,
-          outcome,
-        });
-        this.onEmit({ kind: "reveal_complete", prizeId });
-      },
-    });
+    scheduleStep(0);
+    return () => {
+      this.clearStepTimer();
+    };
   }
 }
 

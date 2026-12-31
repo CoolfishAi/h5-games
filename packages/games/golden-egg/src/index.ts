@@ -58,10 +58,14 @@ export const goldenEggModule: GameModule = {
         }
       },
       pause(): void {
-        // Lottery reveal runs to completion deterministically.
+        if (!destroyed) {
+          controller.setPaused(true);
+        }
       },
       resume(): void {
-        // No-op.
+        if (!destroyed) {
+          controller.setPaused(false);
+        }
       },
       reset(): void {
         if (!destroyed) {

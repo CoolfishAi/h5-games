@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import { VENDING_CHANNELS, type CapsuleVendingPhaseState } from "./controller.js";
 import type { CapsuleVendingSkinConfig } from "./manifest.js";
 
@@ -89,9 +90,10 @@ export function createCapsuleVendingView(
     "position:absolute;z-index:4;bottom:10px;left:50%;transform:translate(-50%,0);padding:4px 12px;border-radius:8px;font-size:11px;font-weight:900;letter-spacing:0.1em;color:#0b0822;border:1.5px solid #ffffff;box-shadow:0 6px 18px rgba(34,211,238,0.65);pointer-events:none;opacity:0;";
   machineBtn.appendChild(droppedBox);
 
-  machineBtn.addEventListener("click", () => {
+  const onMachineClick = (): void => {
     onTrigger();
-  });
+  };
+  machineBtn.addEventListener("click", onMachineClick);
   stageRow.appendChild(machineBtn);
 
   const keypadPanel = doc.createElement("div");
@@ -114,6 +116,7 @@ export function createCapsuleVendingView(
   const keypadGrid = doc.createElement("div");
   keypadGrid.style.cssText = "display:grid;grid-template-columns:repeat(3,1fr);gap:6px;";
   const slotButtons: HTMLButtonElement[] = [];
+  const slotHandlers: Array<{ readonly button: HTMLButtonElement; readonly handler: () => void }> = [];
 
   for (let i = 0; i < VENDING_CHANNELS.length; i += 1) {
     const code = VENDING_CHANNELS[i]!;
@@ -124,10 +127,12 @@ export function createCapsuleVendingView(
     btn.setAttribute("aria-label", `选择货道 ${code} 并出货`);
     btn.style.cssText =
       "height:34px;border-radius:9px;border:1.5px solid rgba(255,255,255,0.24);background:rgba(49,16,94,0.72);color:#f5f3ff;font-size:12px;font-weight:900;font-family:monospace;cursor:pointer;padding:0;transition:transform 0.14s ease,box-shadow 0.2s ease,border-color 0.2s ease,background 0.2s ease;";
-    btn.addEventListener("click", () => {
+    const handler = (): void => {
       onTrigger(i);
-    });
+    };
+    btn.addEventListener("click", handler);
     slotButtons.push(btn);
+    slotHandlers.push({ button: btn, handler });
     keypadGrid.appendChild(btn);
   }
   keypadPanel.appendChild(keypadGrid);
@@ -152,6 +157,12 @@ export function createCapsuleVendingView(
   let currentSrc = "";
 
   const sync = (state: CapsuleVendingPhaseState, skin: CapsuleVendingSkinConfig): void => {
+    bindSkinCssVars(root, {
+      themePrimary: skin.themePrimary,
+      accentColor: skin.accentColor,
+      themeBgTop: skin.themeBgTop,
+      themeBgBottom: skin.themeBgBottom,
+    });
     const activeSlot = state.selectedIndex % VENDING_CHANNELS.length;
     const channelCode = VENDING_CHANNELS[activeSlot] ?? "A1";
 
@@ -256,6 +267,11 @@ export function createCapsuleVendingView(
     root,
     sync,
     destroy(): void {
+      machineBtn.removeEventListener("click", onMachineClick);
+      propImg.onerror = null;
+      for (const entry of slotHandlers) {
+        entry.button.removeEventListener("click", entry.handler);
+      }
       if (root.parentElement === container) container.removeChild(root);
     },
   };

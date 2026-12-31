@@ -1,4 +1,5 @@
 import type { DrawOutcome, PrizeConfig } from "@h5-games/contract";
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import { CHEST_COUNT, type TreasureChestState } from "./controller.js";
 import type { TreasureChestSkinConfig } from "./manifest.js";
 
@@ -282,6 +283,7 @@ const JEWEL_META = [
 ] as const;
 
 function ensureStyle(doc: Document): void {
+  if (typeof doc.getElementById !== "function" || !doc.head) return;
   if (doc.getElementById(STYLE_ID)) return;
   const style = doc.createElement("style");
   style.id = STYLE_ID;
@@ -467,6 +469,12 @@ export function createTreasureChestView(
   container.appendChild(root);
 
   const applySkin = (skin: TreasureChestSkinConfig): void => {
+    bindSkinCssVars(root, {
+      themePrimary: skin.themePrimary,
+      accentColor: skin.accentColor,
+      themeBgTop: skin.themeBgTop,
+      themeBgBottom: skin.themeBgBottom,
+    });
     root.style.setProperty("--tc-primary", skin.themePrimary);
     root.style.setProperty("--tc-accent", skin.accentColor);
     root.style.setProperty("--tc-bg-top", skin.themeBgTop);

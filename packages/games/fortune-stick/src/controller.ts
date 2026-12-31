@@ -4,6 +4,11 @@ import type {
   PrizeId,
   ShellCommand,
 } from "@h5-games/contract";
+import {
+  createLotteryController,
+  type DomLotteryController,
+  type DomLotteryState,
+} from "@h5-games/dom-kit";
 
 export type FortuneStickState =
   | { readonly kind: "idle"; readonly drawCount: number }
@@ -46,83 +51,109 @@ export interface FortuneStickControllerOptions {
 }
 
 export class FortuneStickController {
-  private readonly shakeDurationMs: number;
-  private readonly onEmit: (event: GameEvent) => void;
   private readonly onStateChange: ((state: FortuneStickState) => void) | undefined;
+  private readonly core: DomLotteryController;
+  private drawCount = 0;
   private state: FortuneStickState = { kind: "idle", drawCount: 0 };
-  private paused = false;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private destroyed = false;
 
   constructor(options: FortuneStickControllerOptions) {
-    this.shakeDurationMs = options.shakeDurationMs ?? 1200;
-    this.onEmit = options.onEmit;
     this.onStateChange = options.onStateChange;
+    this.core = createLotteryController({
+      durationMs: options.shakeDurationMs ?? 1200,
+      onEmit: (event) => {
+        if (!this.destroyed) {
+          options.onEmit(event);
+        }
+      },
+      onStateChange: (domState) => {
+        if (this.destroyed) {
+          return;
+        }
+        const next = this.mapDomState(domState);
+        this.state = next;
+        this.onStateChange?.(next);
+      },
+    });
   }
 
   getState(): FortuneStickState {
     return this.state;
   }
 
+  isPaused(): boolean {
+    return this.core.isPaused();
+  }
+
   setPaused(paused: boolean): void {
-    this.paused = paused;
+    if (this.destroyed) {
+      return;
+    }
+    this.core.setPaused(paused);
   }
 
   drawStick(): boolean {
-    if (this.paused) {
+    if (this.destroyed || this.core.isPaused()) {
       return false;
     }
-    if (this.state.kind === "requesting" || this.state.kind === "shaking") {
+    const kind = this.core.getState().kind;
+    if (kind === "requesting" || kind === "animating") {
       return false;
     }
-    const nextCount = this.state.drawCount + 1;
-    this.setState({ kind: "requesting", drawCount: nextCount });
-    this.onEmit({ kind: "draw_request", source: "wheel_spin" });
-    return true;
+    this.drawCount += 1;
+    return this.core.requestDraw(this.drawCount);
   }
 
   dispatch(command: ShellCommand): boolean {
-    if (command.kind !== "reveal_draw") {
+    if (this.destroyed || command.kind !== "reveal_draw") {
       return false;
     }
-    this.clearTimer();
-    const drawCount = this.state.drawCount;
-    this.setState({
-      kind: "shaking",
-      drawCount,
-      prizeId: command.prizeId,
-      outcome: command.outcome,
-    });
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      this.setState({
-        kind: "revealed",
-        drawCount,
-        prizeId: command.prizeId,
-        outcome: command.outcome,
-      });
-      this.onEmit({ kind: "reveal_complete", prizeId: command.prizeId });
-    }, this.shakeDurationMs);
+    if (this.core.getState().kind === "animating") {
+      return false;
+    }
+    this.core.dispatch(command);
     return true;
   }
 
   reset(): void {
-    this.clearTimer();
-    this.setState({ kind: "idle", drawCount: this.state.drawCount });
+    if (this.destroyed) {
+      return;
+    }
+    this.core.reset();
   }
 
   destroy(): void {
-    this.clearTimer();
-  }
-
-  private clearTimer(): void {
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
+    if (this.destroyed) {
+      return;
     }
+    this.destroyed = true;
+    this.core.destroy();
   }
 
-  private setState(next: FortuneStickState): void {
-    this.state = next;
-    this.onStateChange?.(next);
+  private mapDomState(domState: DomLotteryState): FortuneStickState {
+    switch (domState.kind) {
+      case "idle":
+        return { kind: "idle", drawCount: this.drawCount };
+      case "requesting":
+        return { kind: "requesting", drawCount: this.drawCount };
+      case "animating":
+        return {
+          kind: "shaking",
+          drawCount: this.drawCount,
+          prizeId: domState.prizeId,
+          outcome: domState.outcome,
+        };
+      case "revealed":
+        return {
+          kind: "revealed",
+          drawCount: this.drawCount,
+          prizeId: domState.prizeId,
+          outcome: domState.outcome,
+        };
+      default: {
+        const _exhaustive: never = domState;
+        return _exhaustive;
+      }
+    }
   }
 }
