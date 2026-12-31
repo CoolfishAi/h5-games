@@ -43,6 +43,7 @@ export const billiardsShotManifest: GameEngineManifest = {
   name: "霓虹桌球一杆清",
   version: "1.0.0",
   mode: "score",
+  tier: "heavy",
   logicalWidth: 750,
   logicalHeight: 900,
   description: "拖拽瞄准击打母球，反弹进袋连击满 60 分解锁抽奖",

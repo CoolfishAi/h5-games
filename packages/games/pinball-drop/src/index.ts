@@ -1,9 +1,9 @@
 import {
-  AssetLoader,
   AudioController,
   FixedTimestepLoop,
-  ViewportScaler,
-  type AssetImageLike,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
 } from "@h5-games/canvas-kit";
 import type {
   GameModule,
@@ -42,14 +42,9 @@ export function shouldAcceptPinballLaunchTrigger(
     return false;
   }
   if (target && typeof target === "object") {
-    const el = target as {
-      tagName?: string;
-      isContentEditable?: boolean;
-      getAttribute?: (name: string) => string | null;
-      closest?: (selector: string) => unknown;
-    };
-    if (el.isContentEditable) return false;
-    const tag = (el.tagName ?? "").toUpperCase();
+    if (Reflect.get(target, "isContentEditable") === true) return false;
+    const rawTag = Reflect.get(target, "tagName");
+    const tag = typeof rawTag === "string" ? rawTag.toUpperCase() : "";
     if (
       tag === "INPUT" ||
       tag === "TEXTAREA" ||
@@ -59,10 +54,20 @@ export function shouldAcceptPinballLaunchTrigger(
     ) {
       return false;
     }
-    if (el.getAttribute?.("role")?.toLowerCase() === "button") return false;
+    const getAttr = Reflect.get(target, "getAttribute");
     if (
-      typeof el.closest === "function" &&
-      el.closest("button,a,[role='button'],input,textarea,select,[contenteditable]")
+      typeof getAttr === "function" &&
+      String(getAttr.call(target, "role") ?? "").toLowerCase() === "button"
+    ) {
+      return false;
+    }
+    const closest = Reflect.get(target, "closest");
+    if (
+      typeof closest === "function" &&
+      closest.call(
+        target,
+        "button,a,[role='button'],input,textarea,select,[contenteditable]",
+      )
     ) {
       return false;
     }
@@ -82,29 +87,8 @@ export const pinballDropModule: GameModule = {
       context.container.style.position = "relative";
     }
 
-    const canvas = doc.createElement("canvas");
-    canvas.style.position = "absolute";
-    canvas.style.inset = "0";
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    canvas.style.touchAction = "manipulation";
-    canvas.style.userSelect = "none";
-    canvas.style.cursor = "pointer";
-    canvas.setAttribute("aria-label", pinballDropManifest.name);
-
-    context.container.textContent = "";
-    context.container.appendChild(canvas);
-
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({
-      logicalWidth: pinballDropManifest.logicalWidth,
-      logicalHeight: pinballDropManifest.logicalHeight,
-      fit: "contain",
-    });
     const audio = new AudioController({ muted: context.muted });
-    const assetLoader = new AssetLoader({ timeoutMs: 4000 });
-
+    const particles = new ParticleSystem({ maxParticles: 110 });
     const parsedParams = pinballDropEngineParamsSchema.safeParse(
       context.snapshot.engineParams,
     );
@@ -126,77 +110,26 @@ export const pinballDropModule: GameModule = {
     let skin: PinballDropSkinConfig = resolvePinballDropSkin(
       context.snapshot.skin,
     );
-    let loadedImages: ReadonlyMap<string, AssetImageLike> = new Map();
     let pendingPrizeId: PrizeId | null = null;
-    let loadSeq = 0;
     let paused = false;
     let destroyed = false;
-    let lastMeasuredWidth = 0;
-    let lastMeasuredHeight = 0;
-    let lastMeasuredDpr = 0;
-    let pendingResizeRaf: number | null = null;
 
     const renderFrame = (): void => {
-      if (!ctx || destroyed) return;
+      if (!stage.ctx || destroyed) return;
+      stage.applyTransform();
       renderPinballDropCanvas({
-        ctx,
+        ctx: stage.ctx,
         snapshot: sim.getSnapshot(),
         skin,
-        images: loadedImages,
+        images: spriteBank.getAll(),
+        particles,
       });
     };
 
-    const loadSkinImages = (targetSkin: PinballDropSkinConfig): void => {
-      const seq = ++loadSeq;
-      if (!targetSkin.ballImage) {
-        loadedImages = new Map();
-        renderFrame();
-        return;
-      }
-      void assetLoader.load({ ballImage: targetSkin.ballImage }).then((report) => {
-        if (!destroyed && seq === loadSeq) {
-          loadedImages = report.images;
-          renderFrame();
-        }
-      });
-    };
-
-    const syncCanvasSize = (): void => {
-      if (!ctx || destroyed) return;
-      const rect = context.container.getBoundingClientRect();
-      const width = Math.round(rect.width > 0 ? rect.width : 340);
-      const height = Math.round(rect.height > 0 ? rect.height : 450);
-      const rawDpr = win?.devicePixelRatio ?? 1;
-      const dpr = Number.isFinite(rawDpr) ? rawDpr : 1;
-      if (
-        width === lastMeasuredWidth &&
-        height === lastMeasuredHeight &&
-        dpr === lastMeasuredDpr
-      ) {
-        return;
-      }
-      lastMeasuredWidth = width;
-      lastMeasuredHeight = height;
-      lastMeasuredDpr = dpr;
-      scaler.applyToCanvas(canvas, ctx, width, height, dpr);
-    };
-
-    const loop = new FixedTimestepLoop({
-      update: (dt) => {
-        const events = sim.step(dt * 1000);
-        for (const ev of events) {
-          if (destroyed) return;
-          if (ev.kind === "peg_hit") {
-            audio.play("tick");
-          } else {
-            const snap = sim.getSnapshot();
-            audio.play(snap.outcome === "win" ? "win" : "tick");
-            context.emit({ kind: "reveal_complete", prizeId: pendingPrizeId });
-          }
-        }
-      },
-      render: () => {
-        renderFrame();
+    const spriteBank = new SkinSpriteBank({
+      timeoutMs: 4000,
+      onUpdate: () => {
+        if (!destroyed) renderFrame();
       },
     });
 
@@ -212,43 +145,78 @@ export const pinballDropModule: GameModule = {
       renderFrame();
     };
 
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: pinballDropManifest.logicalWidth,
+      logicalHeight: pinballDropManifest.logicalHeight,
+      maxDpr: 2,
+      fit: "contain",
+      ariaLabel: pinballDropManifest.name,
+      onResize: () => {
+        renderFrame();
+      },
+      onKeyDown: (event) => {
+        if (event.code === "Space" || event.code === "Enter") {
+          const snap = sim.getSnapshot();
+          if (
+            shouldAcceptPinballLaunchTrigger(snap.phase, paused, event.target)
+          ) {
+            event.preventDefault();
+            triggerLaunch(event.target);
+          }
+        }
+      },
+    });
+    stage.canvas.style.position = "absolute";
+    stage.canvas.style.inset = "0";
+    stage.canvas.style.touchAction = "manipulation";
+    stage.canvas.style.cursor = "pointer";
+
     const handleClick = (): void => {
       triggerLaunch();
     };
+    stage.canvas.addEventListener("click", handleClick);
 
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.code === "Space" || event.code === "Enter") {
-        const snap = sim.getSnapshot();
-        if (shouldAcceptPinballLaunchTrigger(snap.phase, paused, event.target)) {
-          event.preventDefault();
-          triggerLaunch(event.target);
+    const loop = new FixedTimestepLoop({
+      update: (dt) => {
+        particles.update(dt);
+        const events = sim.step(dt * 1000);
+        for (const ev of events) {
+          if (destroyed) return;
+          if (ev.kind === "peg_hit") {
+            audio.play("tick");
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: 8,
+              colors: [skin.pegColor, skin.accentColor, "#FFFFFF"],
+              gravity: 240,
+              drag: 0.94,
+              shapes: ["circle", "star"],
+            });
+          } else {
+            const snap = sim.getSnapshot();
+            particles.burst({
+              x: snap.ballX,
+              y: snap.ballY,
+              count: snap.outcome === "win" ? 26 : 12,
+              colors:
+                snap.outcome === "win"
+                  ? [skin.accentColor, "#FEF08A", "#FFFFFF"]
+                  : [skin.themePrimary, "#C4B5FD"],
+              gravity: 220,
+              drag: 0.95,
+              shapes: snap.outcome === "win" ? ["star", "circle"] : ["circle"],
+            });
+            audio.play(snap.outcome === "win" ? "win" : "tick");
+            context.emit({ kind: "reveal_complete", prizeId: pendingPrizeId });
+          }
         }
-      }
-    };
+      },
+      render: renderFrame,
+    });
 
-    canvas.addEventListener("click", handleClick);
-    win?.addEventListener("keydown", handleKeyDown);
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      resizeObserver = new ResizeObserver(() => {
-        if (destroyed || pendingResizeRaf !== null) return;
-        if (win && typeof win.requestAnimationFrame === "function") {
-          pendingResizeRaf = win.requestAnimationFrame(() => {
-            pendingResizeRaf = null;
-            syncCanvasSize();
-            renderFrame();
-          });
-        } else {
-          syncCanvasSize();
-          renderFrame();
-        }
-      });
-      resizeObserver.observe(context.container);
-    }
-
-    loadSkinImages(skin);
-    syncCanvasSize();
+    void spriteBank.sync({ ballImage: skin.ballImage });
     loop.start();
     renderFrame();
 
@@ -278,6 +246,7 @@ export const pinballDropModule: GameModule = {
       },
       reset(): void {
         paused = false;
+        particles.clear();
         sim.reset();
         renderFrame();
       },
@@ -286,7 +255,7 @@ export const pinballDropModule: GameModule = {
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
         skin = resolvePinballDropSkin(nextSkin);
-        loadSkinImages(skin);
+        void spriteBank.sync({ ballImage: skin.ballImage });
         renderFrame();
       },
       dispatch(command: ShellCommand): void {
@@ -310,22 +279,12 @@ export const pinballDropModule: GameModule = {
         if (destroyed) return;
         destroyed = true;
         loop.destroy();
-        resizeObserver?.disconnect();
-        if (
-          pendingResizeRaf !== null &&
-          win &&
-          typeof win.cancelAnimationFrame === "function"
-        ) {
-          win.cancelAnimationFrame(pendingResizeRaf);
-          pendingResizeRaf = null;
-        }
-        canvas.removeEventListener("click", handleClick);
-        win?.removeEventListener("keydown", handleKeyDown);
-        assetLoader.clear();
+        particles.clear();
+        spriteBank.dispose();
+        stage.canvas.removeEventListener("click", handleClick);
+        stage.destroy();
+        sim.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) {
-          context.container.removeChild(canvas);
-        }
       },
     };
   },

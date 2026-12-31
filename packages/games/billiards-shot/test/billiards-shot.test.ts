@@ -3,6 +3,7 @@ import {
   BILLIARDS_POCKETS,
   billiardsShotManifest,
   createBilliardsShotState,
+  destroyBilliardsShot,
   engineParamsSchema,
   resolveBilliardsShotSkin,
   shootBilliardsCue,
@@ -12,14 +13,39 @@ import {
 } from "../src/index.js";
 
 describe("billiards-shot score engine", () => {
-  it("declares score manifest, strict params schema, and resolves canonical skin", () => {
+  it("declares heavy score manifest, strict params schema, and resolves canonical skin", () => {
     expect(billiardsShotManifest.engineId).toBe("billiards-shot");
     expect(billiardsShotManifest.mode).toBe("score");
+    expect(billiardsShotManifest.tier).toBe("heavy");
     expect(billiardsShotManifest.logicalWidth).toBe(750);
     expect(billiardsShotManifest.logicalHeight).toBe(900);
     expect(engineParamsSchema.safeParse({}).success).toBe(true);
     expect(engineParamsSchema.safeParse({ extra: 1 }).success).toBe(false);
     expect(resolveBilliardsShotSkin({ themePrimary: "#00AA77" }).themePrimary).toBe("#00AA77");
+  });
+
+  it("transfers rigid-body momentum across the target rack via Matter.js on break shot", () => {
+    const state = createBilliardsShotState(30);
+    try {
+      startBilliardsShot(state);
+      const initialPositions = state.balls.slice(1).map((b) => ({ x: b.x, y: b.y }));
+      expect(shootBilliardsCue(state, -Math.PI / 2, 1)).toBe(true);
+
+      let hadCollision = false;
+      for (let i = 0; i < 45; i += 1) {
+        const res = stepBilliardsShot(state, 1 / 60);
+        if (res.collided) hadCollision = true;
+      }
+
+      const movedTargets = state.balls.slice(1).filter((ball, idx) => {
+        const init = initialPositions[idx]!;
+        return ball.pocketed || Math.hypot(ball.x - init.x, ball.y - init.y) > 4;
+      });
+      expect(hadCollision).toBe(true);
+      expect(movedTargets.length).toBeGreaterThanOrEqual(3);
+    } finally {
+      destroyBilliardsShot(state);
+    }
   });
 
   it("scores when pocketing a target ball and gives bonus for golden 8-ball", () => {

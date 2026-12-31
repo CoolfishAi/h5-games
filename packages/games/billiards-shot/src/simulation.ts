@@ -1,3 +1,5 @@
+import { createPhysicsWorld2D, type PhysicsWorld2D } from "@h5-games/physics-2d";
+
 export interface BilliardsPocket {
   readonly x: number;
   readonly y: number;
@@ -10,6 +12,7 @@ export interface BilliardsBall {
   y: number;
   vx: number;
   vy: number;
+  angle?: number;
   readonly r: number;
   readonly isCue: boolean;
   readonly golden: boolean;
@@ -55,6 +58,22 @@ export interface BilliardsShotState {
   rings: BilliardsRing[];
 }
 
+export interface BilliardsBurstPoint {
+  readonly x: number;
+  readonly y: number;
+  readonly color: string;
+  readonly major: boolean;
+}
+
+export interface BilliardsStepResult {
+  readonly scoreDelta: number;
+  readonly pocketedCount: number;
+  readonly scratched: boolean;
+  readonly collided: boolean;
+  readonly ended: boolean;
+  readonly burstPoints: readonly BilliardsBurstPoint[];
+}
+
 export const TABLE_LEFT = 100;
 export const TABLE_RIGHT = 650;
 export const TABLE_TOP = 115;
@@ -87,6 +106,24 @@ const TARGET_BALL_SPECS: readonly {
   { dx: 44, dy: 0, golden: false, label: "5", color: "#2DD4BF" },
 ];
 
+const VELOCITY_SCALE = 1 / 60;
+
+interface SyncedKinematic {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+}
+
+interface BilliardsPhysicsBinding {
+  readonly world: PhysicsWorld2D;
+  readonly bodyIdByBallId: Map<number, number>;
+  readonly lastSynced: Map<number, SyncedKinematic>;
+  collidedThisStep: boolean;
+}
+
+const physicsBindings = new WeakMap<BilliardsShotState, BilliardsPhysicsBinding>();
+
 function createCueBall(): BilliardsBall {
   return {
     id: 0,
@@ -94,6 +131,7 @@ function createCueBall(): BilliardsBall {
     y: 648,
     vx: 0,
     vy: 0,
+    angle: 0,
     r: BALL_RADIUS,
     isCue: true,
     golden: false,
@@ -110,6 +148,7 @@ function createTargetRack(offsetY = 265): BilliardsBall[] {
     y: offsetY + spec.dy,
     vx: 0,
     vy: 0,
+    angle: 0,
     r: BALL_RADIUS,
     isCue: false,
     golden: spec.golden,
@@ -133,6 +172,231 @@ function getCueBall(state: BilliardsShotState): BilliardsBall {
   return state.balls[0]!;
 }
 
+function createTablePhysicsBinding(): BilliardsPhysicsBinding {
+  const world = createPhysicsWorld2D({
+    gravityX: 0,
+    gravityY: 0,
+  });
+
+  const wallThickness = 36;
+  const cornerGap = 40;
+  const sidePocketGap = 36;
+  const midY = (TABLE_TOP + TABLE_BOTTOM) / 2;
+  const horizLen = TABLE_RIGHT - TABLE_LEFT - cornerGap * 2;
+  const halfSideLen = midY - sidePocketGap - (TABLE_TOP + cornerGap);
+
+  const railOpts = {
+    isStatic: true,
+    restitution: 0.88,
+    friction: 0.03,
+  };
+
+  // Top & bottom cushion rails (leaving corner pocket mouths open)
+  world.addRect({
+    ...railOpts,
+    label: "cushion-top",
+    x: (TABLE_LEFT + TABLE_RIGHT) / 2,
+    y: TABLE_TOP - wallThickness / 2,
+    width: horizLen,
+    height: wallThickness,
+  });
+  world.addRect({
+    ...railOpts,
+    label: "cushion-bottom",
+    x: (TABLE_LEFT + TABLE_RIGHT) / 2,
+    y: TABLE_BOTTOM + wallThickness / 2,
+    width: horizLen,
+    height: wallThickness,
+  });
+
+  // Left & right cushion rails split around side pockets
+  const upperRailCenterY = TABLE_TOP + cornerGap + halfSideLen / 2;
+  const lowerRailCenterY = midY + sidePocketGap + halfSideLen / 2;
+  for (const [sideLabel, railX] of [
+    ["left", TABLE_LEFT - wallThickness / 2],
+    ["right", TABLE_RIGHT + wallThickness / 2],
+  ] as const) {
+    world.addRect({
+      ...railOpts,
+      label: `cushion-${sideLabel}-upper`,
+      x: railX,
+      y: upperRailCenterY,
+      width: wallThickness,
+      height: halfSideLen,
+    });
+    world.addRect({
+      ...railOpts,
+      label: `cushion-${sideLabel}-lower`,
+      x: railX,
+      y: lowerRailCenterY,
+      width: wallThickness,
+      height: halfSideLen,
+    });
+  }
+
+  // Outer pocket backstop enclosure so high-speed pocket shots never tunnel off-table
+  const outerPad = 34;
+  const outerW = TABLE_RIGHT - TABLE_LEFT + outerPad * 2;
+  const outerH = TABLE_BOTTOM - TABLE_TOP + outerPad * 2;
+  world.addRect({
+    isStatic: true,
+    restitution: 0.3,
+    friction: 0.1,
+    label: "backstop-top",
+    x: (TABLE_LEFT + TABLE_RIGHT) / 2,
+    y: TABLE_TOP - outerPad - wallThickness / 2,
+    width: outerW + wallThickness * 2,
+    height: wallThickness,
+  });
+  world.addRect({
+    isStatic: true,
+    restitution: 0.3,
+    friction: 0.1,
+    label: "backstop-bottom",
+    x: (TABLE_LEFT + TABLE_RIGHT) / 2,
+    y: TABLE_BOTTOM + outerPad + wallThickness / 2,
+    width: outerW + wallThickness * 2,
+    height: wallThickness,
+  });
+  world.addRect({
+    isStatic: true,
+    restitution: 0.3,
+    friction: 0.1,
+    label: "backstop-left",
+    x: TABLE_LEFT - outerPad - wallThickness / 2,
+    y: midY,
+    width: wallThickness,
+    height: outerH + wallThickness * 2,
+  });
+  world.addRect({
+    isStatic: true,
+    restitution: 0.3,
+    friction: 0.1,
+    label: "backstop-right",
+    x: TABLE_RIGHT + outerPad + wallThickness / 2,
+    y: midY,
+    width: wallThickness,
+    height: outerH + wallThickness * 2,
+  });
+
+  const binding: BilliardsPhysicsBinding = {
+    world,
+    bodyIdByBallId: new Map<number, number>(),
+    lastSynced: new Map<number, SyncedKinematic>(),
+    collidedThisStep: false,
+  };
+
+  world.onCollisionStart(() => {
+    binding.collidedThisStep = true;
+  });
+
+  return binding;
+}
+
+function ensureBinding(state: BilliardsShotState): BilliardsPhysicsBinding {
+  let binding = physicsBindings.get(state);
+  if (!binding) {
+    binding = createTablePhysicsBinding();
+    physicsBindings.set(state, binding);
+  }
+  return binding;
+}
+
+function resetBinding(state: BilliardsShotState): BilliardsPhysicsBinding {
+  const existing = physicsBindings.get(state);
+  if (existing) {
+    existing.world.destroy();
+    physicsBindings.delete(state);
+  }
+  const next = createTablePhysicsBinding();
+  physicsBindings.set(state, next);
+  return next;
+}
+
+function registerBallBody(
+  binding: BilliardsPhysicsBinding,
+  ball: BilliardsBall,
+): number {
+  const bodyId = binding.world.addCircle({
+    x: ball.x,
+    y: ball.y,
+    radius: ball.r,
+    label: ball.isCue ? "ball-cue" : `ball-${ball.id}`,
+    restitution: 0.94,
+    friction: 0.02,
+    frictionAir: 0.026,
+    density: ball.isCue ? 0.0022 : 0.002,
+  });
+  binding.world.setVelocity(
+    bodyId,
+    ball.vx * VELOCITY_SCALE,
+    ball.vy * VELOCITY_SCALE,
+  );
+  binding.bodyIdByBallId.set(ball.id, bodyId);
+  binding.lastSynced.set(ball.id, {
+    x: ball.x,
+    y: ball.y,
+    vx: ball.vx,
+    vy: ball.vy,
+  });
+  return bodyId;
+}
+
+function removeBallBody(
+  binding: BilliardsPhysicsBinding,
+  ballId: number,
+): void {
+  const bodyId = binding.bodyIdByBallId.get(ballId);
+  if (bodyId !== undefined) {
+    binding.world.removeBody(bodyId);
+    binding.bodyIdByBallId.delete(ballId);
+  }
+  binding.lastSynced.delete(ballId);
+}
+
+function syncBallsToWorld(
+  state: BilliardsShotState,
+  binding: BilliardsPhysicsBinding,
+): void {
+  const activeIds = new Set<number>();
+  for (const ball of state.balls) {
+    if (ball.pocketed) {
+      removeBallBody(binding, ball.id);
+      continue;
+    }
+    activeIds.add(ball.id);
+    const bodyId = binding.bodyIdByBallId.get(ball.id);
+    if (bodyId === undefined) {
+      registerBallBody(binding, ball);
+      continue;
+    }
+    const prev = binding.lastSynced.get(ball.id);
+    if (
+      !prev ||
+      Math.abs(ball.x - prev.x) > 0.01 ||
+      Math.abs(ball.y - prev.y) > 0.01
+    ) {
+      binding.world.setPosition(bodyId, ball.x, ball.y);
+    }
+    if (
+      !prev ||
+      Math.abs(ball.vx - prev.vx) > 0.01 ||
+      Math.abs(ball.vy - prev.vy) > 0.01
+    ) {
+      binding.world.setVelocity(
+        bodyId,
+        ball.vx * VELOCITY_SCALE,
+        ball.vy * VELOCITY_SCALE,
+      );
+    }
+  }
+  for (const trackedId of [...binding.bodyIdByBallId.keys()]) {
+    if (!activeIds.has(trackedId)) {
+      removeBallBody(binding, trackedId);
+    }
+  }
+}
+
 export function isBilliardsTableSettled(state: BilliardsShotState): boolean {
   for (const ball of state.balls) {
     if (!ball.pocketed && Math.hypot(ball.vx, ball.vy) > 1) {
@@ -143,7 +407,7 @@ export function isBilliardsTableSettled(state: BilliardsShotState): boolean {
 }
 
 export function createBilliardsShotState(durationSec = 30): BilliardsShotState {
-  return {
+  const state: BilliardsShotState = {
     phase: "idle",
     score: 0,
     combo: 0,
@@ -162,9 +426,21 @@ export function createBilliardsShotState(durationSec = 30): BilliardsShotState {
     popups: [],
     rings: [],
   };
+  const binding = ensureBinding(state);
+  syncBallsToWorld(state, binding);
+  return state;
+}
+
+export function destroyBilliardsShot(state: BilliardsShotState): void {
+  const binding = physicsBindings.get(state);
+  if (binding) {
+    binding.world.destroy();
+    physicsBindings.delete(state);
+  }
 }
 
 export function startBilliardsShot(state: BilliardsShotState): void {
+  const binding = resetBinding(state);
   state.phase = "playing";
   state.score = 0;
   state.combo = 0;
@@ -181,9 +457,14 @@ export function startBilliardsShot(state: BilliardsShotState): void {
   state.bannerTimer = 0;
   state.popups = [];
   state.rings = [];
+  syncBallsToWorld(state, binding);
 }
 
-export function aimBilliardsCue(state: BilliardsShotState, targetX: number, targetY: number): void {
+export function aimBilliardsCue(
+  state: BilliardsShotState,
+  targetX: number,
+  targetY: number,
+): void {
   if (state.phase !== "playing" || state.shotInProgress) return;
   const cue = getCueBall(state);
   const dx = targetX - cue.x;
@@ -205,8 +486,12 @@ export function shootBilliardsCue(
   const cue = getCueBall(state);
   if (cue.pocketed) return false;
   const angle = angleOverride !== undefined ? angleOverride : state.aimAngle;
-  const power = clamp(powerOverride !== undefined ? powerOverride : state.aimPower, 0.35, 1);
-  const speed = 520 + power * 640;
+  const power = clamp(
+    powerOverride !== undefined ? powerOverride : state.aimPower,
+    0.35,
+    1,
+  );
+  const speed = 560 + power * 680;
   cue.vx = Math.cos(angle) * speed;
   cue.vy = Math.sin(angle) * speed;
   state.aiming = false;
@@ -214,6 +499,9 @@ export function shootBilliardsCue(
   state.aimPower = power;
   state.shotInProgress = true;
   state.shotPocketedCount = 0;
+
+  const binding = ensureBinding(state);
+  syncBallsToWorld(state, binding);
   return true;
 }
 
@@ -231,36 +519,52 @@ export function shootBilliardsTowardNearest(state: BilliardsShotState): boolean 
       nearest = b;
     }
   }
-  const angle = nearest ? Math.atan2(nearest.y - cue.y, nearest.x - cue.x) : -Math.PI / 2;
+  const angle = nearest
+    ? Math.atan2(nearest.y - cue.y, nearest.x - cue.x)
+    : -Math.PI / 2;
   return shootBilliardsCue(state, angle, 0.85);
 }
 
-function respawnCueBallSafely(state: BilliardsShotState): void {
+function respawnCueBallSafely(
+  state: BilliardsShotState,
+  binding: BilliardsPhysicsBinding,
+): void {
   const cue = getCueBall(state);
   cue.pocketed = false;
   cue.vx = 0;
   cue.vy = 0;
+  cue.angle = 0;
   const candidates: readonly [number, number][] = [
     [375, 648],
     [300, 648],
     [450, 648],
     [375, 575],
   ];
+  let chosenX = 375;
+  let chosenY = 648;
   for (const [cx, cy] of candidates) {
     const clear = state.balls.every(
-      (b) => b.isCue || b.pocketed || Math.hypot(b.x - cx, b.y - cy) > BALL_RADIUS * 2.4,
+      (b) =>
+        b.isCue ||
+        b.pocketed ||
+        Math.hypot(b.x - cx, b.y - cy) > BALL_RADIUS * 2.4,
     );
     if (clear) {
-      cue.x = cx;
-      cue.y = cy;
-      return;
+      chosenX = cx;
+      chosenY = cy;
+      break;
     }
   }
-  cue.x = 375;
-  cue.y = 648;
+  cue.x = chosenX;
+  cue.y = chosenY;
+  removeBallBody(binding, cue.id);
+  registerBallBody(binding, cue);
 }
 
-function respawnTargetRack(state: BilliardsShotState): void {
+function respawnTargetRack(
+  state: BilliardsShotState,
+  binding: BilliardsPhysicsBinding,
+): void {
   const cue = getCueBall(state);
   const offsetY = cue.y < 390 ? 520 : 265;
   const nextRack = createTargetRack(offsetY);
@@ -272,33 +576,33 @@ function respawnTargetRack(state: BilliardsShotState): void {
       cue.vy = 0;
     }
   }
-  state.balls = [cue, ...nextRack];
-}
-
-function nearPocket(x: number, y: number): boolean {
-  for (const p of BILLIARDS_POCKETS) {
-    if (Math.hypot(x - p.x, y - p.y) <= p.r + 12) return true;
+  for (const b of state.balls) {
+    removeBallBody(binding, b.id);
   }
-  return false;
+  state.balls = [cue, ...nextRack];
+  syncBallsToWorld(state, binding);
 }
 
-export interface BilliardsStepResult {
-  readonly scoreDelta: number;
-  readonly pocketedCount: number;
-  readonly scratched: boolean;
-  readonly collided: boolean;
-  readonly ended: boolean;
-}
-
-export function stepBilliardsShot(state: BilliardsShotState, dt: number): BilliardsStepResult {
+export function stepBilliardsShot(
+  state: BilliardsShotState,
+  dt: number,
+): BilliardsStepResult {
   if (state.phase !== "playing") {
-    return { scoreDelta: 0, pocketedCount: 0, scratched: false, collided: false, ended: false };
+    return {
+      scoreDelta: 0,
+      pocketedCount: 0,
+      scratched: false,
+      collided: false,
+      ended: false,
+      burstPoints: [],
+    };
   }
 
   let scoreDelta = 0;
   let pocketedCount = 0;
   let scratched = false;
   let collided = false;
+  const burstPoints: BilliardsBurstPoint[] = [];
 
   state.elapsedSec += dt;
   state.bannerTimer = Math.max(0, state.bannerTimer - dt);
@@ -316,22 +620,35 @@ export function stepBilliardsShot(state: BilliardsShotState, dt: number): Billia
     if (r.timer <= 0) state.rings.splice(i, 1);
   }
 
-  const substeps = 3;
+  const binding = ensureBinding(state);
+  syncBallsToWorld(state, binding);
+
+  const substeps = dt > 1 / 45 ? 3 : 2;
   const subDt = dt / substeps;
-  const damping = Math.exp(-1.72 * subDt);
 
   for (let step = 0; step < substeps; step += 1) {
+    binding.collidedThisStep = false;
+    binding.world.step(subDt);
+    if (binding.collidedThisStep) {
+      collided = true;
+    }
+
     for (const ball of state.balls) {
       if (ball.pocketed) continue;
-      ball.x += ball.vx * subDt;
-      ball.y += ball.vy * subDt;
-      ball.vx *= damping;
-      ball.vy *= damping;
+      const bodyId = binding.bodyIdByBallId.get(ball.id);
+      if (bodyId === undefined) continue;
+      const snap = binding.world.getBody(bodyId);
+      if (!snap) continue;
 
-      // Pocket capture check
+      ball.x = snap.x;
+      ball.y = snap.y;
+      ball.vx = snap.vx / VELOCITY_SCALE;
+      ball.vy = snap.vy / VELOCITY_SCALE;
+      ball.angle = snap.angle;
+
       let inPocket: BilliardsPocket | undefined;
       for (const pocket of BILLIARDS_POCKETS) {
-        if (Math.hypot(ball.x - pocket.x, ball.y - pocket.y) <= pocket.r + 4) {
+        if (Math.hypot(ball.x - pocket.x, ball.y - pocket.y) <= pocket.r + 5) {
           inPocket = pocket;
           break;
         }
@@ -341,13 +658,27 @@ export function stepBilliardsShot(state: BilliardsShotState, dt: number): Billia
         ball.pocketed = true;
         ball.vx = 0;
         ball.vy = 0;
+        removeBallBody(binding, ball.id);
+
         if (ball.isCue) {
           scratched = true;
           state.combo = 0;
           state.cueFlashTimer = 0.45;
           state.bannerText = "母球落袋 · 复位";
           state.bannerTimer = 0.65;
-          state.rings.push({ x: inPocket.x, y: inPocket.y, color: "#F43F5E", timer: 0.38, maxTimer: 0.38 });
+          state.rings.push({
+            x: inPocket.x,
+            y: inPocket.y,
+            color: "#F43F5E",
+            timer: 0.38,
+            maxTimer: 0.38,
+          });
+          burstPoints.push({
+            x: inPocket.x,
+            y: inPocket.y,
+            color: "#F43F5E",
+            major: false,
+          });
         } else {
           pocketedCount += 1;
           state.shotPocketedCount += 1;
@@ -363,10 +694,20 @@ export function stepBilliardsShot(state: BilliardsShotState, dt: number): Billia
             timer: 0.42,
             maxTimer: 0.42,
           });
+          burstPoints.push({
+            x: inPocket.x,
+            y: inPocket.y,
+            color: ball.golden ? "#FACC15" : ball.color,
+            major: ball.golden,
+          });
           state.popups.push({
             x: clamp(inPocket.x, 150, 600),
             y: clamp(inPocket.y, 155, 745),
-            text: ball.golden ? `+${gain} 黄金8号!` : state.combo >= 2 ? `+${gain} ${state.combo}连袋!` : `+${gain}`,
+            text: ball.golden
+              ? `+${gain} 黄金8号!`
+              : state.combo >= 2
+                ? `+${gain} ${state.combo}连袋!`
+                : `+${gain}`,
             color: ball.golden ? "#FDE047" : "#67E8F9",
             timer: 0.78,
             maxTimer: 0.78,
@@ -375,77 +716,32 @@ export function stepBilliardsShot(state: BilliardsShotState, dt: number): Billia
         continue;
       }
 
-      // Cushion bounces (skip clamping right inside pocket openings)
-      if (!nearPocket(ball.x, ball.y)) {
-        if (ball.x - ball.r < TABLE_LEFT) {
-          ball.x = TABLE_LEFT + ball.r;
-          ball.vx = Math.abs(ball.vx) * 0.86;
-          collided = true;
-        } else if (ball.x + ball.r > TABLE_RIGHT) {
-          ball.x = TABLE_RIGHT - ball.r;
-          ball.vx = -Math.abs(ball.vx) * 0.86;
-          collided = true;
-        }
-        if (ball.y - ball.r < TABLE_TOP) {
-          ball.y = TABLE_TOP + ball.r;
-          ball.vy = Math.abs(ball.vy) * 0.86;
-          collided = true;
-        } else if (ball.y + ball.r > TABLE_BOTTOM) {
-          ball.y = TABLE_BOTTOM - ball.r;
-          ball.vy = -Math.abs(ball.vy) * 0.86;
-          collided = true;
-        }
-      } else {
-        ball.x = clamp(ball.x, TABLE_LEFT + 2, TABLE_RIGHT - 2);
-        ball.y = clamp(ball.y, TABLE_TOP + 2, TABLE_BOTTOM - 2);
-      }
-    }
-
-    // Ball-to-ball elastic collisions
-    for (let i = 0; i < state.balls.length; i += 1) {
-      const a = state.balls[i]!;
-      if (a.pocketed) continue;
-      for (let j = i + 1; j < state.balls.length; j += 1) {
-        const b = state.balls[j]!;
-        if (b.pocketed) continue;
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const dist = Math.hypot(dx, dy);
-        const minDist = a.r + b.r;
-        if (dist > 0 && dist < minDist) {
-          const nx = dx / dist;
-          const ny = dy / dist;
-          const overlap = (minDist - dist) * 0.5;
-          a.x -= nx * overlap;
-          a.y -= ny * overlap;
-          b.x += nx * overlap;
-          b.y += ny * overlap;
-
-          const rvx = b.vx - a.vx;
-          const rvy = b.vy - a.vy;
-          const velAlongNormal = rvx * nx + rvy * ny;
-          if (velAlongNormal < 0) {
-            const restitution = 0.94;
-            const impulse = (-(1 + restitution) * velAlongNormal) * 0.5;
-            a.vx -= impulse * nx;
-            a.vy -= impulse * ny;
-            b.vx += impulse * nx;
-            b.vy += impulse * ny;
-            collided = true;
-          }
-        }
-      }
+      binding.lastSynced.set(ball.id, {
+        x: ball.x,
+        y: ball.y,
+        vx: ball.vx,
+        vy: ball.vy,
+      });
     }
   }
 
-  // Snap low speeds to 0 for crisp arcade turn rhythm
   let anyMoving = false;
   for (const ball of state.balls) {
     if (ball.pocketed) continue;
     const speed = Math.hypot(ball.vx, ball.vy);
-    if (speed < 20) {
+    if (speed < 22) {
       ball.vx = 0;
       ball.vy = 0;
+      const bodyId = binding.bodyIdByBallId.get(ball.id);
+      if (bodyId !== undefined) {
+        binding.world.setVelocity(bodyId, 0, 0);
+      }
+      binding.lastSynced.set(ball.id, {
+        x: ball.x,
+        y: ball.y,
+        vx: 0,
+        vy: 0,
+      });
     } else {
       anyMoving = true;
     }
@@ -453,7 +749,7 @@ export function stepBilliardsShot(state: BilliardsShotState, dt: number): Billia
 
   const cue = getCueBall(state);
   if (cue.pocketed && !anyMoving) {
-    respawnCueBallSafely(state);
+    respawnCueBallSafely(state, binding);
   }
 
   if (state.shotInProgress && !anyMoving) {
@@ -461,21 +757,38 @@ export function stepBilliardsShot(state: BilliardsShotState, dt: number): Billia
     if (state.shotPocketedCount === 0) {
       state.combo = 0;
     }
-    const remainingTargets = state.balls.slice(1).filter((b) => !b.pocketed).length;
+    const remainingTargets = state.balls
+      .slice(1)
+      .filter((b) => !b.pocketed).length;
     if (remainingTargets === 0) {
       state.racksCleared += 1;
       const bonus = addScore(state, 30);
       scoreDelta += bonus;
       state.bannerText = `一杆清台! +${bonus}`;
       state.bannerTimer = 0.95;
-      respawnTargetRack(state);
+      burstPoints.push({ x: 375, y: 450, color: "#FACC15", major: true });
+      respawnTargetRack(state, binding);
     }
   }
 
   if (state.elapsedSec >= state.durationSec) {
     state.phase = "ended";
-    return { scoreDelta, pocketedCount, scratched, collided, ended: true };
+    return {
+      scoreDelta,
+      pocketedCount,
+      scratched,
+      collided,
+      ended: true,
+      burstPoints,
+    };
   }
 
-  return { scoreDelta, pocketedCount, scratched, collided, ended: false };
+  return {
+    scoreDelta,
+    pocketedCount,
+    scratched,
+    collided,
+    ended: false,
+    burstPoints,
+  };
 }

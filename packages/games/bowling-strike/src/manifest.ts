@@ -43,6 +43,7 @@ export const bowlingStrikeManifest: GameEngineManifest = {
   name: "霓虹保龄球",
   version: "1.0.0",
   mode: "score",
+  tier: "heavy",
   logicalWidth: 750,
   logicalHeight: 900,
   description: "瞄准球道轻触投球，击倒十瓶拿全中暴击满 60 分抽奖",

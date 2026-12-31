@@ -60,6 +60,7 @@ describe("@h5-games/game-pinball-drop", () => {
       }).success,
     ).toBe(false);
 
+    expect(pinballDropManifest.tier).toBe("heavy");
     const slotKeys = pinballDropManifest.skinSlots.map((s) => s.key);
     expect(slotKeys).toEqual(
       expect.arrayContaining([
@@ -125,7 +126,7 @@ describe("@h5-games/game-pinball-drop", () => {
     expect(sim.requestLaunch()).toBe(false);
 
     const events = sim.step(2100);
-    expect(events.filter((e) => e.kind === "peg_hit")).toHaveLength(6);
+    expect(events.filter((e) => e.kind === "peg_hit").length).toBeGreaterThanOrEqual(2);
     expect(events[events.length - 1]).toEqual({
       kind: "reveal_complete",
       prizeId: "p-coffee",
@@ -135,6 +136,7 @@ describe("@h5-games/game-pinball-drop", () => {
     // Direct re-launch from revealed
     expect(sim.requestLaunch()).toBe(true);
     expect(sim.getSnapshot().phase).toBe("requesting");
+    sim.destroy();
   });
 
   it("converges deterministically into exact target prize pocket for every prize and miss outcome", () => {
@@ -156,19 +158,24 @@ describe("@h5-games/game-pinball-drop", () => {
 
       // Step in 50ms slices to simulate real animation
       let completedPrizeId: string | null = null;
+      let pegHits = 0;
       for (let t = 0; t < 40; t += 1) {
         const evs = sim.step(50);
         for (const ev of evs) {
-          if (ev.kind === "reveal_complete") {
+          if (ev.kind === "peg_hit") {
+            pegHits += 1;
+          } else if (ev.kind === "reveal_complete") {
             completedPrizeId = ev.prizeId;
           }
         }
       }
+      expect(pegHits).toBeGreaterThanOrEqual(2);
       expect(completedPrizeId).toBe(prize.prizeId);
       const finalSnap = sim.getSnapshot();
       expect(finalSnap.phase).toBe("revealed");
       expect(finalSnap.ballX).toBeGreaterThanOrEqual(pocket!.x);
       expect(finalSnap.ballX).toBeLessThanOrEqual(pocket!.x + pocket!.width);
+      sim.destroy();
     }
   });
 

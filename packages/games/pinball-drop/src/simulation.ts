@@ -1,3 +1,5 @@
+import { createPhysicsWorld2D, type PhysicsWorld2D } from "@h5-games/physics-2d";
+
 export type PinballDropPhase = "idle" | "requesting" | "animating" | "revealed";
 
 export interface PinballPrizeSlot {
@@ -69,6 +71,7 @@ export interface PinballDropSnapshot {
   readonly outcome: "win" | "miss" | null;
   readonly ballX: number;
   readonly ballY: number;
+  readonly ballAngle: number;
   readonly ballRadius: number;
   readonly progress: number;
   readonly trail: readonly PinballTrailPoint[];
@@ -86,6 +89,7 @@ export interface PinballDropSimulation {
   step(dtMs: number): readonly PinballStepEvent[];
   setPaused(paused: boolean): void;
   reset(): void;
+  destroy(): void;
   getSnapshot(): PinballDropSnapshot;
 }
 
@@ -98,6 +102,8 @@ const POCKET_HEIGHT = 132;
 const LAUNCH_X = 375;
 const LAUNCH_Y = 138;
 const BALL_RADIUS = 22;
+const PHYSICS_BALL_RADIUS = 17;
+const FIXED_SLICE_MS = 1000 / 60;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -210,11 +216,11 @@ function buildWaypoints(
 
     const side = bestPeg.x <= targetCenterX ? 1 : -1;
     const hitX = clamp(
-      bestPeg.x + side * 16,
+      bestPeg.x + side * 8,
       BOARD_LEFT + BALL_RADIUS + 8,
       BOARD_RIGHT - BALL_RADIUS - 8,
     );
-    const hitY = bestPeg.y - bestPeg.radius - BALL_RADIUS * 0.55;
+    const hitY = bestPeg.y - bestPeg.radius - PHYSICS_BALL_RADIUS * 0.55;
     waypoints.push({ x: hitX, y: hitY, pegId: bestPeg.id });
     curX = hitX;
   }
@@ -237,6 +243,78 @@ export function createPinballDropSimulation(
   const pockets = buildPockets(config.prizes);
   let pegs = buildPegs(pegRows);
 
+  const world: PhysicsWorld2D = createPhysicsWorld2D({
+    gravityX: 0,
+    gravityY: 1.45,
+    gravityScale: 0.0012,
+  });
+
+  const pegIdByBodyId = new Map<number, number>();
+  const lastPegHitClock = new Map<number, number>();
+  const pendingPegHitIds: number[] = [];
+  let ballBodyId: number | null = null;
+  let destroyed = false;
+
+  // Static board side walls & floor
+  const wallT = 36;
+  world.addRect({
+    x: BOARD_LEFT - wallT / 2,
+    y: logicalHeight / 2,
+    width: wallT,
+    height: logicalHeight,
+    label: "board-left",
+    isStatic: true,
+    restitution: 0.58,
+    friction: 0.04,
+  });
+  world.addRect({
+    x: BOARD_RIGHT + wallT / 2,
+    y: logicalHeight / 2,
+    width: wallT,
+    height: logicalHeight,
+    label: "board-right",
+    isStatic: true,
+    restitution: 0.58,
+    friction: 0.04,
+  });
+  world.addRect({
+    x: (BOARD_LEFT + BOARD_RIGHT) / 2,
+    y: POCKET_TOP_Y + 72 + wallT / 2,
+    width: BOARD_RIGHT - BOARD_LEFT + wallT * 2,
+    height: wallT,
+    label: "pocket-floor",
+    isStatic: true,
+    restitution: 0.35,
+    friction: 0.25,
+  });
+
+  // Static Matter.js circular bodies for every peg on the board
+  for (const peg of pegs) {
+    const bodyId = world.addCircle({
+      x: peg.x,
+      y: peg.y,
+      radius: peg.radius,
+      label: `peg-${peg.id}`,
+      isStatic: true,
+      restitution: 0.62,
+      friction: 0.03,
+    });
+    pegIdByBodyId.set(bodyId, peg.id);
+  }
+
+  world.onCollisionStart((pairs) => {
+    for (const pair of pairs) {
+      if (ballBodyId === null) continue;
+      if (pair.bodyAId === ballBodyId) {
+        const pegId = pegIdByBodyId.get(pair.bodyBId);
+        if (pegId !== undefined) pendingPegHitIds.push(pegId);
+      } else if (pair.bodyBId === ballBodyId) {
+        const pegId = pegIdByBodyId.get(pair.bodyAId);
+        if (pegId !== undefined) pendingPegHitIds.push(pegId);
+      }
+    }
+  });
+
   let phase: PinballDropPhase = "idle";
   let paused = false;
   let waypoints: PinballWaypoint[] = [];
@@ -244,15 +322,28 @@ export function createPinballDropSimulation(
   let activePrizeId: string | null = null;
   let outcome: "win" | "miss" | null = null;
   let elapsedMs = 0;
-  let lastSegmentIndex = -1;
   let ballX = LAUNCH_X;
   let ballY = LAUNCH_Y;
+  let ballAngle = 0;
   let clockSec = 0;
   let trail: PinballTrailPoint[] = [];
   let sparks: PinballSpark[] = [];
   let dropCount = 0;
+  let lastTrailClock = -1;
 
-  const spawnSparks = (x: number, y: number, count: number, color: string): void => {
+  const removeBallBody = (): void => {
+    if (ballBodyId !== null && !destroyed) {
+      world.removeBody(ballBodyId);
+      ballBodyId = null;
+    }
+  };
+
+  const spawnSparks = (
+    x: number,
+    y: number,
+    count: number,
+    color: string,
+  ): void => {
     for (let i = 0; i < count; i += 1) {
       const angle = (Math.PI * 2 * i) / count + (clockSec % 1);
       const speed = 75 + (i % 3) * 45;
@@ -268,112 +359,193 @@ export function createPinballDropSimulation(
     }
   };
 
+  const stepSingleSlice = (
+    sliceMs: number,
+    events: PinballStepEvent[],
+  ): void => {
+    const dtSec = sliceMs / 1000;
+    clockSec += dtSec;
+
+    pegs = pegs.map((peg) =>
+      peg.flashSec > 0
+        ? { ...peg, flashSec: Math.max(0, peg.flashSec - dtSec) }
+        : peg,
+    );
+    sparks = sparks
+      .map((s) => ({
+        ...s,
+        x: s.x + s.vx * dtSec,
+        y: s.y + s.vy * dtSec,
+        vy: s.vy + 260 * dtSec,
+        ageSec: s.ageSec + dtSec,
+      }))
+      .filter((s) => s.ageSec < s.maxAgeSec);
+
+    if (phase !== "animating" || waypoints.length < 2 || ballBodyId === null) {
+      return;
+    }
+
+    elapsedMs += sliceMs;
+    const rawProgress = clamp(elapsedMs / dropDurationMs, 0, 1);
+    const targetPocket = pockets[targetPocketIndex]!;
+    const targetCenterX = targetPocket.x + targetPocket.width * 0.5;
+    const pocketRestY = targetPocket.y + 42;
+
+    const currentSnap = world.getBody(ballBodyId);
+    if (currentSnap) {
+      if (rawProgress < 0.85) {
+        const pegPhaseFrac = rawProgress / 0.85;
+        const segmentCount = waypoints.length - 1;
+        const scaled = pegPhaseFrac * segmentCount;
+        const segIdx = Math.min(segmentCount - 1, Math.floor(scaled));
+        const nextWp = waypoints[Math.min(waypoints.length - 1, segIdx + 1)]!;
+        const expectedY = LAUNCH_Y + (PEG_BOTTOM_Y + 34 - LAUNCH_Y) * pegPhaseFrac;
+
+        const dx = nextWp.x - currentSnap.x;
+        const dy = expectedY - currentSnap.y;
+        const targetVx = clamp(dx * 0.095, -5.8, 5.8);
+        const nextVx = currentSnap.vx * 0.84 + targetVx * 0.16;
+        let nextVy = currentSnap.vy;
+        if (dy > 26) {
+          nextVy = Math.max(nextVy, clamp(dy * 0.09, 2.5, 6.2));
+        } else if (dy < -36) {
+          nextVy = Math.min(nextVy, 1.8);
+        }
+        world.setVelocity(ballBodyId, nextVx, nextVy);
+      } else {
+        // Funnel cleanly below the bottom peg row into the server-authoritative prize pocket
+        const funnelT = clamp((rawProgress - 0.85) / 0.15, 0, 1);
+        const dx = targetCenterX - currentSnap.x;
+        const dy = pocketRestY - currentSnap.y;
+        const guidedVx = clamp(dx * (0.18 + funnelT * 0.3), -12, 12);
+        const guidedVy = clamp(dy * (0.16 + funnelT * 0.28), -8, 12);
+        world.setVelocity(ballBodyId, guidedVx, guidedVy);
+      }
+    }
+
+    pendingPegHitIds.length = 0;
+    world.step(dtSec);
+
+    if (pendingPegHitIds.length > 0) {
+      const hitNow = new Set<number>();
+      for (const pegId of pendingPegHitIds) {
+        const prevTime = lastPegHitClock.get(pegId) ?? -10;
+        if (clockSec - prevTime < 0.16) continue;
+        lastPegHitClock.set(pegId, clockSec);
+        hitNow.add(pegId);
+      }
+      if (hitNow.size > 0) {
+        pegs = pegs.map((p) =>
+          hitNow.has(p.id) ? { ...p, flashSec: 0.35 } : p,
+        );
+        for (const pegId of hitNow) {
+          const hitPeg = pegs.find((p) => p.id === pegId);
+          if (hitPeg) {
+            spawnSparks(hitPeg.x, hitPeg.y, 7, "#FDE047");
+            events.push({ kind: "peg_hit", x: hitPeg.x, y: hitPeg.y });
+          }
+        }
+      }
+      pendingPegHitIds.length = 0;
+    }
+
+    const afterSnap = world.getBody(ballBodyId);
+    if (afterSnap) {
+      ballX = clamp(afterSnap.x, BOARD_LEFT + BALL_RADIUS * 0.6, BOARD_RIGHT - BALL_RADIUS * 0.6);
+      ballY = clamp(afterSnap.y, LAUNCH_Y - 12, pocketRestY + 12);
+      ballAngle = afterSnap.angle;
+    }
+
+    if (clockSec - lastTrailClock >= 0.025) {
+      lastTrailClock = clockSec;
+      trail = [
+        ...trail
+          .map((pt) => ({ ...pt, alpha: Math.max(0, pt.alpha - 0.1) }))
+          .filter((pt) => pt.alpha > 0.05),
+        { x: ballX, y: ballY, alpha: 0.92 },
+      ].slice(-18);
+    }
+
+    if (rawProgress >= 1) {
+      ballX = targetCenterX;
+      ballY = pocketRestY;
+      removeBallBody();
+      phase = "revealed";
+      spawnSparks(
+        ballX,
+        ballY,
+        16,
+        outcome === "win" ? "#FACC15" : "#C4B5FD",
+      );
+      events.push({ kind: "reveal_complete", prizeId: activePrizeId });
+    }
+  };
+
   return {
     requestLaunch(): boolean {
-      if (paused) return false;
+      if (paused || destroyed) return false;
       if (phase !== "idle" && phase !== "revealed") return false;
+      removeBallBody();
       phase = "requesting";
       ballX = LAUNCH_X;
       ballY = LAUNCH_Y;
+      ballAngle = 0;
       trail = [];
       return true;
     },
 
     beginDrop(prizeId: string | null, nextOutcome: "win" | "miss"): boolean {
-      if (phase === "animating") return false;
+      if (phase === "animating" || destroyed) return false;
       dropCount += 1;
-      targetPocketIndex = resolveTargetPocketIndex(pockets, prizeId, nextOutcome);
-      const targetPocket = pockets[targetPocketIndex]!;
-      waypoints = buildWaypoints(
-        pegs,
-        pegRows,
-        targetPocket,
-        hashString(prizeId ?? `miss-${dropCount}`) + dropCount * 17,
+      targetPocketIndex = resolveTargetPocketIndex(
+        pockets,
+        prizeId,
+        nextOutcome,
       );
+      const targetPocket = pockets[targetPocketIndex]!;
+      const seed = hashString(prizeId ?? `miss-${dropCount}`) + dropCount * 17;
+      waypoints = buildWaypoints(pegs, pegRows, targetPocket, seed);
       activePrizeId = prizeId;
       outcome = nextOutcome;
       elapsedMs = 0;
-      lastSegmentIndex = 0;
+      lastTrailClock = -1;
+      lastPegHitClock.clear();
+      pendingPegHitIds.length = 0;
       ballX = LAUNCH_X;
       ballY = LAUNCH_Y;
+      ballAngle = 0;
       trail = [{ x: ballX, y: ballY, alpha: 1 }];
+
+      removeBallBody();
+      ballBodyId = world.addCircle({
+        x: LAUNCH_X,
+        y: LAUNCH_Y,
+        radius: PHYSICS_BALL_RADIUS,
+        label: "pinball",
+        restitution: 0.62,
+        friction: 0.02,
+        frictionAir: 0.006,
+        density: 0.002,
+      });
+      const firstWp = waypoints[1];
+      const launchDir = firstWp && firstWp.x >= LAUNCH_X ? 1 : -1;
+      world.setVelocity(ballBodyId, launchDir * 1.4, 2.6);
+
       phase = "animating";
       return true;
     },
 
     step(dtMs: number): readonly PinballStepEvent[] {
       const safeDtMs = Math.max(0, dtMs);
-      const dtSec = safeDtMs / 1000;
-      if (paused) return [];
-
-      clockSec += dtSec;
-
-      // Decay peg flash timers and sparks
-      pegs = pegs.map((peg) =>
-        peg.flashSec > 0
-          ? { ...peg, flashSec: Math.max(0, peg.flashSec - dtSec) }
-          : peg,
-      );
-      sparks = sparks
-        .map((s) => ({
-          ...s,
-          x: s.x + s.vx * dtSec,
-          y: s.y + s.vy * dtSec,
-          vy: s.vy + 260 * dtSec,
-          ageSec: s.ageSec + dtSec,
-        }))
-        .filter((s) => s.ageSec < s.maxAgeSec);
-
-      if (phase !== "animating" || waypoints.length < 2) {
-        return [];
-      }
+      if (paused || destroyed || safeDtMs === 0) return [];
 
       const events: PinballStepEvent[] = [];
-      elapsedMs += safeDtMs;
-      const rawProgress = clamp(elapsedMs / dropDurationMs, 0, 1);
-      const segmentCount = waypoints.length - 1;
-      const scaled = rawProgress * segmentCount;
-      const segIdx = Math.min(segmentCount - 1, Math.floor(scaled));
-      const localT = clamp(scaled - segIdx, 0, 1);
-
-      if (segIdx > lastSegmentIndex) {
-        for (let i = lastSegmentIndex + 1; i <= segIdx; i += 1) {
-          const hitWp = waypoints[i];
-          if (hitWp && hitWp.pegId !== null) {
-            const hitPegId = hitWp.pegId;
-            pegs = pegs.map((p) =>
-              p.id === hitPegId ? { ...p, flashSec: 0.35 } : p,
-            );
-            spawnSparks(hitWp.x, hitWp.y, 7, "#FDE047");
-            events.push({ kind: "peg_hit", x: hitWp.x, y: hitWp.y });
-          }
-        }
-        lastSegmentIndex = segIdx;
+      let remaining = safeDtMs;
+      while (remaining > 0.001) {
+        const slice = Math.min(FIXED_SLICE_MS, remaining);
+        stepSingleSlice(slice, events);
+        remaining -= slice;
       }
-
-      const from = waypoints[segIdx]!;
-      const to = waypoints[segIdx + 1]!;
-      const arcLift = Math.sin(localT * Math.PI) * (segIdx === segmentCount - 1 ? 18 : 34);
-      const easedY = localT * localT * 0.45 + localT * 0.55;
-      ballX = from.x + (to.x - from.x) * localT;
-      ballY = from.y + (to.y - from.y) * easedY - arcLift;
-
-      trail = [
-        ...trail
-          .map((pt) => ({ ...pt, alpha: Math.max(0, pt.alpha - dtSec * 3.2) }))
-          .filter((pt) => pt.alpha > 0.05),
-        { x: ballX, y: ballY, alpha: 0.92 },
-      ].slice(-18);
-
-      if (rawProgress >= 1) {
-        const finalWp = waypoints[waypoints.length - 1]!;
-        ballX = finalWp.x;
-        ballY = finalWp.y;
-        phase = "revealed";
-        spawnSparks(ballX, ballY, 16, outcome === "win" ? "#FACC15" : "#C4B5FD");
-        events.push({ kind: "reveal_complete", prizeId: activePrizeId });
-      }
-
       return events;
     },
 
@@ -382,18 +554,28 @@ export function createPinballDropSimulation(
     },
 
     reset(): void {
+      removeBallBody();
       phase = "idle";
       paused = false;
       waypoints = [];
       activePrizeId = null;
       outcome = null;
       elapsedMs = 0;
-      lastSegmentIndex = -1;
       ballX = LAUNCH_X;
       ballY = LAUNCH_Y;
+      ballAngle = 0;
       trail = [];
       sparks = [];
+      lastPegHitClock.clear();
+      pendingPegHitIds.length = 0;
       pegs = pegs.map((p) => (p.flashSec > 0 ? { ...p, flashSec: 0 } : p));
+    },
+
+    destroy(): void {
+      if (destroyed) return;
+      destroyed = true;
+      ballBodyId = null;
+      world.destroy();
     },
 
     getSnapshot(): PinballDropSnapshot {
@@ -410,6 +592,7 @@ export function createPinballDropSimulation(
         outcome,
         ballX,
         ballY,
+        ballAngle,
         ballRadius: BALL_RADIUS,
         progress:
           phase === "animating"

@@ -77,6 +77,7 @@ export const pinballDropManifest: GameEngineManifest = {
   name: "幸运弹珠台",
   version: "1.0.0",
   mode: "lottery",
+  tier: "heavy",
   logicalWidth: 750,
   logicalHeight: 1000,
   description: "经典电玩 Plinko 幸运弹珠台，发射金球穿越霓虹钉阵精准落入奖品槽",

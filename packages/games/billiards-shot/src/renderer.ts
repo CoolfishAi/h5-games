@@ -1,4 +1,9 @@
-import type { AssetImageLike } from "@h5-games/canvas-kit";
+import {
+  drawRoundedRectPath,
+  isDrawableImage,
+  type AssetImageLike,
+  type ParticleSystem,
+} from "@h5-games/canvas-kit";
 import type { BilliardsShotSkinConfig } from "./manifest.js";
 import {
   BILLIARDS_POCKETS,
@@ -10,51 +15,30 @@ import {
   type BilliardsShotState,
 } from "./simulation.js";
 
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-): void {
-  const rad = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.lineTo(x + w - rad, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-  ctx.lineTo(x + w, y + h - rad);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-  ctx.lineTo(x + rad, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-  ctx.lineTo(x, y + rad);
-  ctx.quadraticCurveTo(x, y, x + rad, y);
-  ctx.closePath();
-}
-
 function drawBall(
   ctx: CanvasRenderingContext2D,
   ball: BilliardsBall,
   skin: BilliardsShotSkinConfig,
   img?: AssetImageLike,
 ): void {
-  // Drop shadow
   ctx.beginPath();
   ctx.arc(ball.x + 4, ball.y + 5, ball.r, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
   ctx.fill();
 
-  if (ball.golden && img) {
+  if (ball.golden && isDrawableImage(img)) {
     ctx.save();
+    ctx.translate(ball.x, ball.y);
+    ctx.rotate(ball.angle ?? 0);
     ctx.beginPath();
-    ctx.arc(ball.x, ball.y, ball.r + 3, 0, Math.PI * 2);
+    ctx.arc(0, 0, ball.r + 3, 0, Math.PI * 2);
     ctx.strokeStyle = "#FDE047";
     ctx.lineWidth = 3;
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+    ctx.arc(0, 0, ball.r, 0, Math.PI * 2);
     ctx.clip();
-    ctx.drawImage(img as CanvasImageSource, ball.x - ball.r, ball.y - ball.r, ball.r * 2, ball.r * 2);
+    ctx.drawImage(img, -ball.r, -ball.r, ball.r * 2, ball.r * 2);
     ctx.restore();
     return;
   }
@@ -93,15 +77,19 @@ function drawBall(
   }
 
   if (!ball.isCue) {
+    ctx.save();
+    ctx.translate(ball.x, ball.y);
+    ctx.rotate(ball.angle ?? 0);
     ctx.beginPath();
-    ctx.arc(ball.x, ball.y, ball.r * 0.45, 0, Math.PI * 2);
+    ctx.arc(0, 0, ball.r * 0.45, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(255,255,255,0.92)";
     ctx.fill();
     ctx.fillStyle = "#0F172A";
     ctx.font = "900 13px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(ball.numberLabel, ball.x, ball.y + 0.5);
+    ctx.fillText(ball.numberLabel, 0, 0.5);
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -111,10 +99,10 @@ export function renderBilliardsShot(
   state: BilliardsShotState,
   skin: BilliardsShotSkinConfig,
   img?: AssetImageLike,
+  particles?: ParticleSystem,
 ): void {
   ctx.clearRect(0, 0, 750, 900);
 
-  // Outer neon-edged wooden table frame
   ctx.save();
   drawRoundedRectPath(ctx, 56, 70, 638, 760, 42);
   const frameGrad = ctx.createLinearGradient(56, 70, 694, 830);
@@ -127,11 +115,15 @@ export function renderBilliardsShot(
   ctx.strokeStyle = skin.accentColor;
   ctx.stroke();
 
-  // Felt playing surface
   const tableW = TABLE_RIGHT - TABLE_LEFT;
   const tableH = TABLE_BOTTOM - TABLE_TOP;
   drawRoundedRectPath(ctx, TABLE_LEFT, TABLE_TOP, tableW, tableH, 24);
-  const feltGrad = ctx.createLinearGradient(TABLE_LEFT, TABLE_TOP, TABLE_LEFT, TABLE_BOTTOM);
+  const feltGrad = ctx.createLinearGradient(
+    TABLE_LEFT,
+    TABLE_TOP,
+    TABLE_LEFT,
+    TABLE_BOTTOM,
+  );
   feltGrad.addColorStop(0, skin.themeBgTop);
   feltGrad.addColorStop(1, "#042F2E");
   ctx.fillStyle = feltGrad;
@@ -140,7 +132,6 @@ export function renderBilliardsShot(
   ctx.strokeStyle = skin.themePrimary;
   ctx.stroke();
 
-  // Table markings: baulk line, center spot, rack spot
   ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -155,7 +146,6 @@ export function renderBilliardsShot(
   ctx.fillStyle = "rgba(255,255,255,0.22)";
   ctx.fill();
 
-  // Rail diamond sights
   ctx.fillStyle = skin.accentColor;
   const sideYs = [225, 338, 562, 675];
   for (const y of sideYs) {
@@ -172,7 +162,6 @@ export function renderBilliardsShot(
     ctx.fill();
   }
 
-  // 6 pockets
   for (const pocket of BILLIARDS_POCKETS) {
     ctx.beginPath();
     ctx.arc(pocket.x, pocket.y, pocket.r + 4, 0, Math.PI * 2);
@@ -187,15 +176,21 @@ export function renderBilliardsShot(
     ctx.stroke();
   }
 
-  // Aiming sightline & cue stick
   const cue = state.balls[0];
-  if (cue && !cue.pocketed && !state.shotInProgress && state.phase === "playing") {
+  if (
+    cue &&
+    !cue.pocketed &&
+    !state.shotInProgress &&
+    state.phase === "playing"
+  ) {
     const cos = Math.cos(state.aimAngle);
     const sin = Math.sin(state.aimAngle);
     const guideLen = state.aiming ? 210 + state.aimPower * 220 : 185;
 
     ctx.save();
-    ctx.strokeStyle = state.aiming ? skin.accentColor : "rgba(34, 211, 238, 0.55)";
+    ctx.strokeStyle = state.aiming
+      ? skin.accentColor
+      : "rgba(34, 211, 238, 0.55)";
     ctx.lineWidth = state.aiming ? 4 : 3;
     ctx.setLineDash([12, 10]);
     ctx.beginPath();
@@ -204,7 +199,6 @@ export function renderBilliardsShot(
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Cue stick behind cue ball
     const pullback = 28 + state.aimPower * 52;
     const stickStartX = cue.x - cos * pullback;
     const stickStartY = cue.y - sin * pullback;
@@ -221,15 +215,24 @@ export function renderBilliardsShot(
     ctx.strokeStyle = "#FEF3C7";
     ctx.beginPath();
     ctx.moveTo(stickStartX, stickStartY);
-    ctx.lineTo(cue.x - cos * (pullback + 16), cue.y - sin * (pullback + 16));
+    ctx.lineTo(
+      cue.x - cos * (pullback + 16),
+      cue.y - sin * (pullback + 16),
+    );
     ctx.stroke();
 
-    // Power meter bar at bottom rail
     if (state.aiming) {
       drawRoundedRectPath(ctx, 215, 842, 320, 18, 9);
       ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
       ctx.fill();
-      drawRoundedRectPath(ctx, 218, 845, Math.max(12, 314 * state.aimPower), 12, 6);
+      drawRoundedRectPath(
+        ctx,
+        218,
+        845,
+        Math.max(12, 314 * state.aimPower),
+        12,
+        6,
+      );
       const pGrad = ctx.createLinearGradient(218, 0, 532, 0);
       pGrad.addColorStop(0, skin.themePrimary);
       pGrad.addColorStop(1, skin.accentColor);
@@ -239,7 +242,6 @@ export function renderBilliardsShot(
     ctx.restore();
   }
 
-  // Pocket rings
   for (const ring of state.rings) {
     const t = 1 - ring.timer / ring.maxTimer;
     ctx.save();
@@ -252,13 +254,13 @@ export function renderBilliardsShot(
     ctx.restore();
   }
 
-  // Balls
   for (const ball of state.balls) {
     if (ball.pocketed) continue;
     drawBall(ctx, ball, skin, img);
   }
 
-  // Scratch flash
+  particles?.render(ctx);
+
   if (state.cueFlashTimer > 0) {
     ctx.save();
     ctx.globalAlpha = Math.min(0.32, state.cueFlashTimer * 0.65);
@@ -268,10 +270,12 @@ export function renderBilliardsShot(
     ctx.restore();
   }
 
-  // Floating popups
   for (const p of state.popups) {
     ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, p.timer / (p.maxTimer * 0.45)));
+    ctx.globalAlpha = Math.max(
+      0,
+      Math.min(1, p.timer / (p.maxTimer * 0.45)),
+    );
     ctx.font = "900 26px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -283,7 +287,6 @@ export function renderBilliardsShot(
     ctx.restore();
   }
 
-  // Banner
   if (state.bannerTimer > 0 && state.bannerText) {
     drawRoundedRectPath(ctx, 195, 412, 360, 72, 24);
     ctx.fillStyle = "rgba(7, 21, 28, 0.88)";
@@ -298,7 +301,6 @@ export function renderBilliardsShot(
     ctx.fillText(state.bannerText, 375, 449);
   }
 
-  // Subtle helper prompt while idle/ready-to-shoot
   if (state.phase === "playing" && !state.shotInProgress && !state.aiming) {
     ctx.fillStyle = "rgba(226, 232, 240, 0.72)";
     ctx.font = "700 20px sans-serif";

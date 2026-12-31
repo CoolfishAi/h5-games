@@ -1,4 +1,9 @@
-import type { AssetImageLike } from "@h5-games/canvas-kit";
+import {
+  drawRoundedRectPath,
+  isDrawableImage,
+  type AssetImageLike,
+  type ParticleSystem,
+} from "@h5-games/canvas-kit";
 import type { PinballDropSkinConfig } from "./manifest.js";
 import type { PinballDropSnapshot } from "./simulation.js";
 
@@ -8,28 +13,6 @@ export function resolvePinballBackdropMode(
   skin: PinballDropSkinConfig,
 ): PinballBackdropMode {
   return skin.bgImage.trim().length > 0 ? "transparent" : "gradient";
-}
-
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-): void {
-  const r = Math.min(radius, width / 2, height / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + width - r, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-  ctx.lineTo(x + width, y + height - r);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-  ctx.lineTo(x + r, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
 }
 
 function shortenLabel(label: string): string {
@@ -42,10 +25,11 @@ export interface PinballRenderArgs {
   readonly snapshot: PinballDropSnapshot;
   readonly skin: PinballDropSkinConfig;
   readonly images: ReadonlyMap<string, AssetImageLike>;
+  readonly particles?: ParticleSystem;
 }
 
 export function renderPinballDropCanvas(args: PinballRenderArgs): void {
-  const { ctx, snapshot, skin, images } = args;
+  const { ctx, snapshot, skin, images, particles } = args;
   const { logicalWidth: w, logicalHeight: h } = snapshot;
 
   ctx.clearRect(0, 0, w, h);
@@ -58,7 +42,6 @@ export function renderPinballDropCanvas(args: PinballRenderArgs): void {
     ctx.fillRect(0, 0, w, h);
   }
 
-  // Cabinet frame
   const cabX = 64;
   const cabY = 82;
   const cabW = w - 128;
@@ -75,13 +58,11 @@ export function renderPinballDropCanvas(args: PinballRenderArgs): void {
   ctx.strokeStyle = skin.accentColor;
   ctx.stroke();
 
-  // Inner neon rim
   drawRoundedRectPath(ctx, cabX + 12, cabY + 12, cabW - 24, cabH - 24, 34);
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = skin.themePrimary;
   ctx.stroke();
 
-  // Top launcher funnel
   const funnelX = w / 2;
   drawRoundedRectPath(ctx, funnelX - 72, cabY + 20, 144, 52, 24);
   ctx.fillStyle = "rgba(124, 58, 237, 0.32)";
@@ -90,7 +71,6 @@ export function renderPinballDropCanvas(args: PinballRenderArgs): void {
   ctx.strokeStyle = skin.accentColor;
   ctx.stroke();
 
-  // Animated top chase bulbs
   const bulbCount = 9;
   for (let i = 0; i < bulbCount; i += 1) {
     const bx = cabX + 46 + (i / (bulbCount - 1)) * (cabW - 92);
@@ -102,12 +82,17 @@ export function renderPinballDropCanvas(args: PinballRenderArgs): void {
     ctx.fill();
   }
 
-  // Pegs
   for (const peg of snapshot.pegs) {
     const isFlashing = peg.flashSec > 0;
     if (isFlashing) {
       ctx.beginPath();
-      ctx.arc(peg.x, peg.y, peg.radius + 10 * (peg.flashSec / 0.35), 0, Math.PI * 2);
+      ctx.arc(
+        peg.x,
+        peg.y,
+        peg.radius + 10 * (peg.flashSec / 0.35),
+        0,
+        Math.PI * 2,
+      );
       ctx.fillStyle = "rgba(250, 204, 21, 0.35)";
       ctx.fill();
     }
@@ -126,7 +111,6 @@ export function renderPinballDropCanvas(args: PinballRenderArgs): void {
     ctx.fill();
   }
 
-  // Bottom prize pockets
   for (const pocket of snapshot.pockets) {
     const isWinningTarget =
       snapshot.phase === "revealed" &&
@@ -170,15 +154,19 @@ export function renderPinballDropCanvas(args: PinballRenderArgs): void {
     );
   }
 
-  // Ball trail
   for (const pt of snapshot.trail) {
     ctx.beginPath();
-    ctx.arc(pt.x, pt.y, snapshot.ballRadius * (0.45 + pt.alpha * 0.45), 0, Math.PI * 2);
+    ctx.arc(
+      pt.x,
+      pt.y,
+      snapshot.ballRadius * (0.45 + pt.alpha * 0.45),
+      0,
+      Math.PI * 2,
+    );
     ctx.fillStyle = `rgba(250, 204, 21, ${(pt.alpha * 0.38).toFixed(3)})`;
     ctx.fill();
   }
 
-  // Sparks
   for (const spark of snapshot.sparks) {
     const life = 1 - spark.ageSec / spark.maxAgeSec;
     ctx.beginPath();
@@ -189,7 +177,8 @@ export function renderPinballDropCanvas(args: PinballRenderArgs): void {
   }
   ctx.globalAlpha = 1;
 
-  // Pinball orb
+  particles?.render(ctx);
+
   const idleBobY =
     snapshot.phase === "idle" ? Math.sin(snapshot.clockSec * 3.6) * 5 : 0;
   const bx = snapshot.ballX;
@@ -197,25 +186,25 @@ export function renderPinballDropCanvas(args: PinballRenderArgs): void {
   const br = snapshot.ballRadius;
   const ballImg = images.get("ballImage");
 
-  if (
-    ballImg &&
-    (ballImg.naturalWidth ?? 0) > 0 &&
-    (ballImg.naturalHeight ?? 0) > 0
-  ) {
-    ctx.drawImage(ballImg as CanvasImageSource, bx - br, by - br, br * 2, br * 2);
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.rotate(snapshot.ballAngle);
+  if (isDrawableImage(ballImg)) {
+    ctx.drawImage(ballImg, -br, -br, br * 2, br * 2);
   } else {
-    const orbGrad = ctx.createRadialGradient(bx - 7, by - 7, 3, bx, by, br);
+    const orbGrad = ctx.createRadialGradient(-7, -7, 3, 0, 0, br);
     orbGrad.addColorStop(0, "#FEF08A");
     orbGrad.addColorStop(0.5, "#E11D48");
     orbGrad.addColorStop(1, "#881337");
     ctx.beginPath();
-    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.arc(0, 0, br, 0, Math.PI * 2);
     ctx.fillStyle = orbGrad;
     ctx.fill();
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = "#FDE047";
     ctx.stroke();
   }
+  ctx.restore();
 
   ctx.restore();
 }
