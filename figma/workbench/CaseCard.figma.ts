@@ -2,9 +2,6 @@
 // source=apps/h5-player/src/components/CustomerCasesPage.tsx
 // component=CustomerCasesPage
 import figma from 'figma'
-const instance = figma.selectedInstance
-
-void instance
 
 export default {
   example: figma.code`<CustomerCasesPage onSelectActivity={handleOpenActivity} />`,

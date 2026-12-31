@@ -10,10 +10,18 @@ const status = instance.getEnum('Status', {
   Error: 'error',
 })
 
-void status
+const statusNote =
+  status === 'success'
+    ? 'Verification succeeded: displays redeemed prize summary'
+    : status === 'error'
+      ? 'Verification failed: displays invalid/already-redeemed error alert'
+      : 'Idle verification form awaiting redeem code and admin key'
 
 export default {
-  example: figma.code`<RedeemVerifyDesk api={api} />`,
+  example: figma.code`
+    {/* ${statusNote} */}
+    <RedeemVerifyDesk api={api} />
+  `,
   imports: ['import { RedeemVerifyDesk } from "./components/RedeemVerifyDesk"'],
   id: 'cf-redeem-verify-panel',
   metadata: {

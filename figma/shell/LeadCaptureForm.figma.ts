@@ -10,10 +10,16 @@ const state = instance.getEnum('State', {
   Submitting: 'submitting',
 })
 
-void state
+const stateNote =
+  state === 'validation_error'
+    ? 'Validation error state highlighting missing or invalid contact fields'
+    : state === 'submitting'
+      ? 'Submitting state with disabled submit button while awaiting API response'
+      : 'Default lead capture state awaiting participant contact details'
 
 export default {
   example: figma.code`
+    {/* ${stateNote} */}
     <LeadCaptureForm
       recordId={record.recordId}
       prizeName={record.prizeName}

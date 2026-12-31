@@ -2,9 +2,6 @@
 // source=apps/h5-player/src/components/SiteChrome.tsx
 // component=SiteFooter
 import figma from 'figma'
-const instance = figma.selectedInstance
-
-void instance
 
 export default {
   example: figma.code`<SiteFooter onNavigate={navigateTo} />`,

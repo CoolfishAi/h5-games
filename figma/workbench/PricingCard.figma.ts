@@ -9,10 +9,16 @@ const tier = instance.getEnum('Tier', {
   Featured: 'featured',
 })
 
-void tier
+const tierNote =
+  tier === 'featured'
+    ? 'Featured pricing tier with highlighted badge and primary CTA'
+    : 'Standard pricing tier card'
 
 export default {
-  example: figma.code`<PricingPage onNavigate={navigateTo} />`,
+  example: figma.code`
+    {/* ${tierNote} */}
+    <PricingPage onNavigate={navigateTo} />
+  `,
   imports: ['import { PricingPage } from "./components/PricingPage"'],
   id: 'cf-pricing-card',
   metadata: {

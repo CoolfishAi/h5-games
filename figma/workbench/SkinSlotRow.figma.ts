@@ -10,6 +10,8 @@ const slotKey =
   slotKeyNode && slotKeyNode.type === 'TEXT' ? slotKeyNode.textContent : 'themePrimary'
 const hexValue =
   hexValueNode && hexValueNode.type === 'TEXT' ? hexValueNode.textContent : '#E11D48'
+const safeSlotKey = JSON.stringify(slotKey)
+const safeHexValue = JSON.stringify(hexValue)
 
 export default {
   example: figma.code`
@@ -17,7 +19,7 @@ export default {
       open={skinDrawerOpen}
       activityId={selectedActivityId}
       manifest={activeManifest}
-      currentSkin={{ ${slotKey}: "${hexValue}" }}
+      currentSkin={{ ${safeSlotKey}: ${safeHexValue} }}
       initialSkin={defaultSkinsByActivity[selectedActivityId]}
       onClose={() => setSkinDrawerOpen(false)}
     />
