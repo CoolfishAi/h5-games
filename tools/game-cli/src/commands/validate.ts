@@ -11,7 +11,12 @@ import {
   LEGACY_SKIN_KEYS,
   runArchitectureBoundaryChecks,
 } from "../boundary-checks.js";
-import { pathExists, resolveRepoRoot, toPosixRelative } from "../fs-utils.js";
+import {
+  mapWithConcurrency,
+  pathExists,
+  resolveRepoRoot,
+  toPosixRelative,
+} from "../fs-utils.js";
 import {
   discoverEngineManifests,
   isValidHexColor,
@@ -138,10 +143,24 @@ function validateManifestIntegrity(params: {
   return { loadedByEngineId, errors };
 }
 
+function cachedPathExists(
+  targetPath: string,
+  cache: Map<string, Promise<boolean>>,
+): Promise<boolean> {
+  const existing = cache.get(targetPath);
+  if (existing !== undefined) {
+    return existing;
+  }
+  const pending = pathExists(targetPath);
+  cache.set(targetPath, pending);
+  return pending;
+}
+
 async function checkLocalAssetPath(params: {
   readonly root: string;
   readonly templateFilePath: string;
   readonly rawUrl: string;
+  readonly assetExistsCache: Map<string, Promise<boolean>>;
 }): Promise<boolean> {
   const trimmed = params.rawUrl.trim();
   if (trimmed.startsWith("/assets/")) {
@@ -154,7 +173,8 @@ async function checkLocalAssetPath(params: {
     );
     const rootCandidate = path.join(params.root, trimmed.slice(1));
     return (
-      (await pathExists(publicCandidate)) || (await pathExists(rootCandidate))
+      (await cachedPathExists(publicCandidate, params.assetExistsCache)) ||
+      (await cachedPathExists(rootCandidate, params.assetExistsCache))
     );
   }
 
@@ -163,7 +183,7 @@ async function checkLocalAssetPath(params: {
       path.dirname(params.templateFilePath),
       trimmed,
     );
-    return pathExists(relativeCandidate);
+    return cachedPathExists(relativeCandidate, params.assetExistsCache);
   }
 
   return true;
@@ -173,6 +193,7 @@ async function validateSingleTemplate(params: {
   readonly root: string;
   readonly templateFilePath: string;
   readonly loadedByEngineId: ReadonlyMap<string, LoadedEngineManifest>;
+  readonly assetExistsCache: Map<string, Promise<boolean>>;
 }): Promise<{
   readonly errors: readonly ValidationIssue<ValidationErrorCode>[];
   readonly warnings: readonly ValidationIssue<ValidationWarningCode>[];
@@ -333,6 +354,7 @@ async function validateSingleTemplate(params: {
           root: params.root,
           templateFilePath: params.templateFilePath,
           rawUrl: trimmed,
+          assetExistsCache: params.assetExistsCache,
         });
         if (!exists) {
           warnings.push({
@@ -984,13 +1006,20 @@ export async function runValidate(
       .map((entry) => path.join(templatesDir, entry.name))
       .sort((a, b) => a.localeCompare(b));
 
-    for (const templateFilePath of templateFiles) {
-      templatesChecked += 1;
-      const templateResult = await validateSingleTemplate({
-        root,
-        templateFilePath,
-        loadedByEngineId: integrity.loadedByEngineId,
-      });
+    const assetExistsCache = new Map<string, Promise<boolean>>();
+    const templateResults = await mapWithConcurrency(
+      templateFiles,
+      16,
+      (templateFilePath) =>
+        validateSingleTemplate({
+          root,
+          templateFilePath,
+          loadedByEngineId: integrity.loadedByEngineId,
+          assetExistsCache,
+        }),
+    );
+    templatesChecked = templateFiles.length;
+    for (const templateResult of templateResults) {
       errors.push(...templateResult.errors);
       warnings.push(...templateResult.warnings);
     }

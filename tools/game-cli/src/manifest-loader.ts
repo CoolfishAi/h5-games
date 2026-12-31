@@ -10,7 +10,12 @@ import {
   GameEngineManifestSchema,
   type GameEngineManifest,
 } from "@h5-games/contract";
-import { pathExists, toPosixRelative } from "./fs-utils.js";
+import {
+  isEnoentError,
+  mapWithConcurrency,
+  pathExists,
+  toPosixRelative,
+} from "./fs-utils.js";
 import type { ValidationErrorCode, ValidationIssue } from "./types.js";
 
 export const HEX_COLOR_PATTERN =
@@ -314,23 +319,22 @@ export async function loadManifestFromFile(params: {
 }): Promise<ManifestLoadResult> {
   const displayFile = toPosixRelative(params.root, params.manifestPath);
 
-  if (!(await pathExists(params.manifestPath))) {
-    return {
-      ok: false,
-      issues: [
-        {
-          code: "MANIFEST_MISSING",
-          file: displayFile,
-          message: `Engine directory "${params.dirName}" is missing src/manifest.ts`,
-        },
-      ],
-    };
-  }
-
   let sourceText: string;
   try {
     sourceText = await readFile(params.manifestPath, "utf8");
   } catch (error) {
+    if (isEnoentError(error)) {
+      return {
+        ok: false,
+        issues: [
+          {
+            code: "MANIFEST_MISSING",
+            file: displayFile,
+            message: `Engine directory "${params.dirName}" is missing src/manifest.ts`,
+          },
+        ],
+      };
+    }
     return {
       ok: false,
       issues: [
@@ -434,16 +438,21 @@ export async function discoverEngineManifests(
     .map((entry) => entry.name)
     .sort((a, b) => a.localeCompare(b));
 
+  const loadedResults = await mapWithConcurrency(
+    gameDirs,
+    16,
+    (dirName) =>
+      loadManifestFromFile({
+        root,
+        dirName,
+        manifestPath: path.join(gamesDir, dirName, "src", "manifest.ts"),
+      }),
+  );
+
   const manifests: LoadedEngineManifest[] = [];
   const errors: ValidationIssue<ValidationErrorCode>[] = [];
 
-  for (const dirName of gameDirs) {
-    const manifestPath = path.join(gamesDir, dirName, "src", "manifest.ts");
-    const result = await loadManifestFromFile({
-      root,
-      dirName,
-      manifestPath,
-    });
+  for (const result of loadedResults) {
     if (result.ok) {
       manifests.push(result.loaded);
     } else {

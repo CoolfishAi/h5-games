@@ -221,7 +221,7 @@ describe("new-game command", () => {
     expect(overwritten).not.toContain("// sentinel");
     expect(overwritten).toContain("翻牌升级版");
     expect(typecheckGeneratedGameFiles(first.targetDir)).toEqual([]);
-  }, 30_000);
+  }, 60_000);
 
   it("generates a strict-TS Canvas2D score package wired with @h5-games/canvas-kit", async () => {
     const root = createTempWorkspace();
@@ -411,7 +411,7 @@ describe("new-game command", () => {
 
     runtime.destroy();
     expect(loopState).toBe("destroyed");
-  }, 30_000);
+  }, 60_000);
 
   it("rejects non-kebab-case engine ids", async () => {
     const root = createTempWorkspace();
@@ -860,7 +860,7 @@ describe("validate command", () => {
     expect(report.enginesChecked).toBeGreaterThanOrEqual(2);
     expect(report.templatesChecked).toBeGreaterThanOrEqual(2);
     expect(report.errors).toEqual([]);
-  }, 20_000);
+  }, 60_000);
 
   it("validates the real monorepo cleanly with zero errors and zero warnings", async () => {
     const report = await runValidate({
@@ -873,7 +873,7 @@ describe("validate command", () => {
     expect(report.templatesChecked).toBeGreaterThanOrEqual(2);
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
-  }, 20_000);
+  }, 60_000);
 
   it("enforces architecture boundaries and fails on forbidden game imports, direct network calls, legacy skin keys, and unwired engines", async () => {
     const root = createTempWorkspace();

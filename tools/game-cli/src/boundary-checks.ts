@@ -2,7 +2,11 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import ts from "typescript";
 import { z, type GameEngineTier } from "@h5-games/contract";
-import { pathExists, toPosixRelative } from "./fs-utils.js";
+import {
+  mapWithConcurrency,
+  pathExists,
+  toPosixRelative,
+} from "./fs-utils.js";
 import type { LoadedEngineManifest } from "./manifest-loader.js";
 import type { ValidationErrorCode, ValidationIssue } from "./types.js";
 
@@ -549,58 +553,99 @@ export async function runArchitectureBoundaryChecks(params: {
 }): Promise<readonly ValidationIssue<ValidationErrorCode>[]> {
   const errors: ValidationIssue<ValidationErrorCode>[] = [];
 
-  for (const loaded of params.manifests) {
-    const tier: GameEngineTier = loaded.manifest.tier ?? "standard";
-    const gameSrcDir = path.join(
-      params.root,
-      "packages",
-      "games",
-      loaded.dirName,
-      "src",
-    );
-    const tsFiles = await collectTsFilesRecursive(gameSrcDir);
-    for (const filePath of tsFiles) {
-      const sourceText = await readFile(filePath, "utf8");
-      const sourceFile = ts.createSourceFile(
-        filePath,
-        sourceText,
-        ts.ScriptTarget.ES2022,
-        false,
-        filePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  const gameFileBatches = await mapWithConcurrency(
+    params.manifests,
+    16,
+    async (loaded) => {
+      const tier: GameEngineTier = loaded.manifest.tier ?? "standard";
+      const gameSrcDir = path.join(
+        params.root,
+        "packages",
+        "games",
+        loaded.dirName,
+        "src",
       );
-      const file = toPosixRelative(params.root, filePath);
-      inspectGameSourceFile({
-        file,
+      const tsFiles = await collectTsFilesRecursive(gameSrcDir);
+      return { tier, gameSrcDir, tsFiles };
+    },
+  );
+
+  interface GameSourceTask {
+    readonly tier: GameEngineTier;
+    readonly gameSrcDir: string;
+    readonly filePath: string;
+  }
+
+  const gameTasks: GameSourceTask[] = [];
+  for (const batch of gameFileBatches) {
+    for (const filePath of batch.tsFiles) {
+      gameTasks.push({
+        tier: batch.tier,
+        gameSrcDir: batch.gameSrcDir,
         filePath,
-        gameSrcDir,
-        root: params.root,
-        tier,
-        sourceFile,
-        errors,
       });
-      inspectLegacySkinUsage({ file, sourceFile, errors });
-      inspectApplySkinBehavior({ file, sourceFile, errors });
     }
+  }
+
+  const loadedGameSources = await mapWithConcurrency(
+    gameTasks,
+    24,
+    async (task) => ({
+      ...task,
+      sourceText: await readFile(task.filePath, "utf8"),
+    }),
+  );
+
+  for (const item of loadedGameSources) {
+    const sourceFile = ts.createSourceFile(
+      item.filePath,
+      item.sourceText,
+      ts.ScriptTarget.ES2022,
+      false,
+      item.filePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    );
+    const file = toPosixRelative(params.root, item.filePath);
+    inspectGameSourceFile({
+      file,
+      filePath: item.filePath,
+      gameSrcDir: item.gameSrcDir,
+      root: params.root,
+      tier: item.tier,
+      sourceFile,
+      errors,
+    });
+    inspectLegacySkinUsage({ file, sourceFile, errors });
+    inspectApplySkinBehavior({ file, sourceFile, errors });
   }
 
   const extraSkinScanDirs = [
     path.join(params.root, "packages", "shell", "src"),
     path.join(params.root, "apps", "h5-player", "src"),
   ];
-  for (const scanDir of extraSkinScanDirs) {
-    const tsFiles = await collectTsFilesRecursive(scanDir);
-    for (const filePath of tsFiles) {
-      const sourceText = await readFile(filePath, "utf8");
-      const sourceFile = ts.createSourceFile(
-        filePath,
-        sourceText,
-        ts.ScriptTarget.ES2022,
-        false,
-        filePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-      );
-      const file = toPosixRelative(params.root, filePath);
-      inspectLegacySkinUsage({ file, sourceFile, errors });
-    }
+  const extraFileBatches = await mapWithConcurrency(
+    extraSkinScanDirs,
+    extraSkinScanDirs.length,
+    (scanDir) => collectTsFilesRecursive(scanDir),
+  );
+  const extraFiles = extraFileBatches.flat();
+  const loadedExtraSources = await mapWithConcurrency(
+    extraFiles,
+    24,
+    async (filePath) => ({
+      filePath,
+      sourceText: await readFile(filePath, "utf8"),
+    }),
+  );
+  for (const item of loadedExtraSources) {
+    const sourceFile = ts.createSourceFile(
+      item.filePath,
+      item.sourceText,
+      ts.ScriptTarget.ES2022,
+      false,
+      item.filePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    );
+    const file = toPosixRelative(params.root, item.filePath);
+    inspectLegacySkinUsage({ file, sourceFile, errors });
   }
 
   await checkPlayerEngineWiring({
