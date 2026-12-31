@@ -70,7 +70,7 @@ export class TetrisDropController {
   }
 
   move(dx: number): void {
-    if (this.phase === "playing") {
+    if (this.timer.syncClock()) {
       this.col = Math.max(0, Math.min(COLS - 1, this.col + dx));
       this.onSfx?.("tick");
       this.onUi?.();
@@ -78,7 +78,7 @@ export class TetrisDropController {
   }
 
   drop(): void {
-    if (this.phase !== "playing") {
+    if (!this.timer.syncClock()) {
       return;
     }
     let r = ROWS - 1;

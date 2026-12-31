@@ -70,7 +70,7 @@ export class StopWatchController {
   }
 
   hit(): number {
-    if (this.phase !== "playing") {
+    if (!this.timer.syncClock()) {
       return 0;
     }
     const diff = Math.abs(this.currentMs - this.targetMs);

@@ -76,7 +76,7 @@ export class TrashSortController {
   }
 
   sort(bin: number): boolean {
-    if (this.phase !== "playing") {
+    if (!this.timer.syncClock()) {
       return false;
     }
     const ok = this.cur().bin === bin;
@@ -85,7 +85,7 @@ export class TrashSortController {
       this.timer.addScore(20 + Math.min(10, (nextCombo - 1) * 5), nextCombo);
       this.onSfx?.("catch");
     } else {
-      this.timer.resetCombo();
+      this.timer.resetCombo({ emit: true });
       this.onSfx?.("lose");
     }
     this.idx += 1;

@@ -69,7 +69,7 @@ export class EmojiEquationController {
   }
 
   answer(val: number): boolean {
-    if (this.phase !== "playing") {
+    if (!this.timer.syncClock()) {
       return false;
     }
     const ok = val === this.cur().ans;
@@ -78,7 +78,7 @@ export class EmojiEquationController {
       this.timer.addScore(20 + Math.min(10, (nextCombo - 1) * 5), nextCombo);
       this.onSfx?.("catch");
     } else {
-      this.timer.resetCombo();
+      this.timer.resetCombo({ emit: true });
       this.onSfx?.("lose");
     }
     this.idx += 1;

@@ -58,12 +58,12 @@ export class MinesSweepController {
   }
 
   open(idx: number): boolean {
-    if (this.phase !== "playing" || this.opened.has(idx)) {
+    if (!this.timer.syncClock() || this.opened.has(idx)) {
       return false;
     }
     this.opened.add(idx);
     if (this.mines.has(idx)) {
-      this.timer.resetCombo();
+      this.timer.resetCombo({ emit: true });
       this.onSfx?.("bomb");
       this.onUi?.();
       return false;

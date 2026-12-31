@@ -34,9 +34,11 @@ export class FlagQuizController {
     onEmit: (e: GameEvent) => void,
     private readonly onUi?: () => void,
     private readonly onSfx?: (kind: "catch" | "lose") => void,
+    now?: () => number,
   ) {
     this.timer = createScoreTimer({
       durationSec: durSec,
+      ...(now ? { now } : {}),
       onEmit,
       onTick: () => this.onUi?.(),
     });
@@ -69,7 +71,7 @@ export class FlagQuizController {
   }
 
   pick(ans: string): boolean {
-    if (this.phase !== "playing") {
+    if (!this.timer.syncClock()) {
       return false;
     }
     const ok = ans === this.cur().ans;
@@ -78,7 +80,7 @@ export class FlagQuizController {
       this.timer.addScore(20 + Math.min(10, (nextCombo - 1) * 5), nextCombo);
       this.onSfx?.("catch");
     } else {
-      this.timer.resetCombo();
+      this.timer.resetCombo({ emit: true });
       this.onSfx?.("lose");
     }
     this.idx += 1;

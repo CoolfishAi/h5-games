@@ -71,7 +71,7 @@ export class WaterSortController {
   }
 
   tap(idx: number): boolean {
-    if (this.phase !== "playing") {
+    if (!this.timer.syncClock()) {
       return false;
     }
     if (this.selected === null) {
@@ -104,7 +104,7 @@ export class WaterSortController {
       return true;
     }
     this.selected = null;
-    this.timer.resetCombo();
+    this.timer.resetCombo({ emit: true });
     this.onSfx?.("lose");
     this.onUi?.();
     return false;

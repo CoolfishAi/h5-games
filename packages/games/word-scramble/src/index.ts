@@ -72,7 +72,7 @@ export class WordScrambleController {
   }
 
   pick(ch: string): boolean {
-    if (this.phase !== "playing") {
+    if (!this.timer.syncClock()) {
       return false;
     }
     const word = this.current();
@@ -89,7 +89,7 @@ export class WordScrambleController {
       this.onUi?.();
       return true;
     }
-    this.timer.resetCombo();
+    this.timer.resetCombo({ emit: true });
     this.onSfx?.("lose");
     this.onUi?.();
     return false;

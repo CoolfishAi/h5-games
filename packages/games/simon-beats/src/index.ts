@@ -59,7 +59,7 @@ export class SimonBeatsController {
   }
 
   press(idx: number): boolean {
-    if (this.phase !== "playing") {
+    if (!this.timer.syncClock()) {
       return false;
     }
     if (this.seq[this.inputIdx] === idx) {
@@ -77,7 +77,7 @@ export class SimonBeatsController {
       this.onUi?.();
       return true;
     }
-    this.timer.resetCombo();
+    this.timer.resetCombo({ emit: true });
     this.inputIdx = 0;
     this.onSfx?.("lose");
     this.onUi?.();

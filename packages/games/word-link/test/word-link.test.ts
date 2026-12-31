@@ -323,6 +323,7 @@ describe("word-link Chinese poetry DOM puzzle engine", () => {
       vi.advanceTimersByTime(100);
       expect(ctrl2.phase).toBe("playing");
       expect(ctrl2.elapsedMs).toBe(5000);
+      ctrl2.destroy();
 
       // Post-deadline input before next interval callback must expire cleanly with 0 extra points
       const ctrlLate = new WordLinkController(10, () => {}, undefined, 202619, () => wallMs);
@@ -334,14 +335,20 @@ describe("word-link Chinese poetry DOM puzzle engine", () => {
       expect(ctrlLate.score).toBe(0);
       ctrlLate.destroy();
 
-      // Destroy while paused must permanently prevent resume() timer resurrection
-      ctrl2.pause();
-      ctrl2.destroy();
-      const countBeforeStale = ev2.length;
-      ctrl2.resume();
+      // Destroy while paused (from a genuinely active controller) must permanently prevent resume() timer resurrection
+      const pausedEv: GameEvent[] = [];
+      const ctrlPaused = new WordLinkController(10, (e) => pausedEv.push(e), undefined, 202619, () => wallMs);
+      ctrlPaused.start();
+      wallMs += 2000;
+      ctrlPaused.pause();
+      expect(ctrlPaused.phase).toBe("paused");
+      expect(ctrlPaused.elapsedMs).toBe(2000);
+      ctrlPaused.destroy();
+      const countBeforeStale = pausedEv.length;
+      ctrlPaused.resume();
       wallMs += 20_000;
       vi.advanceTimersByTime(1000);
-      expect(ev2.length).toBe(countBeforeStale);
+      expect(pausedEv.length).toBe(countBeforeStale);
     } finally {
       vi.useRealTimers();
     }

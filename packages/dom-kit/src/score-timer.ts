@@ -14,6 +14,7 @@ export interface ScoreTimerSnapshot {
 
 export interface DomScoreTimerOptions {
   readonly durationSec: number;
+  readonly minDurationMs?: number;
   readonly tickIntervalMs?: number;
   readonly progressEmitIntervalMs?: number;
   readonly maxScore?: number;
@@ -21,8 +22,10 @@ export interface DomScoreTimerOptions {
   readonly onEmit: (event: GameEvent) => void;
   readonly onTick?: (snapshot: ScoreTimerSnapshot, deltaMs: number) => void;
   readonly onFinish?: (snapshot: ScoreTimerSnapshot) => void;
+  readonly getFinishMetrics?: () => Readonly<Record<string, number>> | undefined;
 }
 
+const DEFAULT_MIN_DURATION_MS = 1000;
 const DEFAULT_TICK_MS = 100;
 const DEFAULT_PROGRESS_EMIT_MS = 200;
 const DEFAULT_MAX_SCORE = 2000;
@@ -36,6 +39,7 @@ export class DomScoreTimer {
   private readonly onEmit: (event: GameEvent) => void;
   private readonly onTick?: (snapshot: ScoreTimerSnapshot, deltaMs: number) => void;
   private readonly onFinish?: (snapshot: ScoreTimerSnapshot) => void;
+  private readonly getFinishMetrics?: () => Readonly<Record<string, number>> | undefined;
 
   private phase: ScoreTimerPhase = "idle";
   private score = 0;
@@ -47,7 +51,11 @@ export class DomScoreTimer {
   private destroyed = false;
 
   constructor(options: DomScoreTimerOptions) {
-    this.totalMs = Math.max(1000, Math.round(options.durationSec * 1000));
+    const minDurationMs = Math.max(
+      1,
+      Math.round(options.minDurationMs ?? DEFAULT_MIN_DURATION_MS),
+    );
+    this.totalMs = Math.max(minDurationMs, Math.round(options.durationSec * 1000));
     this.tickIntervalMs = Math.max(16, Math.round(options.tickIntervalMs ?? DEFAULT_TICK_MS));
     this.progressEmitIntervalMs = Math.max(
       this.tickIntervalMs,
@@ -58,6 +66,7 @@ export class DomScoreTimer {
     this.onEmit = options.onEmit;
     this.onTick = options.onTick;
     this.onFinish = options.onFinish;
+    this.getFinishMetrics = options.getFinishMetrics;
   }
 
   getSnapshot(): ScoreTimerSnapshot {
@@ -118,6 +127,9 @@ export class DomScoreTimer {
 
   reset(): void {
     this.stopInterval();
+    if (this.destroyed) {
+      return;
+    }
     this.phase = "idle";
     this.score = 0;
     this.combo = 0;
@@ -135,8 +147,50 @@ export class DomScoreTimer {
     this.stopInterval();
   }
 
-  addScore(delta: number, nextCombo?: number): number {
+  syncClock(): boolean {
     this.syncWallClock();
+    return !this.destroyed && this.phase === "playing";
+  }
+
+  expireIfPastDeadline(): boolean {
+    if (this.destroyed || this.phase !== "playing") {
+      return false;
+    }
+    if (this.lastIntervalWallMs !== null) {
+      const currentWallMs = this.now();
+      const wallDeltaMs = currentWallMs - this.lastIntervalWallMs;
+      if (
+        Number.isFinite(wallDeltaMs) &&
+        wallDeltaMs > 0 &&
+        this.elapsedMs + wallDeltaMs >= this.totalMs
+      ) {
+        this.lastIntervalWallMs = currentWallMs;
+        this.tick(wallDeltaMs);
+      }
+    }
+    return !this.destroyed && this.phase === "playing";
+  }
+
+  setScore(nextScore: number, nextCombo?: number): void {
+    if (this.destroyed || !Number.isFinite(nextScore)) {
+      return;
+    }
+    this.score = Math.max(0, Math.min(this.maxScore, Math.round(nextScore)));
+    if (nextCombo !== undefined && Number.isFinite(nextCombo)) {
+      this.combo = Math.max(0, Math.floor(nextCombo));
+    }
+  }
+
+  addScore(
+    delta: number,
+    nextCombo?: number,
+    options?: { readonly syncClock?: boolean },
+  ): number {
+    if (options?.syncClock === false) {
+      this.expireIfPastDeadline();
+    } else {
+      this.syncWallClock();
+    }
     if (this.destroyed || this.phase !== "playing" || !Number.isFinite(delta)) {
       return 0;
     }
@@ -159,12 +213,29 @@ export class DomScoreTimer {
     return applied;
   }
 
-  resetCombo(): void {
-    this.syncWallClock();
-    if (this.phase !== "playing") {
-      return;
+  resetCombo(options?: {
+    readonly emit?: boolean;
+    readonly syncClock?: boolean;
+  }): boolean {
+    if (options?.syncClock === false) {
+      this.expireIfPastDeadline();
+    } else {
+      this.syncWallClock();
     }
+    if (this.destroyed || this.phase !== "playing") {
+      return false;
+    }
+    const hadCombo = this.combo > 0;
     this.combo = 0;
+    if (options?.emit && hadCombo) {
+      this.onEmit({
+        kind: "score",
+        score: this.score,
+        delta: 0,
+        combo: 0,
+      });
+    }
+    return true;
   }
 
   tick(deltaMs: number): void {
@@ -225,6 +296,7 @@ export class DomScoreTimer {
     this.stopInterval();
     this.phase = "ended";
     const snap = this.getSnapshot();
+    const resolvedMetrics = metrics ?? this.getFinishMetrics?.();
     this.onEmit({
       kind: "progress",
       remainingMs: snap.remainingMs,
@@ -235,7 +307,7 @@ export class DomScoreTimer {
       kind: "finish",
       score: this.score,
       durationMs: snap.elapsedMs,
-      ...(metrics ? { metrics } : {}),
+      ...(resolvedMetrics ? { metrics: resolvedMetrics } : {}),
     });
     this.onTick?.(snap, deltaMs);
     this.onFinish?.(snap);

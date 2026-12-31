@@ -219,6 +219,55 @@ describe("DomScoreTimer", () => {
       vi.useRealTimers();
     }
   });
+
+  it("supports syncClock, expireIfPastDeadline, resetCombo emit, and getFinishMetrics", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 50_000;
+      const events: GameEvent[] = [];
+      let ticks = 0;
+      const timer = createScoreTimer({
+        durationSec: 10,
+        tickIntervalMs: 50,
+        now: () => wallMs,
+        onEmit: (e) => events.push(e),
+        onTick: (_snap, dt) => {
+          if (dt > 0) ticks += 1;
+        },
+        getFinishMetrics: () => ({ answered: 3 }),
+      });
+
+      timer.start();
+      expect(timer.addScore(20, 2, { syncClock: false })).toBe(20);
+      wallMs += 10;
+      // expireIfPastDeadline must not fire onTick before the deadline
+      expect(timer.expireIfPastDeadline()).toBe(true);
+      expect(ticks).toBe(0);
+
+      expect(timer.resetCombo({ emit: true, syncClock: false })).toBe(true);
+      expect(events[events.length - 1]).toEqual({
+        kind: "score",
+        score: 20,
+        delta: 0,
+        combo: 0,
+      });
+
+      wallMs += 10_000;
+      expect(timer.syncClock()).toBe(false);
+      expect(timer.getSnapshot().phase).toBe("ended");
+      expect(events.filter((e) => e.kind === "finish")).toEqual([
+        {
+          kind: "finish",
+          score: 20,
+          durationMs: 10_000,
+          metrics: { answered: 3 },
+        },
+      ]);
+      timer.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("skin-dom helpers", () => {

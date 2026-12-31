@@ -65,7 +65,7 @@ export class CupShuffleController {
   }
 
   pick(idx: number): boolean {
-    if (this.phase !== "playing") {
+    if (!this.timer.syncClock()) {
       return false;
     }
     const hit = idx === this.ballIdx;

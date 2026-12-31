@@ -216,10 +216,15 @@ describe("cake-decor DOM score engine", () => {
       const events: GameEvent[] = [];
       const ctrl = new CakeDecorController(10, (e) => events.push(e), undefined, () => wallMs);
       ctrl.start();
-      ctrl.nozzleIndex = ctrl.currentOrder.targetIndices[0]!;
+      const targetSlot = ctrl.currentOrder.targetIndices[1]!;
+      const untouchedSlot = ctrl.currentOrder.targetIndices[0]!;
+      expect(targetSlot).not.toBe(0);
+      ctrl.nozzleIndex = targetSlot;
       // +1ms wall advance before click must preserve manual nozzleIndex without mid-click snap
       wallMs += 1;
       expect(ctrl.pipeCurrentSlot()).toBe("placed");
+      expect(ctrl.slots[targetSlot]?.topping).not.toBeNull();
+      expect(ctrl.slots[untouchedSlot]?.topping).toBeNull();
       expect(ctrl.pipeCurrentSlot()).toBe("duplicate");
       expect(events[events.length - 1]).toEqual({ kind: "score", score: ctrl.score, delta: 0, combo: 0 });
 
@@ -241,25 +246,32 @@ describe("cake-decor DOM score engine", () => {
       vi.advanceTimersByTime(40);
       expect(ctrl.phase).toBe("playing");
       expect(ctrl.elapsedMs).toBe(6000);
+      ctrl.destroy();
 
       // Post-deadline input before interval callback expires immediately without adding score
       const ctrlLate = new CakeDecorController(10, () => {}, undefined, () => wallMs);
       ctrlLate.start();
       wallMs += 10_001;
-      ctrlLate.nozzleIndex = ctrlLate.currentOrder.targetIndices[0]!;
+      ctrlLate.nozzleIndex = ctrlLate.currentOrder.targetIndices[1]!;
       expect(ctrlLate.pipeCurrentSlot()).toBe("ignored");
       expect(ctrlLate.phase).toBe("ended");
       expect(ctrlLate.score).toBe(0);
       ctrlLate.destroy();
 
-      // Destroy while paused must permanently prevent resume() timer resurrection
-      ctrl.pause();
-      ctrl.destroy();
-      const countBeforeStale = events.length;
-      ctrl.resume();
+      // Destroy while paused (from a genuinely active controller) must permanently prevent resume() timer resurrection
+      const pausedEvents: GameEvent[] = [];
+      const ctrlPaused = new CakeDecorController(10, (e) => pausedEvents.push(e), undefined, () => wallMs);
+      ctrlPaused.start();
+      wallMs += 2000;
+      ctrlPaused.pause();
+      expect(ctrlPaused.phase).toBe("paused");
+      expect(ctrlPaused.elapsedMs).toBe(2000);
+      ctrlPaused.destroy();
+      const countBeforeStale = pausedEvents.length;
+      ctrlPaused.resume();
       wallMs += 20_000;
       vi.advanceTimersByTime(400);
-      expect(events.length).toBe(countBeforeStale);
+      expect(pausedEvents.length).toBe(countBeforeStale);
     } finally {
       vi.useRealTimers();
     }
