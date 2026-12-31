@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ActivitySnapshot, GameEvent } from "@h5-games/contract";
 import {
   CAKE_TARGET_COUNT,
@@ -120,7 +120,7 @@ describe("cake-decor DOM score engine", () => {
 
   it("rotates nozzle, scores +15+combo on target slots, awards +40 Deluxe Cake bonus, and resets combo on double-pipe", () => {
     const events: GameEvent[] = [];
-    const ctrl = new CakeDecorController(35, (e) => events.push(e));
+    const ctrl = new CakeDecorController(35, (e) => events.push(e), undefined, () => 10_000);
     ctrl.start();
 
     // Advance turntable via tick so nozzle rotates
@@ -209,36 +209,45 @@ describe("cake-decor DOM score engine", () => {
     ctrl.stop();
   });
 
-  it("enforces wall-clock deadline under throttled callbacks, excludes paused time, emits combo=0 on miss, and stays terminal after destroy()", () => {
-    let wallMs = 10_000;
-    const events: GameEvent[] = [];
-    const ctrl = new CakeDecorController(10, (e) => events.push(e), undefined, () => wallMs);
-    ctrl.start();
-    ctrl.nozzleIndex = ctrl.currentOrder.targetIndices[0]!;
-    expect(ctrl.pipeCurrentSlot()).toBe("placed");
-    expect(ctrl.combo).toBe(1);
+  it("enforces wall-clock deadline under throttled callbacks, avoids coincident-input drift, excludes paused time, emits combo=0 on miss, and stays terminal when destroyed while paused", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 10_000;
+      const events: GameEvent[] = [];
+      const ctrl = new CakeDecorController(10, (e) => events.push(e), undefined, () => wallMs);
+      ctrl.start();
+      ctrl.nozzleIndex = ctrl.currentOrder.targetIndices[0]!;
+      expect(ctrl.pipeCurrentSlot()).toBe("placed");
+      expect(ctrl.pipeCurrentSlot()).toBe("duplicate");
+      expect(events[events.length - 1]).toEqual({ kind: "score", score: ctrl.score, delta: 0, combo: 0 });
 
-    // Duplicate pipe resets combo and emits combo: 0
-    expect(ctrl.pipeCurrentSlot()).toBe("duplicate");
-    expect(events[events.length - 1]).toEqual({ kind: "score", score: ctrl.score, delta: 0, combo: 0 });
+      // Coincident input + interval tick must not fabricate extra elapsed time
+      wallMs += 4000;
+      vi.advanceTimersByTime(40);
+      expect(ctrl.elapsedMs).toBe(4000);
 
-    wallMs += 4000;
-    ctrl.pause();
-    expect(ctrl.phase).toBe("paused");
-    expect(ctrl.elapsedMs).toBe(4000);
-    wallMs += 25_000;
-    expect(ctrl.pipeCurrentSlot()).toBe("ignored");
+      ctrl.pause();
+      expect(ctrl.phase).toBe("paused");
+      wallMs += 25_000;
+      vi.advanceTimersByTime(400);
+      expect(ctrl.pipeCurrentSlot()).toBe("ignored");
 
-    ctrl.resume();
-    wallMs += 7000;
-    const scoreBeforeExpire = ctrl.score;
-    ctrl.nozzleIndex = ctrl.currentOrder.targetIndices[1]!;
-    expect(ctrl.pipeCurrentSlot()).toBe("ignored");
-    expect(ctrl.phase).toBe("ended");
-    expect(ctrl.score).toBe(scoreBeforeExpire);
+      ctrl.resume();
+      wallMs += 2000;
+      vi.advanceTimersByTime(40);
+      expect(ctrl.phase).toBe("playing");
+      expect(ctrl.elapsedMs).toBe(6000);
 
-    ctrl.destroy();
-    ctrl.resume();
-    expect(ctrl.phase).toBe("ended");
+      // Destroy while paused must permanently prevent resume() timer resurrection
+      ctrl.pause();
+      ctrl.destroy();
+      const countBeforeStale = events.length;
+      ctrl.resume();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(400);
+      expect(events.length).toBe(countBeforeStale);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

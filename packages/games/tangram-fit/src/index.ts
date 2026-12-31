@@ -545,7 +545,9 @@ export class TangramFitController {
       const prev = this.lastWallMs ?? cur;
       this.lastWallMs = cur;
       const wallDelta = cur - prev;
-      this.tick(Number.isFinite(wallDelta) && wallDelta > 0 ? wallDelta : 100);
+      if (Number.isFinite(wallDelta) && wallDelta > 0) {
+        this.tick(wallDelta);
+      }
     }, 100);
   }
 

@@ -225,11 +225,9 @@ export class DomScoreTimer {
       const prevWallMs = this.lastIntervalWallMs ?? currentWallMs;
       this.lastIntervalWallMs = currentWallMs;
       const wallDeltaMs = currentWallMs - prevWallMs;
-      const deltaMs =
-        Number.isFinite(wallDeltaMs) && wallDeltaMs > 0
-          ? wallDeltaMs
-          : this.tickIntervalMs;
-      this.tick(deltaMs);
+      if (Number.isFinite(wallDeltaMs) && wallDeltaMs > 0) {
+        this.tick(wallDeltaMs);
+      }
     }, this.tickIntervalMs);
   }
 

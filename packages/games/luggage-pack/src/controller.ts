@@ -440,11 +440,9 @@ export class LuggagePackController {
       const prev = this.lastWallMs ?? cur;
       this.lastWallMs = cur;
       const wallDelta = cur - prev;
-      this.tick(
-        Number.isFinite(wallDelta) && wallDelta > 0
-          ? wallDelta
-          : TICK_INTERVAL_MS,
-      );
+      if (Number.isFinite(wallDelta) && wallDelta > 0) {
+        this.tick(wallDelta);
+      }
     }, TICK_INTERVAL_MS);
   }
 

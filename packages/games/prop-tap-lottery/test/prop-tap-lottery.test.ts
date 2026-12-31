@@ -216,14 +216,23 @@ describe("prop-tap-lottery parameterized archetype engine", () => {
 
   it("supports all 5 Batch 7 consolidated animPresets (prism, ribbon, pot, seal, compass) end to end", async () => {
     const batch7Cases = [
-      { animPreset: "prism", propImage: "/assets/nano-banana/prop-crystal-prism.png" },
-      { animPreset: "ribbon", propImage: "/assets/nano-banana/prop-gift-ribbon.png" },
-      { animPreset: "pot", propImage: "/assets/nano-banana/prop-lucky-pot.png" },
-      { animPreset: "seal", propImage: "/assets/nano-banana/prop-wax-seal.png" },
-      { animPreset: "compass", propImage: "/assets/nano-banana/prop-zodiac-compass.png" },
+      { animPreset: "prism", propImage: "/assets/nano-banana/prop-crystal-prism.png", expectedTransform: "scale(1.18) rotate(8deg)" },
+      { animPreset: "ribbon", propImage: "/assets/nano-banana/prop-gift-ribbon.png", expectedTransform: "scale(1.08) translateY(-6px)" },
+      { animPreset: "pot", propImage: "/assets/nano-banana/prop-lucky-pot.png", expectedTransform: "scale(1.14) rotate(-7deg)" },
+      { animPreset: "seal", propImage: "/assets/nano-banana/prop-wax-seal.png", expectedTransform: "scale(1.12) translateY(4px)" },
+      { animPreset: "compass", propImage: "/assets/nano-banana/prop-zodiac-compass.png", expectedTransform: "scale(1.08) rotate(180deg)" },
     ] as const;
 
-    for (const { animPreset, propImage } of batch7Cases) {
+    const findDescendant = (node: FakeEl, pred: (el: FakeEl) => boolean): FakeEl | undefined => {
+      if (pred(node)) return node;
+      for (const ch of node.children) {
+        const hit = findDescendant(ch, pred);
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+
+    for (const { animPreset, propImage, expectedTransform } of batch7Cases) {
       expect(
         propTapLotteryEngineParamsSchema.parse({ animPreset, revealDurationMs: 700 }),
       ).toEqual({ animPreset, revealDurationMs: 700 });
@@ -272,6 +281,10 @@ describe("prop-tap-lottery parameterized archetype engine", () => {
       });
       expect(attrs.get("data-anim-preset")).toBe(animPreset);
 
+      const rootEl = container as unknown as FakeEl;
+      const imgEl = findDescendant(rootEl, (el) => el.tagName === "IMG");
+      expect(imgEl?.src).toBe(propImage);
+
       runtime.start();
       expect(events).toEqual([{ kind: "draw_request", source: "wheel_spin" }]);
       const prizeId = parsePrizeId("p-1");
@@ -285,6 +298,8 @@ describe("prop-tap-lottery parameterized archetype engine", () => {
           message: "下次好运",
         },
       });
+      expect(imgEl?.style.transform).toBe(expectedTransform);
+
       // Overlapping duplicate reveal_draw must be ignored
       runtime.dispatch({
         kind: "reveal_draw",
@@ -297,7 +312,9 @@ describe("prop-tap-lottery parameterized archetype engine", () => {
         },
       });
       await new Promise((r) => setTimeout(r, 760));
-      expect(events[1]).toEqual({ kind: "reveal_complete", prizeId });
+      const completes = events.filter((e) => e.kind === "reveal_complete");
+      expect(completes).toEqual([{ kind: "reveal_complete", prizeId }]);
+      expect(imgEl?.style.transform).toBe("scale(1.06)");
       runtime.destroy();
     }
   });

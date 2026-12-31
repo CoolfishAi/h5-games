@@ -118,11 +118,9 @@ export class CakeDecorController {
       const prev = this.lastWallMs ?? cur;
       this.lastWallMs = cur;
       const wallDelta = cur - prev;
-      this.tick(
-        Number.isFinite(wallDelta) && wallDelta > 0
-          ? wallDelta
-          : TICK_INTERVAL_MS,
-      );
+      if (Number.isFinite(wallDelta) && wallDelta > 0) {
+        this.tick(wallDelta);
+      }
     }, TICK_INTERVAL_MS);
   }
 
@@ -134,6 +132,23 @@ export class CakeDecorController {
     const wallDelta = cur - this.lastWallMs;
     this.lastWallMs = cur;
     if (Number.isFinite(wallDelta) && wallDelta > 0) {
+      this.tick(wallDelta);
+    }
+  }
+
+  private expireIfPastDeadline(): void {
+    if (this.destroyed || this.phase !== "playing" || this.lastWallMs === null) {
+      return;
+    }
+    const cur = this.now();
+    const wallDelta = cur - this.lastWallMs;
+    const totalMs = Math.max(1, Math.round(this.durationSec * 1000));
+    if (
+      Number.isFinite(wallDelta) &&
+      wallDelta > 0 &&
+      this.elapsedMs + wallDelta >= totalMs
+    ) {
+      this.lastWallMs = cur;
       this.tick(wallDelta);
     }
   }
@@ -159,7 +174,7 @@ export class CakeDecorController {
   }
 
   pipeCurrentSlot(): PipeDecorOutcome {
-    this.syncWallClock();
+    this.expireIfPastDeadline();
     if (this.destroyed || this.phase !== "playing") return "ignored";
     const slot = this.slots[this.nozzleIndex];
     if (!slot) return "ignored";

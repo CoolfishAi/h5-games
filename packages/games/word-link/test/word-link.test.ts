@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   GameEngineManifestSchema,
   parseActivityId,
@@ -270,42 +270,70 @@ describe("word-link Chinese poetry DOM puzzle engine", () => {
     ctrl.stop();
   });
 
-  it("enforces wall-clock deadline under throttled callbacks, excludes paused time, emits combo=0 on miss, and stays terminal after destroy()", () => {
-    let wallMs = 50_000;
-    const events: GameEvent[] = [];
-    const ctrl = new WordLinkController(10, (e) => events.push(e), undefined, 202619, () => wallMs);
-    ctrl.start();
+  it("enforces wall-clock deadline under throttled callbacks, avoids coincident-input drift, excludes paused time, emits combo=0 on miss, and stays terminal when destroyed while paused", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 50_000;
+      const events: GameEvent[] = [];
+      const ctrl = new WordLinkController(40, (e) => events.push(e), undefined, 202619, () => wallMs);
+      ctrl.start();
 
-    const firstTile = ctrl.tiles.find((t) => t.char === ctrl.expectedChar())!;
-    expect(ctrl.tapTile(firstTile.index)).toBe(true);
-    expect(ctrl.combo).toBe(1);
+      // Coincident inputs right before interval callbacks over 40s must finish at exact 40,000ms wall time
+      for (let step = 1; step <= 400; step += 1) {
+        wallMs += 100;
+        if (step % 5 === 0 && ctrl.phase === "playing") {
+          const t = ctrl.tiles.find((tile) => !tile.used && tile.char === ctrl.expectedChar());
+          if (t) ctrl.tapTile(t.index);
+        }
+        vi.advanceTimersByTime(100);
+        if (step < 400) {
+          expect(ctrl.phase).toBe("playing");
+        }
+      }
+      expect(ctrl.phase).toBe("ended");
+      expect(ctrl.elapsedMs).toBe(40_000);
+      expect(events.filter((e) => e.kind === "finish")).toHaveLength(1);
+      ctrl.destroy();
 
-    const wrongTile = ctrl.tiles.find((t) => !t.used && t.char !== ctrl.expectedChar())!;
-    expect(ctrl.tapTile(wrongTile.index)).toBe(false);
-    expect(events[events.length - 1]).toEqual({ kind: "score", score: 8, delta: 0, combo: 0 });
-    expect(ctrl.wrongTileIndex).toBe(wrongTile.index);
+      // Intermediate pause exclusion + wrong-tap combo=0 + destroy while paused
+      wallMs = 100_000;
+      const ev2: GameEvent[] = [];
+      const ctrl2 = new WordLinkController(10, (e) => ev2.push(e), undefined, 202619, () => wallMs);
+      ctrl2.start();
+      const firstTile = ctrl2.tiles.find((t) => t.char === ctrl2.expectedChar())!;
+      expect(ctrl2.tapTile(firstTile.index)).toBe(true);
+      const wrongTile = ctrl2.tiles.find((t) => !t.used && t.char !== ctrl2.expectedChar())!;
+      expect(ctrl2.tapTile(wrongTile.index)).toBe(false);
+      expect(ev2[ev2.length - 1]).toEqual({ kind: "score", score: 8, delta: 0, combo: 0 });
+      expect(ctrl2.wrongTileIndex).toBe(wrongTile.index);
 
-    wallMs += 3000;
-    ctrl.pause();
-    expect(ctrl.phase).toBe("paused");
-    expect(ctrl.wrongTileIndex).toBeNull();
-    expect(ctrl.elapsedMs).toBe(3000);
-    wallMs += 30_000;
-    expect(ctrl.tapTile(wrongTile.index)).toBe(false);
+      wallMs += 3000;
+      vi.advanceTimersByTime(100);
+      ctrl2.pause();
+      expect(ctrl2.phase).toBe("paused");
+      expect(ctrl2.wrongTileIndex).toBeNull();
+      expect(ctrl2.elapsedMs).toBe(3000);
 
-    ctrl.resume();
-    expect(ctrl.phase).toBe("playing");
+      wallMs += 30_000;
+      vi.advanceTimersByTime(500);
+      expect(ctrl2.tapTile(wrongTile.index)).toBe(false);
 
-    wallMs += 8000;
-    const nextTile = ctrl.tiles.find((t) => !t.used && t.char === ctrl.expectedChar())!;
-    const scoreBeforeExpire = ctrl.score;
-    expect(ctrl.tapTile(nextTile.index)).toBe(false);
-    expect(ctrl.phase).toBe("ended");
-    expect(ctrl.score).toBe(scoreBeforeExpire);
-    expect(events.some((e) => e.kind === "finish")).toBe(true);
+      ctrl2.resume();
+      wallMs += 2000;
+      vi.advanceTimersByTime(100);
+      expect(ctrl2.phase).toBe("playing");
+      expect(ctrl2.elapsedMs).toBe(5000);
 
-    ctrl.destroy();
-    ctrl.start();
-    expect(ctrl.phase).toBe("ended");
+      // Destroy while paused must permanently prevent resume() timer resurrection
+      ctrl2.pause();
+      ctrl2.destroy();
+      const countBeforeStale = ev2.length;
+      ctrl2.resume();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(1000);
+      expect(ev2.length).toBe(countBeforeStale);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
