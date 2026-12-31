@@ -1,0 +1,97 @@
+{
+  "activityId": "act-crystal-prism",
+  "engineId": "prop-tap-lottery",
+  "title": "霓虹棱镜折射 · 幻彩光谱开奖",
+  "subtitle": "发射极光束穿透全息钻石棱镜，折射六色虹光解锁大奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#7C3AED",
+    "accentColor": "#22D3EE",
+    "themeBgTop": "#1E1B4B",
+    "themeBgBottom": "#07081C",
+    "centerButtonText": "发射虹光抽奖",
+    "propImage": "/assets/nano-banana/prop-crystal-prism.png",
+    "bgImage": "/assets/nano-banana/crystal-prism-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费发射极光穿透霓虹棱镜抽奖机会。",
+      "2. 点击舞台钻石棱镜或下方主按钮即可折射六色虹光解锁惊喜好礼。",
+      "3. 奖品结果由服务端权威结算，公平随机，实时发放至我的奖品。"
+    ]
+  },
+  "share": {
+    "title": "霓虹棱镜折射 · 幻彩光谱开奖",
+    "description": "发射极光束穿透全息钻石棱镜，折射六色虹光解锁潮玩手办、蓝牙耳机与奶茶好礼！",
+    "imageUrl": "/assets/saas/cover-crystal-prism.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "cp2-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "cp2-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "cp2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cp2-miss-1",
+      "kind": "none",
+      "name": "虹光蓄能 · 再射一束",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "cp2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 招牌奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销指定奶茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cp2-miss-2",
+      "kind": "none",
+      "name": "光谱聚能 · 下束必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "animPreset": "prism",
+    "revealDurationMs": 1350
+  }
+}

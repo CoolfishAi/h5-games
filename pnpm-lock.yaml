@@ -60,6 +60,9 @@ importers:
       '@h5-games/game-archery-target':
         specifier: workspace:*
         version: link:../../packages/games/archery-target
+      '@h5-games/game-badminton-smash':
+        specifier: workspace:*
+        version: link:../../packages/games/badminton-smash
       '@h5-games/game-balloon-pop':
         specifier: workspace:*
         version: link:../../packages/games/balloon-pop
@@ -84,12 +87,21 @@ importers:
       '@h5-games/game-burger-stack':
         specifier: workspace:*
         version: link:../../packages/games/burger-stack
+      '@h5-games/game-cake-decor':
+        specifier: workspace:*
+        version: link:../../packages/games/cake-decor
+      '@h5-games/game-cannon-blast':
+        specifier: workspace:*
+        version: link:../../packages/games/cannon-blast
       '@h5-games/game-capsule-vending':
         specifier: workspace:*
         version: link:../../packages/games/capsule-vending
       '@h5-games/game-cat-cafe':
         specifier: workspace:*
         version: link:../../packages/games/cat-cafe
+      '@h5-games/game-chess-knight':
+        specifier: workspace:*
+        version: link:../../packages/games/chess-knight
       '@h5-games/game-claw-crane':
         specifier: workspace:*
         version: link:../../packages/games/claw-crane
@@ -111,6 +123,9 @@ importers:
       '@h5-games/game-dice-bobing':
         specifier: workspace:*
         version: link:../../packages/games/dice-bobing
+      '@h5-games/game-dj-scratch':
+        specifier: workspace:*
+        version: link:../../packages/games/dj-scratch
       '@h5-games/game-duck-shoot':
         specifier: workspace:*
         version: link:../../packages/games/duck-shoot
@@ -135,6 +150,9 @@ importers:
       '@h5-games/game-fortune-stick':
         specifier: workspace:*
         version: link:../../packages/games/fortune-stick
+      '@h5-games/game-frog-cross':
+        specifier: workspace:*
+        version: link:../../packages/games/frog-cross
       '@h5-games/game-fruit-slice':
         specifier: workspace:*
         version: link:../../packages/games/fruit-slice
@@ -159,6 +177,9 @@ importers:
       '@h5-games/game-ice-hockey':
         specifier: workspace:*
         version: link:../../packages/games/ice-hockey
+      '@h5-games/game-icecream-scoop':
+        specifier: workspace:*
+        version: link:../../packages/games/icecream-scoop
       '@h5-games/game-idiom-chain':
         specifier: workspace:*
         version: link:../../packages/games/idiom-chain
@@ -177,6 +198,9 @@ importers:
       '@h5-games/game-lantern-riddle':
         specifier: workspace:*
         version: link:../../packages/games/lantern-riddle
+      '@h5-games/game-lights-out':
+        specifier: workspace:*
+        version: link:../../packages/games/lights-out
       '@h5-games/game-link-match':
         specifier: workspace:*
         version: link:../../packages/games/link-match
@@ -189,6 +213,9 @@ importers:
       '@h5-games/game-lucky-guess':
         specifier: workspace:*
         version: link:../../packages/games/lucky-guess
+      '@h5-games/game-luggage-pack':
+        specifier: workspace:*
+        version: link:../../packages/games/luggage-pack
       '@h5-games/game-match-three':
         specifier: workspace:*
         version: link:../../packages/games/match-three
@@ -237,6 +264,9 @@ importers:
       '@h5-games/game-pizza-slice':
         specifier: workspace:*
         version: link:../../packages/games/pizza-slice
+      '@h5-games/game-popcorn-pop':
+        specifier: workspace:*
+        version: link:../../packages/games/popcorn-pop
       '@h5-games/game-prop-tap-lottery':
         specifier: workspace:*
         version: link:../../packages/games/prop-tap-lottery
@@ -246,6 +276,9 @@ importers:
       '@h5-games/game-redpacket-grab':
         specifier: workspace:*
         version: link:../../packages/games/redpacket-grab
+      '@h5-games/game-reversi-blitz':
+        specifier: workspace:*
+        version: link:../../packages/games/reversi-blitz
       '@h5-games/game-rhythm-drum':
         specifier: workspace:*
         version: link:../../packages/games/rhythm-drum
@@ -267,6 +300,9 @@ importers:
       '@h5-games/game-skateboard-jump':
         specifier: workspace:*
         version: link:../../packages/games/skateboard-jump
+      '@h5-games/game-ski-slalom':
+        specifier: workspace:*
+        version: link:../../packages/games/ski-slalom
       '@h5-games/game-sliding-puzzle':
         specifier: workspace:*
         version: link:../../packages/games/sliding-puzzle
@@ -288,9 +324,15 @@ importers:
       '@h5-games/game-sudoku-mini':
         specifier: workspace:*
         version: link:../../packages/games/sudoku-mini
+      '@h5-games/game-surf-wave':
+        specifier: workspace:*
+        version: link:../../packages/games/surf-wave
       '@h5-games/game-sushi-conveyor':
         specifier: workspace:*
         version: link:../../packages/games/sushi-conveyor
+      '@h5-games/game-tangram-fit':
+        specifier: workspace:*
+        version: link:../../packages/games/tangram-fit
       '@h5-games/game-tarot-oracle':
         specifier: workspace:*
         version: link:../../packages/games/tarot-oracle
@@ -318,6 +360,9 @@ importers:
       '@h5-games/game-wish-tree':
         specifier: workspace:*
         version: link:../../packages/games/wish-tree
+      '@h5-games/game-word-link':
+        specifier: workspace:*
+        version: link:../../packages/games/word-link
       '@h5-games/game-word-scramble':
         specifier: workspace:*
         version: link:../../packages/games/word-scramble
@@ -392,6 +437,22 @@ importers:
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
   packages/games/archery-target:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/badminton-smash:
     dependencies:
       '@h5-games/canvas-kit':
         specifier: workspace:*
@@ -535,6 +596,35 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  packages/games/cake-decor:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/cannon-blast:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   packages/games/capsule-vending:
     dependencies:
       '@h5-games/contract':
@@ -549,6 +639,19 @@ importers:
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
   packages/games/cat-cafe:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/chess-knight:
     dependencies:
       '@h5-games/contract':
         specifier: workspace:*
@@ -653,6 +756,22 @@ importers:
 
   packages/games/dice-bobing:
     dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/dj-scratch:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
@@ -792,6 +911,22 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  packages/games/frog-cross:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   packages/games/fruit-slice:
     dependencies:
       '@h5-games/canvas-kit':
@@ -911,6 +1046,22 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  packages/games/icecream-scoop:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   packages/games/idiom-chain:
     dependencies:
       '@h5-games/contract':
@@ -1001,6 +1152,19 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  packages/games/lights-out:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   packages/games/link-match:
     dependencies:
       '@h5-games/contract':
@@ -1041,6 +1205,19 @@ importers:
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
   packages/games/lucky-guess:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/luggage-pack:
     dependencies:
       '@h5-games/contract':
         specifier: workspace:*
@@ -1285,6 +1462,22 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  packages/games/popcorn-pop:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   packages/games/prop-tap-lottery:
     dependencies:
       '@h5-games/canvas-kit':
@@ -1318,6 +1511,19 @@ importers:
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
   packages/games/redpacket-grab:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/reversi-blitz:
     dependencies:
       '@h5-games/contract':
         specifier: workspace:*
@@ -1439,6 +1645,22 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  packages/games/ski-slalom:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   packages/games/sliding-puzzle:
     dependencies:
       '@h5-games/contract':
@@ -1542,11 +1764,40 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
+  packages/games/surf-wave:
+    dependencies:
+      '@h5-games/canvas-kit':
+        specifier: workspace:*
+        version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   packages/games/sushi-conveyor:
     dependencies:
       '@h5-games/canvas-kit':
         specifier: workspace:*
         version: link:../../canvas-kit
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/tangram-fit:
+    dependencies:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
@@ -1687,6 +1938,19 @@ importers:
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
 
   packages/games/wish-tree:
+    dependencies:
+      '@h5-games/contract':
+        specifier: workspace:*
+        version: link:../../contract
+    devDependencies:
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
+  packages/games/word-link:
     dependencies:
       '@h5-games/contract':
         specifier: workspace:*

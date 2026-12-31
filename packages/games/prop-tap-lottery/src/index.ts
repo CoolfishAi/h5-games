@@ -94,6 +94,36 @@ const ANIM_PRESET_TABLE: Readonly<Record<PropTapAnimPreset, AnimPresetVisual>> =
       defaultIdleHint: "摇动水晶雪球 · 金雪旋舞送礼",
       defaultAnimatingHint: "雪花漫舞！节日好礼浮现",
     },
+    prism: {
+      animatingTransform: "scale(1.18) rotate(8deg)",
+      defaultAlt: "全息钻石水晶棱镜",
+      defaultIdleHint: "发射极光束穿透棱镜 · 折射虹光开大奖",
+      defaultAnimatingHint: "六色虹光折射全开 · 幻彩光谱解锁大奖...",
+    },
+    ribbon: {
+      animatingTransform: "scale(1.08) translateY(-6px)",
+      defaultAlt: "丝绒鎏金礼盒",
+      defaultIdleHint: "轻拉鎏金缎带 · 打开尊享丝绒礼盒",
+      defaultAnimatingHint: "缎带松开彩带纷飞 · 正在揭晓尊享好礼...",
+    },
+    pot: {
+      animatingTransform: "scale(1.14) rotate(-7deg)",
+      defaultAlt: "招财金灿聚宝盆",
+      defaultIdleHint: "轻摇聚宝盆 · 金元宝满溢飞溅送厚礼",
+      defaultAnimatingHint: "金元宝漫天飞溅 · 财源滚滚开奖中...",
+    },
+    seal: {
+      animatingTransform: "scale(1.12) translateY(4px)",
+      defaultAlt: "黄铜鎏金火漆印章",
+      defaultIdleHint: "轻按黄铜印章 · 压印红蜡皇冠启封礼遇",
+      defaultAnimatingHint: "红蜡压印成型 · 皇冠金辉启封典藏好礼...",
+    },
+    compass: {
+      animatingTransform: "scale(1.08) rotate(180deg)",
+      defaultAlt: "天宫星象黄铜罗盘",
+      defaultIdleHint: "轻拨星辰磁针 · 定格十二星宫吉运",
+      defaultAnimatingHint: "天宫星盘疾转中 · 锁定幸运星宫...",
+    },
   };
 
 export const propTapLotteryModule: GameModule = {

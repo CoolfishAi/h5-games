@@ -51,7 +51,19 @@ export type UiIconName =
   | "ui-burger"
   | "ui-coffee-cup"
   | "ui-taiko-drum"
-  | "ui-puzzle-cube";
+  | "ui-puzzle-cube"
+  | "ui-gift-ribbon"
+  | "ui-compass-star"
+  | "ui-gold-ingot"
+  | "ui-wax-seal"
+  | "ui-crystal-prism"
+  | "ui-ski-goggles"
+  | "ui-surf-wave"
+  | "ui-frog-crown"
+  | "ui-icecream"
+  | "ui-popcorn"
+  | "ui-dj-headset"
+  | "ui-chess-knight";
 
 const SPECIAL_ICON_PATHS: Readonly<Partial<Record<UiIconName, string>>> = {
   hammer: "/assets/nano-banana/egg-golden-hammer.png",

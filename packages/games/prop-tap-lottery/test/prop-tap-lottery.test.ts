@@ -213,4 +213,57 @@ describe("prop-tap-lottery parameterized archetype engine", () => {
     runtime.reset();
     runtime.destroy();
   });
+
+  it("supports all 5 Batch 7 consolidated animPresets (prism, ribbon, pot, seal, compass)", async () => {
+    const batch7Presets = ["prism", "ribbon", "pot", "seal", "compass"] as const;
+    for (const animPreset of batch7Presets) {
+      expect(
+        propTapLotteryEngineParamsSchema.parse({ animPreset, revealDurationMs: 1350 }),
+      ).toEqual({ animPreset, revealDurationMs: 1350 });
+
+      const { container, attrs } = createFakeDomContainer();
+      const snapshot = ActivitySnapshotSchema.parse({
+        activityId: `act-test-${animPreset}`,
+        engineId: "prop-tap-lottery",
+        title: `Test ${animPreset}`,
+        status: "active",
+        startsAt: "2026-01-01T00:00:00+08:00",
+        endsAt: "2028-12-31T23:59:59+08:00",
+        skin: {
+          themePrimary: "#7C3AED",
+          accentColor: "#22D3EE",
+          themeBgTop: "#1E1B4B",
+          themeBgBottom: "#07081C",
+          centerButtonText: "立即抽奖",
+          propImage: "/assets/nano-banana/prop-crystal-prism.png",
+        },
+        rules: { maxPlaysPerDay: 5, rulesText: ["规则1"] },
+        share: {
+          title: `Test ${animPreset}`,
+          description: "说明",
+          imageUrl: "/assets/saas/cover-crystal-prism.jpg",
+        },
+        prizes: [
+          {
+            prizeId: "p-1",
+            kind: "none",
+            name: "再试一次",
+            imageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
+            weight: 100,
+          },
+        ],
+        engineParams: { animPreset, revealDurationMs: 1350 },
+      });
+
+      const runtime = await propTapLotteryModule.mount({
+        container,
+        snapshot,
+        hostEnv: "browser",
+        muted: true,
+        emit: () => {},
+      });
+      expect(attrs.get("data-anim-preset")).toBe(animPreset);
+      runtime.destroy();
+    }
+  });
 });

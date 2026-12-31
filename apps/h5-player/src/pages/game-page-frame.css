@@ -7,9 +7,14 @@
   justify-content: center;
   overflow: hidden;
   background: #0c060c;
-  font-family:
-    -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei", sans-serif;
+  font-family: var(
+    --font-sans,
+    "Noto Sans SC",
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Microsoft YaHei",
+    sans-serif
+  );
 }
 
 .gpf-viewport-embedded {
@@ -52,7 +57,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  color: #fffbeb;
+  color: var(--h5-text-on-stage, #fffbeb);
   background-color: var(--gp-bg-bottom, #240808);
   background-size: cover;
   background-position: center;
@@ -98,14 +103,15 @@
   margin: 0;
   font-size: 20px;
   font-weight: 800;
-  color: #fffbeb;
+  color: var(--h5-text-on-stage, #fffbeb);
+  text-shadow: var(--h5-text-shadow-stage, 0px 3px 10px rgba(0, 0, 0, 0.55));
 }
 
 .gpf-state-text {
   margin: 0;
   font-size: 14px;
   line-height: 1.5;
-  color: #fde68a;
+  color: var(--h5-text-on-stage-muted, #fde68a);
 }
 
 /* Shared marquee ticker utilities used across bespoke pages */
@@ -117,9 +123,9 @@
   align-items: center;
   gap: 6px;
   padding: 0 10px;
-  border-radius: 999px;
-  background: rgba(15, 10, 20, 0.52);
-  border: 1px solid rgba(255, 224, 130, 0.36);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--h5-glass-bg, rgba(15, 23, 42, 0.74));
+  border: 1px solid var(--h5-glass-border, rgba(253, 230, 138, 0.34));
   overflow: hidden;
 }
 

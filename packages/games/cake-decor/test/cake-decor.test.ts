@@ -1,0 +1,211 @@
+import { describe, expect, it } from "vitest";
+import type { ActivitySnapshot, GameEvent } from "@h5-games/contract";
+import {
+  CAKE_TARGET_COUNT,
+  CakeDecorController,
+  DEFAULT_CAKE_DECOR_SKIN,
+  cakeDecorManifest,
+  cakeDecorModule,
+  engineParamsSchema,
+  resolveCakeDecorSkin,
+} from "../src/index.js";
+
+interface FakeEl {
+  tagName: string;
+  style: Record<string, string>;
+  attrs: Record<string, string>;
+  children: FakeEl[];
+  textContent: string;
+  src: string;
+  alt: string;
+  draggable: boolean;
+  type: string;
+  disabled: boolean;
+  removed: boolean;
+  listeners: Map<string, number>;
+  setAttribute(k: string, v: string): void;
+  removeAttribute(k: string): void;
+  append(...els: FakeEl[]): void;
+  appendChild(el: FakeEl): FakeEl;
+  addEventListener(name: string): void;
+  removeEventListener(name: string): void;
+  remove(): void;
+}
+
+function createFakeDomEnv() {
+  const created: FakeEl[] = [];
+  const makeEl = (tagName: string): FakeEl => {
+    const el: FakeEl = {
+      tagName,
+      style: {},
+      attrs: {},
+      children: [],
+      textContent: "",
+      src: "",
+      alt: "",
+      draggable: false,
+      type: "",
+      disabled: false,
+      removed: false,
+      listeners: new Map<string, number>(),
+      setAttribute(k: string, v: string) {
+        el.attrs[k] = v;
+      },
+      removeAttribute(k: string) {
+        delete el.attrs[k];
+        if (k === "src") el.src = "";
+      },
+      append(...els: FakeEl[]) {
+        el.children.push(...els);
+      },
+      appendChild(child: FakeEl) {
+        el.children.push(child);
+        return child;
+      },
+      addEventListener(name: string) {
+        el.listeners.set(name, (el.listeners.get(name) ?? 0) + 1);
+      },
+      removeEventListener(name: string) {
+        el.listeners.set(name, Math.max(0, (el.listeners.get(name) ?? 0) - 1));
+      },
+      remove() {
+        el.removed = true;
+      },
+    };
+    created.push(el);
+    return el;
+  };
+
+  let winKeyListeners = 0;
+  const container = {
+    textContent: "",
+    children: [] as FakeEl[],
+    ownerDocument: {
+      defaultView: {
+        addEventListener: () => {
+          winKeyListeners += 1;
+        },
+        removeEventListener: () => {
+          winKeyListeners = Math.max(0, winKeyListeners - 1);
+        },
+      },
+      createElement: makeEl,
+    },
+    appendChild(child: FakeEl) {
+      container.children.push(child);
+      return child;
+    },
+  };
+
+  return { container, created, getWinKeyListeners: () => winKeyListeners };
+}
+
+describe("cake-decor DOM score engine", () => {
+  it("declares valid score manifest, strict params schema, and resolves canonical skin", () => {
+    expect(cakeDecorManifest.engineId).toBe("cake-decor");
+    expect(cakeDecorManifest.mode).toBe("score");
+    expect(cakeDecorManifest.logicalWidth).toBe(390);
+    expect(cakeDecorManifest.logicalHeight).toBe(520);
+    expect(engineParamsSchema.safeParse({}).success).toBe(true);
+    expect(engineParamsSchema.safeParse({ extra: true }).success).toBe(false);
+
+    const resolved = resolveCakeDecorSkin({
+      themePrimary: "#E11D48",
+      cakeImage: "/assets/custom-cake.png",
+    });
+    expect(resolved.themePrimary).toBe("#E11D48");
+    expect(resolved.accentColor).toBe(DEFAULT_CAKE_DECOR_SKIN.accentColor);
+    expect(resolved.cakeImage).toBe("/assets/custom-cake.png");
+  });
+
+  it("rotates nozzle, scores +15+combo on target slots, awards +40 Deluxe Cake bonus, and resets combo on double-pipe", () => {
+    const events: GameEvent[] = [];
+    const ctrl = new CakeDecorController(35, (e) => events.push(e));
+    ctrl.start();
+
+    // Advance turntable via tick so nozzle rotates
+    const initialAngle = ctrl.cursorAngleDeg;
+    ctrl.tick(500);
+    expect(ctrl.cursorAngleDeg).toBeGreaterThan(initialAngle);
+
+    // Pipe first empty target slot
+    const targets = [...ctrl.currentOrder.targetIndices];
+    expect(targets.length).toBe(CAKE_TARGET_COUNT);
+
+    ctrl.nozzleIndex = targets[0]!;
+    expect(ctrl.pipeCurrentSlot()).toBe("placed");
+    expect(ctrl.combo).toBe(1);
+    expect(ctrl.score).toBe(16); // 15 + 1
+
+    // Double-piping occupied slot resets combo cleanly
+    expect(ctrl.pipeCurrentSlot()).toBe("duplicate");
+    expect(ctrl.combo).toBe(0);
+    expect(ctrl.score).toBe(16);
+
+    // Complete remaining 5 target slots to serve a Deluxe Cake (+40 bonus)
+    const firstOrderId = ctrl.currentOrder.id;
+    for (let i = 1; i < targets.length; i += 1) {
+      ctrl.nozzleIndex = targets[i]!;
+      const outcome = ctrl.pipeCurrentSlot();
+      expect(outcome).toBe(i === targets.length - 1 ? "deluxe" : "placed");
+    }
+
+    expect(ctrl.cakesServed).toBe(1);
+    expect(ctrl.currentOrder.id).not.toBe(firstOrderId);
+    expect(ctrl.filledTargetCount).toBe(0);
+    expect(ctrl.score).toBeGreaterThanOrEqual(16 + 5 * 15 + 40);
+    ctrl.stop();
+  });
+
+  it("visibly updates DOM borders, accents, and cakeImage on live applySkin and cleans up on destroy", async () => {
+    const env = createFakeDomEnv();
+    const runtime = await cakeDecorModule.mount({
+      container: env.container as unknown as HTMLElement,
+      snapshot: {
+        skin: {},
+        rules: { gameDurationSec: 35, minScoreToDraw: 50, maxPlaysPerDay: 5, rulesText: [] },
+      } as unknown as ActivitySnapshot,
+      hostEnv: "browser",
+      muted: true,
+      emit: () => {},
+    });
+
+    runtime.applySkin({
+      themePrimary: "#0EA5E9",
+      accentColor: "#A3E635",
+      themeBgTop: "#0F172A",
+      themeBgBottom: "#020617",
+      cakeImage: "/assets/custom-berry-cake.png",
+    });
+
+    const pipeBtn = env.created.find((el) => el.attrs["data-action"] === "pipe-decor");
+    const imgEl = env.created.find((el) => el.tagName === "img");
+    const turntable = env.created.find((el) => el.attrs["data-role"] === "cake-turntable");
+
+    expect(pipeBtn?.style["background"]).toContain("#A3E635");
+    expect(pipeBtn?.style["background"]).toContain("#0EA5E9");
+    expect(turntable?.style["border"]).toContain("#A3E635");
+    expect(imgEl?.src).toBe("/assets/custom-berry-cake.png");
+
+    runtime.destroy();
+    expect(env.getWinKeyListeners()).toBe(0);
+    expect(pipeBtn?.listeners.get("click")).toBe(0);
+    expect(env.created[0]?.removed).toBe(true);
+  });
+
+  it("finishes cleanly at duration end and clamps score to [0, 2000]", () => {
+    const events: GameEvent[] = [];
+    const ctrl = new CakeDecorController(1, (e) => events.push(e));
+    ctrl.start();
+    ctrl.score = 1995;
+    ctrl.nozzleIndex = ctrl.currentOrder.targetIndices[0]!;
+    ctrl.pipeCurrentSlot();
+    expect(ctrl.score).toBe(2000);
+
+    ctrl.tick(1100);
+    expect(ctrl.phase).toBe("ended");
+    expect(events.some((e) => e.kind === "progress")).toBe(true);
+    expect(events.some((e) => e.kind === "finish" && e.score === 2000)).toBe(true);
+    ctrl.stop();
+  });
+});

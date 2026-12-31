@@ -1,0 +1,85 @@
+{
+  "activityId": "act-cake-decor",
+  "engineId": "cake-decor",
+  "title": "烘焙裱花甜品师 · 35秒奶油转盘",
+  "subtitle": "看准发光裱花槽精准点缀草莓马卡龙，满 50 分解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#F43F5E",
+    "accentColor": "#FEF08A",
+    "themeBgTop": "#881337",
+    "themeBgBottom": "#2D0A18",
+    "cakeImage": "/assets/nano-banana/prop-cream-cake.png",
+    "bgImage": "/assets/nano-banana/cake-decor-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，奶油转盘持续旋转，看准裱花嘴对准发光空槽点击“点缀装饰”或按空格键。",
+      "2. 精准点缀草莓与马卡龙可得 15 分及连击加成，完成全部 6 处裱花槽立享 40 分豪华蛋糕出炉奖励。",
+      "3. 单局满 50 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "烘焙裱花甜品师 · 35秒奶油转盘",
+    "description": "看准发光裱花槽精准点缀草莓马卡龙，满 50 分解锁抽奖",
+    "imageUrl": "/assets/saas/cover-cake-decor.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "cd2-prize-1",
+      "kind": "lead_capture",
+      "name": "甜品师头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "cd2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cd2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元烘焙券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cd2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 下午茶礼盒券",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换法式甜点礼盒 1 份",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cd2-miss-1",
+      "kind": "none",
+      "name": "香甜丝滑 · 再裱一炉",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

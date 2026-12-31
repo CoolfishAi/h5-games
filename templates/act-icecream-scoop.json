@@ -1,0 +1,85 @@
+{
+  "activityId": "act-icecream-scoop",
+  "engineId": "icecream-scoop",
+  "title": "甜筒冰淇淋堆堆乐 · 30秒盛夏甜品",
+  "subtitle": "滑动华夫甜筒接住马卡龙冰淇淋球，满 60 分解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EC4899",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#831843",
+    "themeBgBottom": "#280B24",
+    "coneImage": "/assets/nano-banana/prop-icecream-cone.png",
+    "bgImage": "/assets/nano-banana/icecream-scoop-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，滑动华夫甜筒接住草莓、抹茶、芒果与蓝莓马卡龙冰淇淋球，每球加 12 分。",
+      "2. 每叠满 5 球自动加冕金樱桃特调出餐，额外加 35 分及连击加成；躲开融冰块保住连击。",
+      "3. 单局满 60 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "甜筒冰淇淋堆堆乐 · 30秒盛夏甜品",
+    "description": "滑动华夫甜筒接住马卡龙冰淇淋球，满 60 分解锁抽奖",
+    "imageUrl": "/assets/saas/cover-icecream-scoop.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "is2-prize-1",
+      "kind": "lead_capture",
+      "name": "夏日头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "is2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "is2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元甜品券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "is2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 冰爽鲜果茶免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换冰爽饮品 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "is2-miss-1",
+      "kind": "none",
+      "name": "清凉一夏 · 再接一筒",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

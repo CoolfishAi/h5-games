@@ -1,0 +1,84 @@
+{
+  "activityId": "act-lights-out",
+  "engineId": "lights-out",
+  "title": "霓虹点灯大师 · 45秒全亮通关",
+  "subtitle": "轻触切换十字相邻霓虹灯泡，点亮全部灯珠满 50 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#F59E0B",
+    "accentColor": "#38BDF8",
+    "themeBgTop": "#1E1B4B",
+    "themeBgBottom": "#070B1E",
+    "bgImage": "/assets/nano-banana/lights-out-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 45,
+    "rulesText": [
+      "1. 每局限时 45 秒，点击灯泡会同时翻转自身及上下左右相邻灯珠的亮灭状态。",
+      "2. 点亮全盘全部霓虹灯珠即通关得 55 分，步数越精炼额外效率加成越高，满 50 分解锁抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "霓虹点灯大师 · 45秒全亮通关",
+    "description": "轻触切换十字相邻霓虹灯泡，点亮全部灯珠满 50 分抽奖",
+    "imageUrl": "/assets/saas/cover-lights-out.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "lo2-prize-1",
+      "kind": "lead_capture",
+      "name": "高分头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "lo2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lo2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lo2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 瑞幸咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码在合作门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lo2-miss-1",
+      "kind": "none",
+      "name": "再接再厉 · 冲击高分",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

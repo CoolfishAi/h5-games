@@ -1,0 +1,85 @@
+{
+  "activityId": "act-badminton-smash",
+  "engineId": "badminton-smash",
+  "title": "羽球扣杀王者 · 30秒网前暴扣",
+  "subtitle": "看准高空黄金扣杀区挥拍暴扣，连击满 60 分解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#3B82F6",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#1E3A8A",
+    "themeBgBottom": "#08112B",
+    "bgImage": "/assets/nano-banana/badminton-smash-stage-bg.jpg",
+    "shuttleImage": "/assets/nano-banana/prop-shuttlecock.png"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，羽球落入高空黄金扣杀圈时轻触屏幕或按空格挥拍暴扣，连续扣杀累计高分。",
+      "2. 单局满 60 分即可解锁赛后幸运抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "羽球扣杀王者 · 30秒网前暴扣",
+    "description": "看准高空黄金扣杀区挥拍暴扣，连击满 60 分解锁抽奖",
+    "imageUrl": "/assets/saas/cover-badminton-smash.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "bm2-prize-1",
+      "kind": "lead_capture",
+      "name": "球馆头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "bm2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bm2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bm2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 现磨咖啡免单券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换现磨咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bm2-miss-1",
+      "kind": "none",
+      "name": "手感升温中 · 再扣一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

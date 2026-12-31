@@ -1,0 +1,85 @@
+{
+  "activityId": "act-dj-scratch",
+  "engineId": "dj-scratch",
+  "title": "霓虹电音打碟师 · 30秒三轨混音",
+  "subtitle": "音符落入激光判定线精准点击三轨打碟，满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#A855F7",
+    "accentColor": "#22D3EE",
+    "themeBgTop": "#3B0764",
+    "themeBgBottom": "#09061E",
+    "deckImage": "/assets/nano-banana/prop-dj-turntable.png",
+    "bgImage": "/assets/nano-banana/dj-scratch-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，电音节拍块沿 BASS / SYNTH / DROP 三轨坠落至激光判定线。",
+      "2. 精准点击对应打碟区或按 A / S / D（1 / 2 / 3）触发 Perfect（+25+连击）或 Good（+12），漏拍或空拍将重置连击。",
+      "3. 单局满 60 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "霓虹电音打碟师 · 30秒三轨混音",
+    "description": "音符落入激光判定线精准点击三轨打碟，满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-dj-scratch.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "dj2-prize-1",
+      "kind": "lead_capture",
+      "name": "电音头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "dj2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线降噪耳机体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "dj2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元电音潮牌券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "dj2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 音乐节 VIP 特权券",
+      "imageUrl": "/assets/nano-banana/prize-vip.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换电音派对权益 1 份",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "dj2-miss-1",
+      "kind": "none",
+      "name": "节拍火热 · 再打一首",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

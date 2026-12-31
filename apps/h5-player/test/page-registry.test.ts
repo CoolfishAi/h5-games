@@ -136,8 +136,8 @@ describe("resolvePageEntry", () => {
     expect(matched).toBeNull();
   });
 
-  it("auto-discovers all 100 real Wave 1–16 game pages via Vite glob", () => {
-    expect(REGISTERED_GAME_PAGES).toHaveLength(100);
+  it("auto-discovers all 120 real Wave 1–20 game pages via Vite glob", () => {
+    expect(REGISTERED_GAME_PAGES).toHaveLength(120);
     const expected: readonly [string, string][] = [
       ["act-spring-wheel", "wheel"],
       ["act-nine-grid", "nine-grid"],
@@ -239,6 +239,26 @@ describe("resolvePageEntry", () => {
       ["act-maze-runner", "maze-runner"],
       ["act-pipe-connect", "pipe-connect"],
       ["act-color-flood", "color-flood"],
+      ["act-gift-ribbon", "gift-ribbon"],
+      ["act-zodiac-compass", "zodiac-compass"],
+      ["act-lucky-pot", "lucky-pot"],
+      ["act-wax-seal", "wax-seal"],
+      ["act-crystal-prism", "crystal-prism"],
+      ["act-ski-slalom", "ski-slalom"],
+      ["act-surf-wave", "surf-wave"],
+      ["act-badminton-smash", "badminton-smash"],
+      ["act-frog-cross", "frog-cross"],
+      ["act-cannon-blast", "cannon-blast"],
+      ["act-icecream-scoop", "icecream-scoop"],
+      ["act-cake-decor", "cake-decor"],
+      ["act-popcorn-pop", "popcorn-pop"],
+      ["act-luggage-pack", "luggage-pack"],
+      ["act-dj-scratch", "dj-scratch"],
+      ["act-lights-out", "lights-out"],
+      ["act-reversi-blitz", "reversi-blitz"],
+      ["act-tangram-fit", "tangram-fit"],
+      ["act-word-link", "word-link"],
+      ["act-chess-knight", "chess-knight"],
     ];
     for (const [activityId, pageId] of expected) {
       expect(

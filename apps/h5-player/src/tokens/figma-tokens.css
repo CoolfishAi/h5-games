@@ -1,0 +1,186 @@
+/* Generated from Figma Design System v2.2 (fileKey: cmC7K3GIlDak8pM8crYITU, version: 2438942384126059476) */
+/* Source of truth: apps/h5-player/src/tokens/figma-tokens.v2.2.json */
+
+:root {
+  /* Semantic Colors (Light Mode · Collection 02) */
+  --color-brand-primary: #2b6ff5;
+  --color-brand-primary-hover: #2563eb;
+  --color-brand-primary-soft: #ebf2ff;
+  --color-brand-coral: #ff4d79;
+  --color-brand-tangerine: #ffac6e;
+  --color-festive-crimson: #dc2626;
+  --color-festive-gold: #f59e0b;
+  --color-festive-gold-soft: #fef3c7;
+  --color-bg-canvas: #f5f6f8;
+  --color-bg-surface: #ffffff;
+  --color-bg-subtle: #f8fafc;
+  --color-bg-footer: #22262c;
+  --color-text-primary: #111827;
+  --color-text-secondary: #4b5563;
+  --color-text-muted: #9ca3af;
+  --color-text-inverse: #ffffff;
+  --color-border-default: #e5e7eb;
+  --color-border-strong: #cbd5e1;
+  --color-status-success: #10b981;
+  --color-status-success-soft: #ecfdf5;
+  --color-status-danger: #ef4444;
+  --color-status-danger-soft: #fef2f2;
+  --color-status-info: #0ea5e9;
+  --color-accent-violet: #7c3aed;
+  --h5-glass-bg: rgba(15, 23, 42, 0.74);
+  --h5-glass-border: rgba(253, 230, 138, 0.34);
+  --h5-scrim-top: rgba(6, 8, 18, 0.72);
+  --h5-scrim-bottom: rgba(6, 8, 18, 0.84);
+  --h5-text-on-stage: #fffbeb;
+  --h5-text-on-stage-muted: #fde68a;
+
+  /* Spacing Scale (Collection 03) */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 20px;
+  --spacing-2xl: 24px;
+  --spacing-3xl: 32px;
+  --spacing-4xl: 48px;
+
+  /* Border Radius Scale (Collection 04) */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  /* Elevation & H5 Effects (Effect Styles) */
+  --shadow-card: 0px 2px 10px rgba(17, 24, 39, 0.06);
+  --shadow-card-hover: 0px 10px 24px rgba(40, 111, 245, 0.16);
+  --shadow-floating: 0px 6px 20px rgba(17, 24, 39, 0.12);
+  --shadow-modal: 0px 20px 48px rgba(15, 23, 42, 0.28);
+  --h5-text-shadow-stage: 0px 3px 10px rgba(0, 0, 0, 0.55);
+  --h5-glow-cta: 0px 8px 22px rgba(251, 191, 36, 0.36);
+
+  /* Font Stacks (Text Styles) */
+  --font-sans:
+    "Noto Sans SC",
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Microsoft YaHei",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  --font-mono:
+    "JetBrains Mono",
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+/* Semantic Colors (Dark Mode · Collection 02) */
+[data-theme="dark"] {
+  --color-brand-primary: #2b6ff5;
+  --color-brand-primary-hover: #2563eb;
+  --color-brand-primary-soft: #0f172a;
+  --color-brand-coral: #ff4d79;
+  --color-brand-tangerine: #ffac6e;
+  --color-festive-crimson: #dc2626;
+  --color-festive-gold: #fbbf24;
+  --color-festive-gold-soft: #b45309;
+  --color-bg-canvas: #0f172a;
+  --color-bg-surface: #22262c;
+  --color-bg-subtle: #111827;
+  --color-bg-footer: #0f172a;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #6b7280;
+  --color-text-inverse: #111827;
+  --color-border-default: #4b5563;
+  --color-border-strong: #6b7280;
+  --color-status-success: #10b981;
+  --color-status-success-soft: #047857;
+  --color-status-danger: #ef4444;
+  --color-status-danger-soft: #b91c1c;
+  --color-status-info: #0ea5e9;
+  --color-accent-violet: #7c3aed;
+  --h5-glass-bg: rgba(9, 13, 22, 0.82);
+  --h5-glass-border: rgba(253, 230, 138, 0.42);
+  --h5-scrim-top: rgba(6, 8, 18, 0.78);
+  --h5-scrim-bottom: rgba(6, 8, 18, 0.88);
+  --h5-text-on-stage: #fffbeb;
+  --h5-text-on-stage-muted: #fde68a;
+}
+
+/* H5 Theme Archetype Presets (Collection 05 · 8 Modes) */
+[data-h5-theme="festive-crimson"] {
+  --gp-primary: #e11d48;
+  --gp-accent: #fbbf24;
+  --gp-bg-top: #7f1d1d;
+  --color-bg-surface: #ffffff;
+  --gp-cta-text: #1f1205;
+  --gp-bg-bottom: #240808;
+}
+
+[data-h5-theme="royal-gold"] {
+  --gp-primary: #d97706;
+  --gp-accent: #fde68a;
+  --gp-bg-top: #451a03;
+  --color-bg-surface: #ffffff;
+  --gp-cta-text: #1f1205;
+  --gp-bg-bottom: #140b04;
+}
+
+[data-h5-theme="cyber-neon"] {
+  --gp-primary: #06b6d4;
+  --gp-accent: #f472b6;
+  --gp-bg-top: #1e1b4b;
+  --color-bg-surface: #ffffff;
+  --gp-cta-text: #082f49;
+  --gp-bg-bottom: #070b18;
+}
+
+[data-h5-theme="ocean-aqua"] {
+  --gp-primary: #0ea5e9;
+  --gp-accent: #38bdf8;
+  --gp-bg-top: #0c4a6e;
+  --color-bg-surface: #ffffff;
+  --gp-cta-text: #ffffff;
+  --gp-bg-bottom: #051a2c;
+}
+
+[data-h5-theme="midnight-mystic"] {
+  --gp-primary: #7c3aed;
+  --gp-accent: #fbbf24;
+  --gp-bg-top: #2e1065;
+  --color-bg-surface: #ffffff;
+  --gp-cta-text: #ffffff;
+  --gp-bg-bottom: #0e0720;
+}
+
+[data-h5-theme="arcade-emerald"] {
+  --gp-primary: #10b981;
+  --gp-accent: #fde047;
+  --gp-bg-top: #064e3b;
+  --color-bg-surface: #ffffff;
+  --gp-cta-text: #052e16;
+  --gp-bg-bottom: #041c16;
+}
+
+[data-h5-theme="candy-pastel"] {
+  --gp-primary: #ec4899;
+  --gp-accent: #fde68a;
+  --gp-bg-top: #701a75;
+  --color-bg-surface: #ffffff;
+  --gp-cta-text: #ffffff;
+  --gp-bg-bottom: #240a2b;
+}
+
+[data-h5-theme="quiz-cobalt"] {
+  --gp-primary: #2563eb;
+  --gp-accent: #38bdf8;
+  --gp-bg-top: #1e3a8a;
+  --color-bg-surface: #ffffff;
+  --gp-cta-text: #ffffff;
+  --gp-bg-bottom: #0a1538;
+}

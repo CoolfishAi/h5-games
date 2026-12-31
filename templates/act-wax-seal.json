@@ -1,0 +1,97 @@
+{
+  "activityId": "act-wax-seal",
+  "engineId": "prop-tap-lottery",
+  "title": "鎏金火漆印章 · 典藏信封开礼",
+  "subtitle": "轻按黄铜火漆印章压印红蜡皇冠，启封典藏礼遇",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#BE123C",
+    "accentColor": "#FCD34D",
+    "themeBgTop": "#451A03",
+    "themeBgBottom": "#1A0806",
+    "centerButtonText": "压印火漆开礼",
+    "propImage": "/assets/nano-banana/prop-wax-seal.png",
+    "bgImage": "/assets/nano-banana/wax-seal-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费压印鎏金火漆启封典藏信封机会。",
+      "2. 点击舞台黄铜印章或下方主按钮即可压印红蜡皇冠揭晓典藏好礼。",
+      "3. 奖品结果由服务端权威结算，公平随机，实时发放至我的奖品。"
+    ]
+  },
+  "share": {
+    "title": "鎏金火漆印章 · 典藏信封开礼",
+    "description": "轻按黄铜火漆印章压印红蜡皇冠，启封典藏信封赢取潮玩手办、代金券与精品咖啡！",
+    "imageUrl": "/assets/saas/cover-wax-seal.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "ws2-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "ws2-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "ws2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ws2-miss-1",
+      "kind": "none",
+      "name": "火漆留香 · 再印一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "ws2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 精品咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销指定精品咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ws2-miss-2",
+      "kind": "none",
+      "name": "红蜡蓄力 · 下封必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "animPreset": "seal",
+    "revealDurationMs": 1350
+  }
+}

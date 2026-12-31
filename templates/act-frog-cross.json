@@ -1,0 +1,85 @@
+{
+  "activityId": "act-frog-cross",
+  "engineId": "frog-cross",
+  "title": "青蛙过河跳荷叶 · 35秒荷塘奇遇",
+  "subtitle": "轻触跃上漂流荷叶捕捉萤火虫登岸，满 60 分解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#10B981",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#065F46",
+    "themeBgBottom": "#031D1A",
+    "bgImage": "/assets/nano-banana/frog-cross-stage-bg.jpg",
+    "frogImage": "/assets/nano-banana/sprite-lucky-frog.png"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，轻触屏幕或按空格跃上漂流荷叶，沿途捕捉萤火虫并跃上顶部金莲宝岸赢高分。",
+      "2. 单局满 60 分即可解锁赛后幸运抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "青蛙过河跳荷叶 · 35秒荷塘奇遇",
+    "description": "轻触跃上漂流荷叶捕捉萤火虫登岸，满 60 分解锁抽奖",
+    "imageUrl": "/assets/saas/cover-frog-cross.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "fc3-prize-1",
+      "kind": "lead_capture",
+      "name": "荷塘头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "fc3-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fc3-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fc3-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 鲜果茶免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换鲜果茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fc3-miss-1",
+      "kind": "none",
+      "name": "荷风送爽 · 再跳一局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

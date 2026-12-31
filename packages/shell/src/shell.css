@@ -1,4 +1,44 @@
-/* @h5-games/shell — Mobile-First Festive Marketing H5 Shell */
+/* @h5-games/shell — Mobile-First Festive Marketing H5 Shell (Synced with Figma v2.2) */
+
+:root {
+  --h5-glass-bg: rgba(15, 23, 42, 0.74);
+  --h5-glass-border: rgba(253, 230, 138, 0.34);
+  --h5-scrim-top: rgba(6, 8, 18, 0.72);
+  --h5-scrim-bottom: rgba(6, 8, 18, 0.84);
+  --h5-text-on-stage: #fffbeb;
+  --h5-text-on-stage-muted: #fde68a;
+  --h5-text-shadow-stage: 0px 3px 10px rgba(0, 0, 0, 0.55);
+  --h5-glow-cta: 0px 8px 22px rgba(251, 191, 36, 0.36);
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 20px;
+  --spacing-2xl: 24px;
+  --spacing-3xl: 32px;
+  --spacing-4xl: 48px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+  --font-sans:
+    "Noto Sans SC",
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Microsoft YaHei",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  --font-mono:
+    "JetBrains Mono",
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+}
 
 .h5s-shell-outer {
   display: flex;
@@ -21,18 +61,12 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  color: #fffbeb;
+  color: var(--h5-text-on-stage, #fffbeb);
   box-shadow:
     0 24px 64px rgba(15, 23, 42, 0.42),
     0 0 0 1px rgba(255, 214, 102, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  font-family:
-    "PingFang SC",
-    "Hiragino Sans GB",
-    "Microsoft YaHei",
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: var(--font-sans);
 }
 
 @media (max-width: 480px) {

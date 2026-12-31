@@ -68,6 +68,21 @@ import { propTapLotteryManifest } from "@h5-games/game-prop-tap-lottery/manifest
 import { rhythmDrumManifest } from "@h5-games/game-rhythm-drum/manifest";
 import { skateboardJumpManifest } from "@h5-games/game-skateboard-jump/manifest";
 import { sudokuMiniManifest } from "@h5-games/game-sudoku-mini/manifest";
+import { badmintonSmashManifest } from "@h5-games/game-badminton-smash/manifest";
+import { cakeDecorManifest } from "@h5-games/game-cake-decor/manifest";
+import { cannonBlastManifest } from "@h5-games/game-cannon-blast/manifest";
+import { chessKnightManifest } from "@h5-games/game-chess-knight/manifest";
+import { djScratchManifest } from "@h5-games/game-dj-scratch/manifest";
+import { frogCrossManifest } from "@h5-games/game-frog-cross/manifest";
+import { icecreamScoopManifest } from "@h5-games/game-icecream-scoop/manifest";
+import { lightsOutManifest } from "@h5-games/game-lights-out/manifest";
+import { luggagePackManifest } from "@h5-games/game-luggage-pack/manifest";
+import { popcornPopManifest } from "@h5-games/game-popcorn-pop/manifest";
+import { reversiBlitzManifest } from "@h5-games/game-reversi-blitz/manifest";
+import { skiSlalomManifest } from "@h5-games/game-ski-slalom/manifest";
+import { surfWaveManifest } from "@h5-games/game-surf-wave/manifest";
+import { tangramFitManifest } from "@h5-games/game-tangram-fit/manifest";
+import { wordLinkManifest } from "@h5-games/game-word-link/manifest";
 import { createHostBridge } from "@h5-games/host-bridge";
 import { createGameApiClient, type ActivityControllerHandle } from "@h5-games/shell";
 import {
@@ -98,6 +113,13 @@ import NonogramPicPage from "../src/pages/nonogram-pic/index.js";
 import MazeRunnerPage from "../src/pages/maze-runner/index.js";
 import PipeConnectPage from "../src/pages/pipe-connect/index.js";
 import ColorFloodPage from "../src/pages/color-flood/index.js";
+import CakeDecorPage from "../src/pages/cake-decor/index.js";
+import ChessKnightPage from "../src/pages/chess-knight/index.js";
+import LightsOutPage from "../src/pages/lights-out/index.js";
+import LuggagePackPage from "../src/pages/luggage-pack/index.js";
+import ReversiBlitzPage from "../src/pages/reversi-blitz/index.js";
+import TangramFitPage from "../src/pages/tangram-fit/index.js";
+import WordLinkPage from "../src/pages/word-link/index.js";
 
 function makeReadyController(
   engineId: string,
@@ -261,10 +283,33 @@ describe("review fix regressions", () => {
       { id: "maze-runner", manifest: mazeRunnerManifest },
       { id: "pipe-connect", manifest: pipeConnectManifest },
       { id: "color-flood", manifest: colorFloodManifest },
+      { id: "gift-ribbon", manifest: propTapLotteryManifest },
+      { id: "zodiac-compass", manifest: propTapLotteryManifest },
+      { id: "lucky-pot", manifest: propTapLotteryManifest },
+      { id: "wax-seal", manifest: propTapLotteryManifest },
+      { id: "crystal-prism", manifest: propTapLotteryManifest },
+      { id: "ski-slalom", manifest: skiSlalomManifest },
+      { id: "surf-wave", manifest: surfWaveManifest },
+      { id: "badminton-smash", manifest: badmintonSmashManifest },
+      { id: "frog-cross", manifest: frogCrossManifest },
+      { id: "cannon-blast", manifest: cannonBlastManifest },
+      { id: "icecream-scoop", manifest: icecreamScoopManifest },
+      { id: "cake-decor", manifest: cakeDecorManifest },
+      { id: "popcorn-pop", manifest: popcornPopManifest },
+      { id: "luggage-pack", manifest: luggagePackManifest },
+      { id: "dj-scratch", manifest: djScratchManifest },
+      { id: "lights-out", manifest: lightsOutManifest },
+      { id: "reversi-blitz", manifest: reversiBlitzManifest },
+      { id: "tangram-fit", manifest: tangramFitManifest },
+      { id: "word-link", manifest: wordLinkManifest },
+      { id: "chess-knight", manifest: chessKnightManifest },
     ] as const;
 
     for (const { id, manifest } of cases) {
-      const presets = resolveSkinPresetsForEngine(id);
+      const presets =
+        manifest.engineId === "prop-tap-lottery"
+          ? resolveSkinPresetsForEngine(manifest.engineId, `act-${id}`)
+          : resolveSkinPresetsForEngine(id);
       expect(presets.length).toBeGreaterThanOrEqual(2);
       const declaredKeys = new Set(manifest.skinSlots.map((slot) => slot.key));
       for (const preset of presets) {
@@ -478,6 +523,69 @@ describe("review fix regressions", () => {
         engineId: "color-flood",
         title: "色彩漫延领主",
       },
+      {
+        cssPath: "src/pages/cake-decor/cake-decor.css",
+        hiddenSelector: /\.gp-cd2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-cd2-runtime-wrap gp-cd2-runtime-hidden"',
+        Component: CakeDecorPage,
+        activityId: "act-cake-decor",
+        engineId: "cake-decor",
+        title: "甜品蛋糕裱花师",
+      },
+      {
+        cssPath: "src/pages/chess-knight/chess-knight.css",
+        hiddenSelector: /\.gp-ck2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-ck2-runtime-wrap gp-ck2-runtime-hidden"',
+        Component: ChessKnightPage,
+        activityId: "act-chess-knight",
+        engineId: "chess-knight",
+        title: "骑士奇袭迷宫",
+      },
+      {
+        cssPath: "src/pages/lights-out/lights-out.css",
+        hiddenSelector: /\.gp-lo2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-lo2-runtime-wrap gp-lo2-runtime-hidden"',
+        Component: LightsOutPage,
+        activityId: "act-lights-out",
+        engineId: "lights-out",
+        title: "霓虹全亮关灯阵",
+      },
+      {
+        cssPath: "src/pages/luggage-pack/luggage-pack.css",
+        hiddenSelector: /\.gp-lg2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-lg2-runtime-wrap gp-lg2-runtime-hidden"',
+        Component: LuggagePackPage,
+        activityId: "act-luggage-pack",
+        engineId: "luggage-pack",
+        title: "极速收纳行李箱",
+      },
+      {
+        cssPath: "src/pages/reversi-blitz/reversi-blitz.css",
+        hiddenSelector: /\.gp-rb2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-rb2-runtime-wrap gp-rb2-runtime-hidden"',
+        Component: ReversiBlitzPage,
+        activityId: "act-reversi-blitz",
+        engineId: "reversi-blitz",
+        title: "黑白棋闪击战",
+      },
+      {
+        cssPath: "src/pages/tangram-fit/tangram-fit.css",
+        hiddenSelector: /\.gp-tg2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-tg2-runtime-wrap gp-tg2-runtime-hidden"',
+        Component: TangramFitPage,
+        activityId: "act-tangram-fit",
+        engineId: "tangram-fit",
+        title: "国潮七巧剪影",
+      },
+      {
+        cssPath: "src/pages/word-link/word-link.css",
+        hiddenSelector: /\.gp-wl2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-wl2-runtime-wrap gp-wl2-runtime-hidden"',
+        Component: WordLinkPage,
+        activityId: "act-word-link",
+        engineId: "word-link",
+        title: "诗词飞花连字",
+      },
     ] as const;
 
     for (const entry of domScorePages) {
@@ -546,8 +654,8 @@ describe("review fix regressions", () => {
         onSelectActivity: () => {},
       }),
     );
-    expect(html).toContain("88 大自研互动游戏引擎");
-    expect(html).toContain("88 大引擎即选即用");
+    expect(html).toContain("103 大自研互动游戏引擎");
+    expect(html).toContain("103 大引擎即选即用");
     expect(html).not.toContain("5 大引擎");
   });
 });

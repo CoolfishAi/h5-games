@@ -1,0 +1,85 @@
+{
+  "activityId": "act-luggage-pack",
+  "engineId": "luggage-pack",
+  "title": "极速行李箱打包 · 40秒潮旅收纳",
+  "subtitle": "点击放置相机墨镜护照填满 4×4 行李箱，满 50 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0284C7",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#0C4A6E",
+    "themeBgBottom": "#07162A",
+    "suitcaseImage": "/assets/nano-banana/prop-travel-suitcase.png",
+    "bgImage": "/assets/nano-banana/luggage-pack-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 40,
+    "rulesText": [
+      "1. 每局限时 40 秒，选择托盘中的相机、墨镜、护照与潮旅单品，按需点击“旋转90°”后点格装入 4×4 行李箱。",
+      "2. 每成功放置一件旅途物品得 12 分，100% 填满整只行李箱即刻拉链封箱额外加 45 分并解锁下一站。",
+      "3. 单局满 50 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "极速行李箱打包 · 40秒潮旅收纳",
+    "description": "点击放置相机墨镜护照填满 4×4 行李箱，满 50 分抽奖",
+    "imageUrl": "/assets/saas/cover-luggage-pack.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "lg2-prize-1",
+      "kind": "lead_capture",
+      "name": "潮旅头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "lg2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 旅行保温杯礼券",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lg2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元出行券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lg2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 旅途精品礼盒券",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换旅行收纳礼盒 1 份",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lg2-miss-1",
+      "kind": "none",
+      "name": "轻装出发 · 再pack一箱",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

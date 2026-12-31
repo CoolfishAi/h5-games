@@ -1,0 +1,85 @@
+{
+  "activityId": "act-popcorn-pop",
+  "engineId": "popcorn-pop",
+  "title": "影院爆米花狂欢 · 30秒凌空爆裂",
+  "subtitle": "轻触凌空弹出的焦糖爆米花连击爆裂，满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#F59E0B",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#7C2D12",
+    "themeBgBottom": "#1F080A",
+    "boxImage": "/assets/nano-banana/prop-popcorn-box.png",
+    "bgImage": "/assets/nano-banana/popcorn-pop-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，影院爆米花机持续凌空弹出金黄爆米花（+15）与巨型焦糖黄油球（+30）。",
+      "2. 轻触、滑动或按空格键连续爆裂可叠加连击倍率，务必避开冒烟焦糊玉米以免中断连击。",
+      "3. 单局满 60 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "影院爆米花狂欢 · 30秒凌空爆裂",
+    "description": "轻触凌空弹出的焦糖爆米花连击爆裂，满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-popcorn-pop.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "pp3-prize-1",
+      "kind": "lead_capture",
+      "name": "影院头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "pp3-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 IMAX 双人影票券",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定影城兑换观影票",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pp3-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元观影零食券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pp3-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 焦糖饮品免单券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换影院特调饮品 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pp3-miss-1",
+      "kind": "none",
+      "name": "焦香四溢 · 再爆一桶",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

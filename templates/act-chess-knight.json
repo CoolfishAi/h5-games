@@ -1,0 +1,84 @@
+{
+  "activityId": "act-chess-knight",
+  "engineId": "chess-knight",
+  "title": "骑士巡游夺宝 · 45秒百廿压轴赛",
+  "subtitle": "5×5 霓虹棋盘按日字格跃动收集皇冠，满 50 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#7C3AED",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#2E1065",
+    "themeBgBottom": "#0B071E",
+    "bgImage": "/assets/nano-banana/chess-knight-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 45,
+    "rulesText": [
+      "1. 每局限时 45 秒，指挥皇家骑士在 5×5 棋盘沿未走过的「日」字格跃动收集全部皇冠。",
+      "2. 每次有效跃动得 10 分，夺得皇冠额外得 20 分与连击加成，清空全盘皇冠再奖 60 分，满 50 分解锁抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "骑士巡游夺宝 · 45秒百廿压轴赛",
+    "description": "5×5 霓虹棋盘按日字格跃动收集皇冠，满 50 分抽奖",
+    "imageUrl": "/assets/saas/cover-chess-knight.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "ck2-prize-1",
+      "kind": "lead_capture",
+      "name": "高分头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "ck2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ck2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ck2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 瑞幸咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码在合作门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ck2-miss-1",
+      "kind": "none",
+      "name": "再接再厉 · 冲击高分",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

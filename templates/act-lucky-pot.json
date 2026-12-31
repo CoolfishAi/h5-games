@@ -1,0 +1,97 @@
+{
+  "activityId": "act-lucky-pot",
+  "engineId": "prop-tap-lottery",
+  "title": "聚宝盆摇金币 · 招财进宝开奖",
+  "subtitle": "轻摇金灿灿聚宝盆，金元宝满溢飞溅送出开年厚礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#D97706",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#7F1D1D",
+    "themeBgBottom": "#2A0805",
+    "centerButtonText": "摇动聚宝盆",
+    "propImage": "/assets/nano-banana/prop-lucky-pot.png",
+    "bgImage": "/assets/nano-banana/lucky-pot-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费摇动聚宝盆招财开奖机会。",
+      "2. 点击舞台聚宝盆或下方主按钮即可摇出满盆金元宝赢取好礼。",
+      "3. 奖品结果由服务端权威结算，公平随机，实时发放至我的奖品。"
+    ]
+  },
+  "share": {
+    "title": "聚宝盆摇金币 · 招财进宝开奖",
+    "description": "轻摇金灿灿聚宝盆，金元宝满溢飞溅送出限量潮玩手办、代金券与奶茶厚礼！",
+    "imageUrl": "/assets/saas/cover-lucky-pot.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "lp2-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "lp2-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "lp2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lp2-miss-1",
+      "kind": "none",
+      "name": "财气盈盆 · 再摇一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "lp2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 招牌奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销指定奶茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lp2-miss-2",
+      "kind": "none",
+      "name": "金运蓄力 · 下摇必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "animPreset": "pot",
+    "revealDurationMs": 1350
+  }
+}
