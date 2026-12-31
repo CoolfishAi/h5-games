@@ -32,10 +32,12 @@ export interface CanvasStageHandle {
   destroy(): void;
 }
 
-const EDITABLE_TAGS: ReadonlySet<string> = new Set([
+const EDITABLE_OR_INTERACTIVE_TAGS: ReadonlySet<string> = new Set([
   "INPUT",
   "TEXTAREA",
   "SELECT",
+  "BUTTON",
+  "A",
 ]);
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -43,10 +45,33 @@ function isEditableTarget(target: EventTarget | null): boolean {
     return false;
   }
   const tagName = Reflect.get(target, "tagName");
-  if (typeof tagName === "string" && EDITABLE_TAGS.has(tagName.toUpperCase())) {
+  if (
+    typeof tagName === "string" &&
+    EDITABLE_OR_INTERACTIVE_TAGS.has(tagName.toUpperCase())
+  ) {
     return true;
   }
-  return Reflect.get(target, "isContentEditable") === true;
+  if (Reflect.get(target, "isContentEditable") === true) {
+    return true;
+  }
+  const getAttr = Reflect.get(target, "getAttribute");
+  if (
+    typeof getAttr === "function" &&
+    String(getAttr.call(target, "role") ?? "").toLowerCase() === "button"
+  ) {
+    return true;
+  }
+  const closest = Reflect.get(target, "closest");
+  if (
+    typeof closest === "function" &&
+    closest.call(
+      target,
+      "button,a,[role='button'],input,textarea,select,[contenteditable]",
+    )
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function readSafeDpr(win: Window | null): number {

@@ -390,6 +390,14 @@ describe("createCanvasStage", () => {
 
     for (const fn of winListeners.get("keydown") ?? []) {
       fn({ key: "a", target: { tagName: "INPUT" } });
+      fn({ key: "Enter", target: { tagName: "BUTTON" } });
+      fn({
+        key: "Space",
+        target: {
+          tagName: "DIV",
+          getAttribute: (name: string) => (name === "role" ? "button" : null),
+        },
+      });
       fn({ key: "Space", target: { tagName: "DIV" } });
     }
     expect(keys).toEqual(["Space"]);

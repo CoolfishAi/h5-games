@@ -311,4 +311,28 @@ describe("tangram-fit DOM polyomino puzzle engine", () => {
     }
     ctrl.stop();
   });
+
+  it("enforces wall-clock deadline under throttled callbacks, excludes paused time, and stays terminal after destroy()", () => {
+    let wallMs = 70_000;
+    const events: GameEvent[] = [];
+    const ctrl = new TangramFitController(10, (e) => events.push(e), undefined, () => wallMs);
+    ctrl.start();
+    wallMs += 3000;
+    ctrl.pause();
+    expect(ctrl.phase).toBe("paused");
+    expect(ctrl.elapsedMs).toBe(3000);
+    wallMs += 20_000;
+    expect(ctrl.rotateSelected()).toBe(false);
+
+    ctrl.resume();
+    wallMs += 8000;
+    expect(ctrl.rotateSelected()).toBe(false);
+    expect(ctrl.phase).toBe("ended");
+    expect(ctrl.score).toBe(0);
+    expect(events.some((e) => e.kind === "finish")).toBe(true);
+
+    ctrl.destroy();
+    ctrl.start();
+    expect(ctrl.phase).toBe("ended");
+  });
 });

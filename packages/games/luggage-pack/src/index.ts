@@ -309,7 +309,7 @@ export const luggagePackModule: GameModule = {
       destroy(): void {
         if (destroyed) return;
         destroyed = true;
-        ctrl.stop();
+        ctrl.destroy();
         rotateBtn.removeEventListener("click", onRotateClick);
         clearBtn.removeEventListener("click", onClearClick);
         win?.removeEventListener("keydown", onKeyDown);

@@ -362,19 +362,6 @@ export function stepBowlingStrike(
 
   if (s.resetTimer > 0) {
     s.resetTimer -= dt;
-    binding.world.step(dt);
-    for (const pin of s.pins) {
-      const bodyId = binding.pinBodyIdByPinId.get(pin.id);
-      if (bodyId === undefined) continue;
-      const snap = binding.world.getBody(bodyId);
-      if (snap) {
-        pin.x = snap.x;
-        pin.y = snap.y;
-        pin.vx = snap.vx / VELOCITY_SCALE;
-        pin.vy = snap.vy / VELOCITY_SCALE;
-        pin.angle = snap.angle;
-      }
-    }
     if (s.resetTimer <= 0) {
       s.pins = freshPins();
       s.ballX = s.aimX;
@@ -461,11 +448,16 @@ export function stepBowlingStrike(
     if (hitPit) {
       s.pitWaitSec += dt;
     }
+    let maxPinSpeed = 0;
+    for (const pin of s.pins) {
+      const spd = Math.hypot(pin.vx, pin.vy);
+      if (spd > maxPinSpeed) maxPinSpeed = spd;
+    }
 
     const shouldSettle =
       downCount === s.pins.length ||
-      s.pitWaitSec >= 0.28 ||
-      s.rollElapsedSec >= 1.25;
+      (hitPit && s.pitWaitSec >= 0.28 && maxPinSpeed < 18) ||
+      s.rollElapsedSec >= 1.75;
 
     if (shouldSettle) {
       s.rolling = false;

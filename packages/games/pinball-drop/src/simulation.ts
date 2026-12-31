@@ -119,15 +119,22 @@ function hashString(input: string): number {
 }
 
 function buildPockets(prizes: readonly PinballPrizeSlot[]): PinballPocket[] {
-  const safePrizes: readonly PinballPrizeSlot[] =
+  const basePrizes: PinballPrizeSlot[] =
     prizes.length > 0
-      ? prizes
+      ? [...prizes]
       : [{ prizeId: "default-miss", label: "谢谢参与", isMiss: true }];
-  const count = safePrizes.length;
+  if (!basePrizes.some((p) => p.isMiss)) {
+    basePrizes.push({
+      prizeId: "__fallback-miss__",
+      label: "谢谢参与",
+      isMiss: true,
+    });
+  }
+  const count = basePrizes.length;
   const totalWidth = BOARD_RIGHT - BOARD_LEFT;
   const gap = 8;
   const slotWidth = (totalWidth - gap * (count - 1)) / count;
-  return safePrizes.map((prize, index) => ({
+  return basePrizes.map((prize, index) => ({
     index,
     prizeId: prize.prizeId,
     label: prize.label,
@@ -171,15 +178,22 @@ function resolveTargetPocketIndex(
   prizeId: string | null,
   outcome: "win" | "miss",
 ): number {
+  if (outcome === "miss") {
+    if (prizeId !== null) {
+      const exactMiss = pockets.findIndex(
+        (p) => p.prizeId === prizeId && p.isMiss,
+      );
+      if (exactMiss >= 0) return exactMiss;
+    }
+    const missIdx = pockets.findIndex((p) => p.isMiss);
+    if (missIdx >= 0) return missIdx;
+    return -1;
+  }
   if (prizeId !== null) {
     const exact = pockets.findIndex((p) => p.prizeId === prizeId);
     if (exact >= 0) return exact;
   }
-  if (outcome === "miss") {
-    const missIdx = pockets.findIndex((p) => p.isMiss);
-    if (missIdx >= 0) return missIdx;
-  }
-  return 0;
+  return -1;
 }
 
 function buildWaypoints(
@@ -387,38 +401,62 @@ export function createPinballDropSimulation(
 
     elapsedMs += sliceMs;
     const rawProgress = clamp(elapsedMs / dropDurationMs, 0, 1);
-    const targetPocket = pockets[targetPocketIndex]!;
-    const targetCenterX = targetPocket.x + targetPocket.width * 0.5;
-    const pocketRestY = targetPocket.y + 42;
+    const targetPocket =
+      targetPocketIndex >= 0 ? pockets[targetPocketIndex] : undefined;
+    const targetCenterX = targetPocket
+      ? targetPocket.x + targetPocket.width * 0.5
+      : LAUNCH_X;
+    const pocketRestY = targetPocket ? targetPocket.y + 42 : POCKET_TOP_Y + 42;
+
+    const totalFrames = Math.max(1, dropDurationMs / FIXED_SLICE_MS);
+    const remainingFrames = Math.max(
+      1,
+      (dropDurationMs - elapsedMs) / FIXED_SLICE_MS,
+    );
+    const avgVertSpeed = (pocketRestY - LAUNCH_Y) / totalFrames;
+    const maxVertSpeed = Math.max(8, avgVertSpeed * 1.8);
 
     const currentSnap = world.getBody(ballBodyId);
     if (currentSnap) {
-      if (rawProgress < 0.85) {
-        const pegPhaseFrac = rawProgress / 0.85;
+      if (rawProgress < 0.8) {
+        const pegPhaseFrac = rawProgress / 0.8;
         const segmentCount = waypoints.length - 1;
         const scaled = pegPhaseFrac * segmentCount;
         const segIdx = Math.min(segmentCount - 1, Math.floor(scaled));
         const nextWp = waypoints[Math.min(waypoints.length - 1, segIdx + 1)]!;
-        const expectedY = LAUNCH_Y + (PEG_BOTTOM_Y + 34 - LAUNCH_Y) * pegPhaseFrac;
+        const expectedY =
+          LAUNCH_Y + (PEG_BOTTOM_Y + 34 - LAUNCH_Y) * pegPhaseFrac;
 
         const dx = nextWp.x - currentSnap.x;
         const dy = expectedY - currentSnap.y;
-        const targetVx = clamp(dx * 0.095, -5.8, 5.8);
-        const nextVx = currentSnap.vx * 0.84 + targetVx * 0.16;
+        const targetVx = clamp(dx * 0.11, -6.8, 6.8);
+        const nextVx = currentSnap.vx * 0.82 + targetVx * 0.18;
         let nextVy = currentSnap.vy;
-        if (dy > 26) {
-          nextVy = Math.max(nextVy, clamp(dy * 0.09, 2.5, 6.2));
+        if (dy > 16) {
+          nextVy = Math.max(
+            nextVy,
+            clamp(avgVertSpeed + dy * 0.12, avgVertSpeed, maxVertSpeed),
+          );
         } else if (dy < -36) {
-          nextVy = Math.min(nextVy, 1.8);
+          nextVy = Math.min(nextVy, Math.max(1.8, avgVertSpeed * 0.55));
         }
         world.setVelocity(ballBodyId, nextVx, nextVy);
       } else {
-        // Funnel cleanly below the bottom peg row into the server-authoritative prize pocket
-        const funnelT = clamp((rawProgress - 0.85) / 0.15, 0, 1);
-        const dx = targetCenterX - currentSnap.x;
-        const dy = pocketRestY - currentSnap.y;
-        const guidedVx = clamp(dx * (0.18 + funnelT * 0.3), -12, 12);
-        const guidedVy = clamp(dy * (0.16 + funnelT * 0.28), -8, 12);
+        const funnelT = clamp((rawProgress - 0.8) / 0.2, 0, 1);
+        const reqVx = (targetCenterX - currentSnap.x) / remainingFrames;
+        const reqVy = (pocketRestY - currentSnap.y) / remainingFrames;
+        const blend = 0.28 + funnelT * 0.7;
+        const maxFunnelSpeed = Math.max(18, maxVertSpeed * 1.6);
+        const guidedVx = clamp(
+          currentSnap.vx * (1 - blend) + reqVx * blend,
+          -maxFunnelSpeed,
+          maxFunnelSpeed,
+        );
+        const guidedVy = clamp(
+          currentSnap.vy * (1 - blend) + reqVy * blend,
+          -maxFunnelSpeed,
+          maxFunnelSpeed,
+        );
         world.setVelocity(ballBodyId, guidedVx, guidedVy);
       }
     }
@@ -502,7 +540,19 @@ export function createPinballDropSimulation(
         prizeId,
         nextOutcome,
       );
-      const targetPocket = pockets[targetPocketIndex]!;
+      const targetPocket: PinballPocket =
+        targetPocketIndex >= 0
+          ? pockets[targetPocketIndex]!
+          : {
+              index: -1,
+              prizeId: prizeId ?? "__unmapped__",
+              label: "",
+              isMiss: nextOutcome === "miss",
+              x: LAUNCH_X - 40,
+              y: POCKET_TOP_Y,
+              width: 80,
+              height: POCKET_HEIGHT,
+            };
       const seed = hashString(prizeId ?? `miss-${dropCount}`) + dropCount * 17;
       waypoints = buildWaypoints(pegs, pegRows, targetPocket, seed);
       activePrizeId = prizeId;

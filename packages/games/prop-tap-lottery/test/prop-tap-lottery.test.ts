@@ -214,14 +214,22 @@ describe("prop-tap-lottery parameterized archetype engine", () => {
     runtime.destroy();
   });
 
-  it("supports all 5 Batch 7 consolidated animPresets (prism, ribbon, pot, seal, compass)", async () => {
-    const batch7Presets = ["prism", "ribbon", "pot", "seal", "compass"] as const;
-    for (const animPreset of batch7Presets) {
+  it("supports all 5 Batch 7 consolidated animPresets (prism, ribbon, pot, seal, compass) end to end", async () => {
+    const batch7Cases = [
+      { animPreset: "prism", propImage: "/assets/nano-banana/prop-crystal-prism.png" },
+      { animPreset: "ribbon", propImage: "/assets/nano-banana/prop-gift-ribbon.png" },
+      { animPreset: "pot", propImage: "/assets/nano-banana/prop-lucky-pot.png" },
+      { animPreset: "seal", propImage: "/assets/nano-banana/prop-wax-seal.png" },
+      { animPreset: "compass", propImage: "/assets/nano-banana/prop-zodiac-compass.png" },
+    ] as const;
+
+    for (const { animPreset, propImage } of batch7Cases) {
       expect(
-        propTapLotteryEngineParamsSchema.parse({ animPreset, revealDurationMs: 1350 }),
-      ).toEqual({ animPreset, revealDurationMs: 1350 });
+        propTapLotteryEngineParamsSchema.parse({ animPreset, revealDurationMs: 700 }),
+      ).toEqual({ animPreset, revealDurationMs: 700 });
 
       const { container, attrs } = createFakeDomContainer();
+      const events: GameEvent[] = [];
       const snapshot = ActivitySnapshotSchema.parse({
         activityId: `act-test-${animPreset}`,
         engineId: "prop-tap-lottery",
@@ -235,7 +243,7 @@ describe("prop-tap-lottery parameterized archetype engine", () => {
           themeBgTop: "#1E1B4B",
           themeBgBottom: "#07081C",
           centerButtonText: "立即抽奖",
-          propImage: "/assets/nano-banana/prop-crystal-prism.png",
+          propImage,
         },
         rules: { maxPlaysPerDay: 5, rulesText: ["规则1"] },
         share: {
@@ -252,7 +260,7 @@ describe("prop-tap-lottery parameterized archetype engine", () => {
             weight: 100,
           },
         ],
-        engineParams: { animPreset, revealDurationMs: 1350 },
+        engineParams: { animPreset, revealDurationMs: 700 },
       });
 
       const runtime = await propTapLotteryModule.mount({
@@ -260,9 +268,36 @@ describe("prop-tap-lottery parameterized archetype engine", () => {
         snapshot,
         hostEnv: "browser",
         muted: true,
-        emit: () => {},
+        emit: (e) => events.push(e),
       });
       expect(attrs.get("data-anim-preset")).toBe(animPreset);
+
+      runtime.start();
+      expect(events).toEqual([{ kind: "draw_request", source: "wheel_spin" }]);
+      const prizeId = parsePrizeId("p-1");
+      runtime.dispatch({
+        kind: "reveal_draw",
+        prizeId,
+        outcome: {
+          kind: "miss",
+          prizeId,
+          prizeName: "再试一次",
+          message: "下次好运",
+        },
+      });
+      // Overlapping duplicate reveal_draw must be ignored
+      runtime.dispatch({
+        kind: "reveal_draw",
+        prizeId: parsePrizeId("p-duplicate"),
+        outcome: {
+          kind: "miss",
+          prizeId: parsePrizeId("p-duplicate"),
+          prizeName: "覆盖",
+          message: "覆盖",
+        },
+      });
+      await new Promise((r) => setTimeout(r, 760));
+      expect(events[1]).toEqual({ kind: "reveal_complete", prizeId });
       runtime.destroy();
     }
   });

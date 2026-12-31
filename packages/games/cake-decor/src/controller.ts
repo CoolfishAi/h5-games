@@ -71,12 +71,15 @@ export class CakeDecorController {
   statusTone: "neutral" | "good" | "bad" = "neutral";
 
   private timer: ReturnType<typeof setInterval> | null = null;
+  private lastWallMs: number | null = null;
   private lastProgressBucket = -1;
+  private destroyed = false;
 
   constructor(
     private readonly durationSec: number,
     private readonly onEmit: (event: GameEvent) => void,
     private readonly onUi?: () => void,
+    private readonly now: () => number = () => Date.now(),
   ) {
     this.loadOrder(0);
   }
@@ -106,7 +109,37 @@ export class CakeDecorController {
     this.nextToppingCursor = 0;
   }
 
+  private startInterval(): void {
+    if (this.destroyed || this.timer !== null) return;
+    this.lastWallMs = this.now();
+    this.timer = setInterval(() => {
+      if (this.destroyed || this.phase !== "playing") return;
+      const cur = this.now();
+      const prev = this.lastWallMs ?? cur;
+      this.lastWallMs = cur;
+      const wallDelta = cur - prev;
+      this.tick(
+        Number.isFinite(wallDelta) && wallDelta > 0
+          ? wallDelta
+          : TICK_INTERVAL_MS,
+      );
+    }, TICK_INTERVAL_MS);
+  }
+
+  private syncWallClock(): void {
+    if (this.destroyed || this.phase !== "playing" || this.lastWallMs === null) {
+      return;
+    }
+    const cur = this.now();
+    const wallDelta = cur - this.lastWallMs;
+    this.lastWallMs = cur;
+    if (Number.isFinite(wallDelta) && wallDelta > 0) {
+      this.tick(wallDelta);
+    }
+  }
+
   start(): void {
+    if (this.destroyed) return;
     this.stop();
     this.phase = "playing";
     this.score = 0;
@@ -121,27 +154,36 @@ export class CakeDecorController {
     this.lastProgressBucket = -1;
     this.emitProgress();
     this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.timer = setInterval(() => this.tick(TICK_INTERVAL_MS), TICK_INTERVAL_MS);
+    this.startInterval();
     this.onUi?.();
   }
 
   pipeCurrentSlot(): PipeDecorOutcome {
-    if (this.phase !== "playing") return "ignored";
+    this.syncWallClock();
+    if (this.destroyed || this.phase !== "playing") return "ignored";
     const slot = this.slots[this.nozzleIndex];
     if (!slot) return "ignored";
 
     if (slot.topping !== null) {
+      const hadCombo = this.combo > 0;
       this.combo = 0;
       this.statusText = "该槽已点缀，重复裱花重置连击！";
       this.statusTone = "bad";
+      if (hadCombo) {
+        this.onEmit({ kind: "score", score: this.score, delta: 0, combo: 0 });
+      }
       this.onUi?.();
       return "duplicate";
     }
 
     if (!slot.isTarget) {
+      const hadCombo = this.combo > 0;
       this.combo = 0;
       this.statusText = "非发光裱花槽，连击重置！瞄准亮起槽位";
       this.statusTone = "bad";
+      if (hadCombo) {
+        this.onEmit({ kind: "score", score: this.score, delta: 0, combo: 0 });
+      }
       this.onUi?.();
       return "miss";
     }
@@ -170,7 +212,7 @@ export class CakeDecorController {
   }
 
   tick(ms: number): void {
-    if (this.phase !== "playing") return;
+    if (this.destroyed || this.phase !== "playing") return;
     this.elapsedMs += ms;
     const dtSec = ms / 1000;
 
@@ -195,6 +237,8 @@ export class CakeDecorController {
   }
 
   pause(): void {
+    if (this.destroyed || this.phase !== "playing") return;
+    this.syncWallClock();
     if (this.phase !== "playing") return;
     this.phase = "paused";
     this.stop();
@@ -202,15 +246,14 @@ export class CakeDecorController {
   }
 
   resume(): void {
-    if (this.phase !== "paused") return;
+    if (this.destroyed || this.phase !== "paused") return;
     this.phase = "playing";
-    if (!this.timer) {
-      this.timer = setInterval(() => this.tick(TICK_INTERVAL_MS), TICK_INTERVAL_MS);
-    }
+    this.startInterval();
     this.onUi?.();
   }
 
   reset(): void {
+    if (this.destroyed) return;
     this.stop();
     this.phase = "idle";
     this.score = 0;
@@ -230,6 +273,12 @@ export class CakeDecorController {
       clearInterval(this.timer);
       this.timer = null;
     }
+    this.lastWallMs = null;
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    this.stop();
   }
 
   private addScore(points: number): number {

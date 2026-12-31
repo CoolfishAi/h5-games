@@ -86,6 +86,41 @@ describe("DomLotteryController", () => {
     expect(ctrl.getState().kind).toBe("idle");
     ctrl.destroy();
   });
+
+  it("ignores overlapping reveal_draw while an active reveal animation is in flight", () => {
+    const events: GameEvent[] = [];
+    const pendingTimers: Array<() => void> = [];
+    const ctrl = createLotteryController({
+      durationMs: 900,
+      onEmit: (e) => events.push(e),
+      scheduleTimeout: (cb) => {
+        pendingTimers.push(cb);
+        return () => {
+          const idx = pendingTimers.indexOf(cb);
+          if (idx >= 0) pendingTimers.splice(idx, 1);
+        };
+      },
+    });
+
+    expect(ctrl.requestDraw(0)).toBe(true);
+    ctrl.dispatch(makeRevealCommand());
+    expect(ctrl.getState().kind).toBe("animating");
+
+    const secondCmd = makeRevealCommand();
+    if (secondCmd.kind === "reveal_draw") {
+      ctrl.dispatch({
+        ...secondCmd,
+        prizeId: parsePrizeId("prize-2"),
+      });
+    }
+
+    pendingTimers.shift()?.();
+    expect(events[1]).toEqual({
+      kind: "reveal_complete",
+      prizeId: parsePrizeId("prize-1"),
+    });
+    ctrl.destroy();
+  });
 });
 
 describe("DomScoreTimer", () => {

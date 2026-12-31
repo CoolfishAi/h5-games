@@ -388,4 +388,148 @@ describe("@h5-games/game-pinball-drop", () => {
       vi.useRealTimers();
     }
   });
+
+  it("preserves explicit pause across reveal_draw and overlapping commands until resume()", async () => {
+    vi.useFakeTimers();
+    const stubCanvas = {
+      style: {} as Record<string, string>,
+      width: 0,
+      height: 0,
+      parentElement: null as unknown,
+      setAttribute: () => {},
+      getContext: () => null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const stubContainer = {
+      style: { position: "relative" },
+      textContent: "",
+      ownerDocument: {
+        defaultView: null,
+        createElement: () => stubCanvas,
+      },
+      appendChild: (el: typeof stubCanvas) => {
+        el.parentElement = stubContainer;
+      },
+      removeChild: (el: typeof stubCanvas) => {
+        el.parentElement = null;
+      },
+      getBoundingClientRect: () => ({ width: 340, height: 450 }),
+    };
+    const emitted: GameEvent[] = [];
+    const snapshot = ActivitySnapshotSchema.parse({
+      activityId: "act-pinball-drop",
+      engineId: "pinball-drop",
+      title: "幸运弹珠台",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: { themePrimary: "#7C3AED" },
+      rules: { maxPlaysPerDay: 5, rulesText: ["规则"] },
+      share: {
+        title: "弹珠台",
+        description: "描述",
+        imageUrl: "/assets/saas/cover-pinball-drop.jpg",
+      },
+      prizes: [
+        {
+          prizeId: "p-1",
+          kind: "none",
+          name: "谢谢参与",
+          imageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
+          weight: 50,
+        },
+        {
+          prizeId: "p-2",
+          kind: "none",
+          name: "再接再厉",
+          imageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
+          weight: 50,
+        },
+      ],
+      engineParams: { dropDurationMs: 1200, pegRows: 5 },
+    });
+    const runtime = await pinballDropModule.mount({
+      container: stubContainer as unknown as HTMLElement,
+      snapshot,
+      hostEnv: "browser",
+      muted: true,
+      emit: (ev) => emitted.push(ev),
+    });
+    try {
+      const outcome1 = DrawOutcomeSchema.parse({
+        kind: "miss",
+        prizeId: "p-1",
+        prizeName: "谢谢参与",
+        message: "未中奖",
+      });
+      const outcome2 = DrawOutcomeSchema.parse({
+        kind: "miss",
+        prizeId: "p-2",
+        prizeName: "再接再厉",
+        message: "未中奖",
+      });
+      runtime.start();
+      runtime.pause();
+      runtime.dispatch({
+        kind: "reveal_draw",
+        prizeId: parsePrizeId("p-1"),
+        outcome: outcome1,
+      });
+      runtime.dispatch({
+        kind: "reveal_draw",
+        prizeId: parsePrizeId("p-2"),
+        outcome: outcome2,
+      });
+      vi.advanceTimersByTime(2500);
+      expect(emitted.some((e) => e.kind === "reveal_complete")).toBe(false);
+
+      runtime.resume();
+      vi.advanceTimersByTime(2000);
+      expect(emitted.find((e) => e.kind === "reveal_complete")).toEqual({
+        kind: "reveal_complete",
+        prizeId: parsePrizeId("p-1"),
+      });
+    } finally {
+      runtime.destroy();
+      vi.useRealTimers();
+    }
+  });
+
+  it("routes sold-out null-prizeId misses into a dedicated miss pocket and converges smoothly at 1200ms / 8 rows", () => {
+    const winOnlyPrizes = SAMPLE_PRIZES.filter((p) => !p.isMiss);
+    const soldOutSim = createPinballDropSimulation({
+      prizes: winOnlyPrizes,
+      dropDurationMs: 1200,
+      pegRows: 8,
+    });
+    try {
+      expect(soldOutSim.requestLaunch()).toBe(true);
+      expect(soldOutSim.beginDrop(null, "miss")).toBe(true);
+      const startSnap = soldOutSim.getSnapshot();
+      const target = startSnap.pockets[startSnap.targetPocketIndex];
+      expect(target).toBeDefined();
+      expect(target?.isMiss).toBe(true);
+
+      let prevX = startSnap.ballX;
+      let prevY = startSnap.ballY;
+      let maxStepJump = 0;
+      for (let i = 0; i < 80; i += 1) {
+        soldOutSim.step(1000 / 60);
+        const snap = soldOutSim.getSnapshot();
+        const jump = Math.hypot(snap.ballX - prevX, snap.ballY - prevY);
+        if (jump > maxStepJump) maxStepJump = jump;
+        prevX = snap.ballX;
+        prevY = snap.ballY;
+        if (snap.phase === "revealed") break;
+      }
+      const endSnap = soldOutSim.getSnapshot();
+      expect(endSnap.phase).toBe("revealed");
+      expect(maxStepJump).toBeLessThan(32);
+      expect(endSnap.ballX).toBeGreaterThanOrEqual(target!.x);
+      expect(endSnap.ballX).toBeLessThanOrEqual(target!.x + target!.width);
+    } finally {
+      soldOutSim.destroy();
+    }
+  });
 });

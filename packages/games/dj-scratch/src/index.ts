@@ -92,12 +92,6 @@ export const djScratchModule: GameModule = {
       }
     };
 
-    const emitScore = (delta: number): void => {
-      if (delta !== 0 && !destroyed) {
-        context.emit({ kind: "score", score: state.score, delta, combo: state.combo });
-      }
-    };
-
     let lastProgressBucket = -1;
     const emitProgress = (): void => {
       if (destroyed) return;
@@ -115,17 +109,34 @@ export const djScratchModule: GameModule = {
     };
 
     const triggerLane = (lane: DjLaneIndex): void => {
+      const prevCombo = state.combo;
       const res = tapDjLane(state, lane);
       if (res.judge === "perfect") audio.play("catch");
       else if (res.judge === "good") audio.play("tick");
       else audio.play("bomb");
-      emitScore(res.scoreDelta);
+      if (res.scoreDelta !== 0 || state.combo !== prevCombo) {
+        context.emit({
+          kind: "score",
+          score: state.score,
+          delta: res.scoreDelta,
+          combo: state.combo,
+        });
+      }
       render();
     };
 
     const loop = new FixedTimestepLoop({
       update: (dt) => {
+        const prevCombo = state.combo;
         const res = stepDjScratch(state, dt);
+        if (state.combo !== prevCombo && !destroyed) {
+          context.emit({
+            kind: "score",
+            score: state.score,
+            delta: 0,
+            combo: state.combo,
+          });
+        }
         emitProgress();
         if (res.ended && !destroyed) {
           audio.play("win");

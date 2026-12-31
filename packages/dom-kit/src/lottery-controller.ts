@@ -90,6 +90,9 @@ export class DomLotteryController {
     if (this.destroyed || command.kind !== "reveal_draw") {
       return;
     }
+    if (this.state.kind === "animating") {
+      return;
+    }
     const selectedIndex =
       this.state.kind === "idle" ? 0 : this.state.selectedIndex;
     this.clearTimer();

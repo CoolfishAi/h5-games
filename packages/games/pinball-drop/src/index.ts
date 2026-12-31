@@ -261,16 +261,17 @@ export const pinballDropModule: GameModule = {
       dispatch(command: ShellCommand): void {
         if (destroyed) return;
         if (command.kind === "reveal_draw") {
-          void audio.unlock();
-          paused = false;
-          sim.setPaused(false);
-          if (sim.beginDrop(command.prizeId, command.outcome.kind)) {
-            pendingPrizeId = command.prizeId;
+          if (!sim.beginDrop(command.prizeId, command.outcome.kind)) {
+            return;
           }
-          if (loop.getState() === "paused") {
-            loop.resume();
-          } else if (loop.getState() === "idle") {
-            loop.start();
+          pendingPrizeId = command.prizeId;
+          if (!paused) {
+            void audio.unlock();
+            if (loop.getState() === "paused") {
+              loop.resume();
+            } else if (loop.getState() === "idle") {
+              loop.start();
+            }
           }
           renderFrame();
         }

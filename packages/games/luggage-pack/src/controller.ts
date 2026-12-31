@@ -378,12 +378,15 @@ export class LuggagePackController {
 
   private scoredItemIds = new Set<string>();
   private timer: ReturnType<typeof setInterval> | null = null;
+  private lastWallMs: number | null = null;
   private lastProgressBucket = -1;
+  private destroyed = false;
 
   constructor(
     private readonly durationSec: number,
     private readonly onEmit: (event: GameEvent) => void,
     private readonly onUi?: () => void,
+    private readonly now: () => number = () => Date.now(),
   ) {
     this.loadPuzzle(0);
   }
@@ -428,7 +431,37 @@ export class LuggagePackController {
     this.scoredItemIds.clear();
   }
 
+  private startInterval(): void {
+    if (this.destroyed || this.timer !== null) return;
+    this.lastWallMs = this.now();
+    this.timer = setInterval(() => {
+      if (this.destroyed || this.phase !== "playing") return;
+      const cur = this.now();
+      const prev = this.lastWallMs ?? cur;
+      this.lastWallMs = cur;
+      const wallDelta = cur - prev;
+      this.tick(
+        Number.isFinite(wallDelta) && wallDelta > 0
+          ? wallDelta
+          : TICK_INTERVAL_MS,
+      );
+    }, TICK_INTERVAL_MS);
+  }
+
+  private syncWallClock(): void {
+    if (this.destroyed || this.phase !== "playing" || this.lastWallMs === null) {
+      return;
+    }
+    const cur = this.now();
+    const wallDelta = cur - this.lastWallMs;
+    this.lastWallMs = cur;
+    if (Number.isFinite(wallDelta) && wallDelta > 0) {
+      this.tick(wallDelta);
+    }
+  }
+
   start(): void {
+    if (this.destroyed) return;
     this.stop();
     this.phase = "playing";
     this.score = 0;
@@ -441,12 +474,13 @@ export class LuggagePackController {
     this.lastProgressBucket = -1;
     this.emitProgress();
     this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.timer = setInterval(() => this.tick(TICK_INTERVAL_MS), TICK_INTERVAL_MS);
+    this.startInterval();
     this.onUi?.();
   }
 
   selectItem(itemId: string): boolean {
-    if (this.phase !== "playing") return false;
+    this.syncWallClock();
+    if (this.destroyed || this.phase !== "playing") return false;
     const item = this.getItemById(itemId);
     if (!item) return false;
     if (item.placed) {
@@ -460,7 +494,8 @@ export class LuggagePackController {
   }
 
   rotateSelected(): boolean {
-    if (this.phase !== "playing") return false;
+    this.syncWallClock();
+    if (this.destroyed || this.phase !== "playing") return false;
     const item = this.getItemById(this.selectedItemId);
     if (!item || item.placed) return false;
     item.rotation = (item.rotation + 1) % 4;
@@ -471,7 +506,8 @@ export class LuggagePackController {
   }
 
   clearBoard(): void {
-    if (this.phase !== "playing") return;
+    this.syncWallClock();
+    if (this.destroyed || this.phase !== "playing") return;
     this.grid = Array.from({ length: GRID_SIZE }, () =>
       Array.from({ length: GRID_SIZE }, () => null),
     );
@@ -512,7 +548,8 @@ export class LuggagePackController {
   }
 
   tapCell(row: number, col: number): boolean {
-    if (this.phase !== "playing") return false;
+    this.syncWallClock();
+    if (this.destroyed || this.phase !== "playing") return false;
     if (row < 0 || row >= GRID_SIZE || col < 0 || col >= GRID_SIZE) return false;
 
     const existingId = this.grid[row]?.[col];
@@ -532,7 +569,8 @@ export class LuggagePackController {
   }
 
   placeSelectedAt(row: number, col: number, allowSmartAnchor = false): boolean {
-    if (this.phase !== "playing") return false;
+    this.syncWallClock();
+    if (this.destroyed || this.phase !== "playing") return false;
     const item = this.getItemById(this.selectedItemId);
     if (!item || item.placed) return false;
 
@@ -604,7 +642,7 @@ export class LuggagePackController {
   }
 
   tick(ms: number): void {
-    if (this.phase !== "playing") return;
+    if (this.destroyed || this.phase !== "playing") return;
     this.elapsedMs += ms;
     this.emitProgress();
 
@@ -622,6 +660,8 @@ export class LuggagePackController {
   }
 
   pause(): void {
+    if (this.destroyed || this.phase !== "playing") return;
+    this.syncWallClock();
     if (this.phase !== "playing") return;
     this.phase = "paused";
     this.stop();
@@ -629,15 +669,14 @@ export class LuggagePackController {
   }
 
   resume(): void {
-    if (this.phase !== "paused") return;
+    if (this.destroyed || this.phase !== "paused") return;
     this.phase = "playing";
-    if (!this.timer) {
-      this.timer = setInterval(() => this.tick(TICK_INTERVAL_MS), TICK_INTERVAL_MS);
-    }
+    this.startInterval();
     this.onUi?.();
   }
 
   reset(): void {
+    if (this.destroyed) return;
     this.stop();
     this.phase = "idle";
     this.score = 0;
@@ -655,6 +694,12 @@ export class LuggagePackController {
       clearInterval(this.timer);
       this.timer = null;
     }
+    this.lastWallMs = null;
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    this.stop();
   }
 
   private addScore(points: number): number {

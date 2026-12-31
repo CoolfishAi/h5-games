@@ -178,13 +178,16 @@ export class ReversiBlitzController {
 
   private aiTurnCount = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private lastWallMs: number | null = null;
   private aiTimer: ReturnType<typeof setTimeout> | null = null;
+  private destroyed = false;
 
   constructor(
     private readonly durSec: number,
     private readonly onEmit: (e: GameEvent) => void,
     private readonly onUi?: () => void,
     private readonly aiDelayMs = 240,
+    private readonly now: () => number = () => Date.now(),
   ) {}
 
   getValidPlayerMoves(): Map<number, number[]> {
@@ -224,10 +227,36 @@ export class ReversiBlitzController {
     });
   }
 
+  private startInterval(): void {
+    if (this.destroyed || this.timer !== null) return;
+    this.lastWallMs = this.now();
+    this.timer = setInterval(() => {
+      if (this.destroyed || this.phase !== "playing") return;
+      const cur = this.now();
+      const prev = this.lastWallMs ?? cur;
+      this.lastWallMs = cur;
+      const wallDelta = cur - prev;
+      this.tick(Number.isFinite(wallDelta) && wallDelta > 0 ? wallDelta : 100);
+    }, 100);
+  }
+
+  private syncWallClock(): void {
+    if (this.destroyed || this.phase !== "playing" || this.lastWallMs === null) {
+      return;
+    }
+    const cur = this.now();
+    const wallDelta = cur - this.lastWallMs;
+    this.lastWallMs = cur;
+    if (Number.isFinite(wallDelta) && wallDelta > 0) {
+      this.tick(wallDelta);
+    }
+  }
+
   private finishCurrentBoard(): void {
     const counts = countReversiDiscs(this.board);
     this.boardsCompleted += 1;
     let bonus = 0;
+    const hadCombo = this.combo > 0;
     if (counts.gold > counts.obsidian) {
       this.boardsWon += 1;
       this.combo += 1;
@@ -248,6 +277,8 @@ export class ReversiBlitzController {
     this.clearAiTimer();
     if (bonus > 0) {
       this.awardScore(bonus);
+    } else if (hadCombo) {
+      this.onEmit({ kind: "score", score: this.score, delta: 0, combo: 0 });
     }
   }
 
@@ -279,6 +310,7 @@ export class ReversiBlitzController {
   }
 
   start(): void {
+    if (this.destroyed) return;
     this.stop();
     this.score = 0;
     this.combo = 0;
@@ -295,12 +327,13 @@ export class ReversiBlitzController {
     const totalMs = Math.max(1, this.durSec * 1000);
     this.onEmit({ kind: "progress", remainingMs: totalMs, elapsedMs: 0, progress: 0 });
     this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.timer = setInterval(() => this.tick(100), 100);
+    this.startInterval();
     this.onUi?.();
   }
 
   placePlayerDisc(index: number): boolean {
-    if (this.phase !== "playing" || this.turn !== 1) return false;
+    this.syncWallClock();
+    if (this.destroyed || this.phase !== "playing" || this.turn !== 1) return false;
     const result = applyReversiMove(this.board, index, 1);
     if (!result) return false;
 
@@ -318,7 +351,8 @@ export class ReversiBlitzController {
   }
 
   stepAiTurn(): boolean {
-    if (this.phase !== "playing" || this.turn !== 2) return false;
+    this.syncWallClock();
+    if (this.destroyed || this.phase !== "playing" || this.turn !== 2) return false;
     this.clearAiTimer();
     const aiMove = chooseAiReversiMove(this.board, this.aiTurnCount);
     this.aiTurnCount += 1;
@@ -339,22 +373,24 @@ export class ReversiBlitzController {
   }
 
   tick(ms: number): void {
-    if (this.phase !== "playing") return;
+    if (this.destroyed || this.phase !== "playing") return;
     this.elapsedMs += ms;
     const totalMs = Math.max(1, this.durSec * 1000);
+    const clampedElapsed = Math.min(totalMs, this.elapsedMs);
     this.onEmit({
       kind: "progress",
-      remainingMs: Math.max(0, totalMs - this.elapsedMs),
-      elapsedMs: Math.min(totalMs, this.elapsedMs),
-      progress: Math.min(1, this.elapsedMs / totalMs),
+      remainingMs: Math.max(0, totalMs - clampedElapsed),
+      elapsedMs: clampedElapsed,
+      progress: Math.min(1, clampedElapsed / totalMs),
     });
     if (this.elapsedMs >= totalMs) {
+      this.elapsedMs = totalMs;
       this.phase = "ended";
       this.stop();
       this.onEmit({
         kind: "finish",
         score: this.score,
-        durationMs: this.elapsedMs,
+        durationMs: totalMs,
         metrics: {
           boardsWon: this.boardsWon,
           boardsCompleted: this.boardsCompleted,
@@ -365,6 +401,8 @@ export class ReversiBlitzController {
   }
 
   pause(): void {
+    if (this.destroyed || this.phase !== "playing") return;
+    this.syncWallClock();
     if (this.phase !== "playing") return;
     this.phase = "paused";
     this.stop();
@@ -372,11 +410,9 @@ export class ReversiBlitzController {
   }
 
   resume(): void {
-    if (this.phase !== "paused") return;
+    if (this.destroyed || this.phase !== "paused") return;
     this.phase = "playing";
-    if (!this.timer) {
-      this.timer = setInterval(() => this.tick(100), 100);
-    }
+    this.startInterval();
     if (this.turn === 2 && this.aiTimer === null) {
       this.scheduleAiMove();
     }
@@ -384,6 +420,7 @@ export class ReversiBlitzController {
   }
 
   reset(): void {
+    if (this.destroyed) return;
     this.stop();
     this.phase = "idle";
     this.score = 0;
@@ -404,7 +441,13 @@ export class ReversiBlitzController {
       clearInterval(this.timer);
       this.timer = null;
     }
+    this.lastWallMs = null;
     this.clearAiTimer();
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    this.stop();
   }
 }
 
@@ -518,19 +561,32 @@ export const reversiBlitzModule: GameModule = {
     ctx.container.appendChild(root);
     sync();
 
+    let destroyed = false;
+
     return {
-      start: () => ctrl.start(),
-      pause: () => ctrl.pause(),
-      resume: () => ctrl.resume(),
-      reset: () => ctrl.reset(),
+      start: () => {
+        if (!destroyed) ctrl.start();
+      },
+      pause: () => {
+        if (!destroyed) ctrl.pause();
+      },
+      resume: () => {
+        if (!destroyed) ctrl.resume();
+      },
+      reset: () => {
+        if (!destroyed) ctrl.reset();
+      },
       setMuted: () => {},
       applySkin: (nextSkin) => {
+        if (destroyed) return;
         skin = resolveReversiBlitzSkin(nextSkin);
         sync();
       },
       dispatch: (_command: ShellCommand) => {},
       destroy: () => {
-        ctrl.stop();
+        if (destroyed) return;
+        destroyed = true;
+        ctrl.destroy();
         root.remove();
       },
     };

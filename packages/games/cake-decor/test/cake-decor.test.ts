@@ -208,4 +208,37 @@ describe("cake-decor DOM score engine", () => {
     expect(events.some((e) => e.kind === "finish" && e.score === 2000)).toBe(true);
     ctrl.stop();
   });
+
+  it("enforces wall-clock deadline under throttled callbacks, excludes paused time, emits combo=0 on miss, and stays terminal after destroy()", () => {
+    let wallMs = 10_000;
+    const events: GameEvent[] = [];
+    const ctrl = new CakeDecorController(10, (e) => events.push(e), undefined, () => wallMs);
+    ctrl.start();
+    ctrl.nozzleIndex = ctrl.currentOrder.targetIndices[0]!;
+    expect(ctrl.pipeCurrentSlot()).toBe("placed");
+    expect(ctrl.combo).toBe(1);
+
+    // Duplicate pipe resets combo and emits combo: 0
+    expect(ctrl.pipeCurrentSlot()).toBe("duplicate");
+    expect(events[events.length - 1]).toEqual({ kind: "score", score: ctrl.score, delta: 0, combo: 0 });
+
+    wallMs += 4000;
+    ctrl.pause();
+    expect(ctrl.phase).toBe("paused");
+    expect(ctrl.elapsedMs).toBe(4000);
+    wallMs += 25_000;
+    expect(ctrl.pipeCurrentSlot()).toBe("ignored");
+
+    ctrl.resume();
+    wallMs += 7000;
+    const scoreBeforeExpire = ctrl.score;
+    ctrl.nozzleIndex = ctrl.currentOrder.targetIndices[1]!;
+    expect(ctrl.pipeCurrentSlot()).toBe("ignored");
+    expect(ctrl.phase).toBe("ended");
+    expect(ctrl.score).toBe(scoreBeforeExpire);
+
+    ctrl.destroy();
+    ctrl.resume();
+    expect(ctrl.phase).toBe("ended");
+  });
 });

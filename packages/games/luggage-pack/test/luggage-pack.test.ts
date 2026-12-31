@@ -212,4 +212,28 @@ describe("luggage-pack DOM score engine", () => {
     expect(events.some((e) => e.kind === "finish" && e.score === 2000)).toBe(true);
     ctrl.stop();
   });
+
+  it("enforces wall-clock deadline under throttled callbacks, excludes paused time, and stays terminal after destroy()", () => {
+    let wallMs = 20_000;
+    const events: GameEvent[] = [];
+    const ctrl = new LuggagePackController(10, (e) => events.push(e), undefined, () => wallMs);
+    ctrl.start();
+    wallMs += 3500;
+    ctrl.pause();
+    expect(ctrl.phase).toBe("paused");
+    expect(ctrl.elapsedMs).toBe(3500);
+    wallMs += 20_000;
+    expect(ctrl.placeSelectedAt(0, 0)).toBe(false);
+
+    ctrl.resume();
+    wallMs += 7500;
+    expect(ctrl.placeSelectedAt(0, 0)).toBe(false);
+    expect(ctrl.phase).toBe("ended");
+    expect(ctrl.score).toBe(0);
+    expect(events.some((e) => e.kind === "finish")).toBe(true);
+
+    ctrl.destroy();
+    ctrl.start();
+    expect(ctrl.phase).toBe("ended");
+  });
 });

@@ -251,7 +251,7 @@ export const cakeDecorModule: GameModule = {
       destroy(): void {
         if (destroyed) return;
         destroyed = true;
-        ctrl.stop();
+        ctrl.destroy();
         pipeBtn.removeEventListener("click", onPipeClick);
         turntableRing.removeEventListener("click", onPipeClick);
         win?.removeEventListener("keydown", onKeyDown);

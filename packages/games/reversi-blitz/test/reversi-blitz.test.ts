@@ -304,4 +304,28 @@ describe("reversi-blitz 4x4 DOM board engine", () => {
     }
     ctrl.stop();
   });
+
+  it("enforces wall-clock deadline under throttled callbacks, excludes paused time, and stays terminal after destroy()", () => {
+    let wallMs = 60_000;
+    const events: GameEvent[] = [];
+    const ctrl = new ReversiBlitzController(10, (e) => events.push(e), undefined, 0, () => wallMs);
+    ctrl.start();
+    wallMs += 3000;
+    ctrl.pause();
+    expect(ctrl.phase).toBe("paused");
+    expect(ctrl.elapsedMs).toBe(3000);
+    wallMs += 20_000;
+    expect(ctrl.placePlayerDisc(1)).toBe(false);
+
+    ctrl.resume();
+    wallMs += 8000;
+    expect(ctrl.placePlayerDisc(1)).toBe(false);
+    expect(ctrl.phase).toBe("ended");
+    expect(ctrl.score).toBe(0);
+    expect(events.some((e) => e.kind === "finish")).toBe(true);
+
+    ctrl.destroy();
+    ctrl.start();
+    expect(ctrl.phase).toBe("ended");
+  });
 });

@@ -482,11 +482,14 @@ export class TangramFitController {
   private silhouetteSet = new Set<number>();
   private scoredPieceIds = new Set<string>();
   private timer: ReturnType<typeof setInterval> | null = null;
+  private lastWallMs: number | null = null;
+  private destroyed = false;
 
   constructor(
     private readonly durSec: number,
     private readonly onEmit: (e: GameEvent) => void,
     private readonly onUi?: () => void,
+    private readonly now: () => number = () => Date.now(),
   ) {
     this.loadPuzzle(0);
   }
@@ -533,7 +536,33 @@ export class TangramFitController {
     this.selectedPieceId = next?.def.id ?? null;
   }
 
+  private startInterval(): void {
+    if (this.destroyed || this.timer !== null) return;
+    this.lastWallMs = this.now();
+    this.timer = setInterval(() => {
+      if (this.destroyed || this.phase !== "playing") return;
+      const cur = this.now();
+      const prev = this.lastWallMs ?? cur;
+      this.lastWallMs = cur;
+      const wallDelta = cur - prev;
+      this.tick(Number.isFinite(wallDelta) && wallDelta > 0 ? wallDelta : 100);
+    }, 100);
+  }
+
+  private syncWallClock(): void {
+    if (this.destroyed || this.phase !== "playing" || this.lastWallMs === null) {
+      return;
+    }
+    const cur = this.now();
+    const wallDelta = cur - this.lastWallMs;
+    this.lastWallMs = cur;
+    if (Number.isFinite(wallDelta) && wallDelta > 0) {
+      this.tick(wallDelta);
+    }
+  }
+
   start(): void {
+    if (this.destroyed) return;
     this.stop();
     this.score = 0;
     this.combo = 0;
@@ -545,12 +574,13 @@ export class TangramFitController {
     const totalMs = Math.max(1, this.durSec * 1000);
     this.onEmit({ kind: "progress", remainingMs: totalMs, elapsedMs: 0, progress: 0 });
     this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.timer = setInterval(() => this.tick(100), 100);
+    this.startInterval();
     this.onUi?.();
   }
 
   selectPiece(pieceId: string): boolean {
-    if (this.phase !== "playing") return false;
+    this.syncWallClock();
+    if (this.destroyed || this.phase !== "playing") return false;
     const piece = this.pieces.find((p) => p.def.id === pieceId);
     if (!piece || piece.placedIndices !== null) return false;
     this.selectedPieceId = pieceId;
@@ -560,7 +590,8 @@ export class TangramFitController {
   }
 
   rotateSelected(): boolean {
-    if (this.phase !== "playing" || !this.selectedPieceId) return false;
+    this.syncWallClock();
+    if (this.destroyed || this.phase !== "playing" || !this.selectedPieceId) return false;
     const piece = this.pieces.find((p) => p.def.id === this.selectedPieceId);
     if (!piece || piece.placedIndices !== null) return false;
     piece.rotation = (piece.rotation + 1) % 4;
@@ -570,7 +601,8 @@ export class TangramFitController {
   }
 
   tapBoardCell(index: number): boolean {
-    if (this.phase !== "playing") return false;
+    this.syncWallClock();
+    if (this.destroyed || this.phase !== "playing") return false;
     if (index < 0 || index >= TANGRAM_CELL_COUNT) return false;
 
     const occupied = this.getOccupiedMap();
@@ -655,7 +687,9 @@ export class TangramFitController {
   }
 
   resetCurrentPuzzle(): boolean {
-    if (this.phase !== "playing") return false;
+    this.syncWallClock();
+    if (this.destroyed || this.phase !== "playing") return false;
+    const hadCombo = this.combo > 0;
     for (const piece of this.pieces) {
       piece.placedIndices = null;
       piece.rotation = piece.def.initialRotation;
@@ -663,27 +697,32 @@ export class TangramFitController {
     this.combo = 0;
     this.selectedPieceId = this.pieces[0]?.def.id ?? null;
     this.statusMessage = `已重置「${this.currentPuzzle().name}」`;
+    if (hadCombo) {
+      this.onEmit({ kind: "score", score: this.score, delta: 0, combo: 0 });
+    }
     this.onUi?.();
     return true;
   }
 
   tick(ms: number): void {
-    if (this.phase !== "playing") return;
+    if (this.destroyed || this.phase !== "playing") return;
     this.elapsedMs += ms;
     const totalMs = Math.max(1, this.durSec * 1000);
+    const clampedElapsed = Math.min(totalMs, this.elapsedMs);
     this.onEmit({
       kind: "progress",
-      remainingMs: Math.max(0, totalMs - this.elapsedMs),
-      elapsedMs: Math.min(totalMs, this.elapsedMs),
-      progress: Math.min(1, this.elapsedMs / totalMs),
+      remainingMs: Math.max(0, totalMs - clampedElapsed),
+      elapsedMs: clampedElapsed,
+      progress: Math.min(1, clampedElapsed / totalMs),
     });
     if (this.elapsedMs >= totalMs) {
+      this.elapsedMs = totalMs;
       this.phase = "ended";
       this.stop();
       this.onEmit({
         kind: "finish",
         score: this.score,
-        durationMs: this.elapsedMs,
+        durationMs: totalMs,
         metrics: { clearedSilhouettes: this.clearedCount },
       });
       this.onUi?.();
@@ -691,6 +730,8 @@ export class TangramFitController {
   }
 
   pause(): void {
+    if (this.destroyed || this.phase !== "playing") return;
+    this.syncWallClock();
     if (this.phase !== "playing") return;
     this.phase = "paused";
     this.stop();
@@ -698,15 +739,14 @@ export class TangramFitController {
   }
 
   resume(): void {
-    if (this.phase !== "paused") return;
+    if (this.destroyed || this.phase !== "paused") return;
     this.phase = "playing";
-    if (!this.timer) {
-      this.timer = setInterval(() => this.tick(100), 100);
-    }
+    this.startInterval();
     this.onUi?.();
   }
 
   reset(): void {
+    if (this.destroyed) return;
     this.stop();
     this.phase = "idle";
     this.score = 0;
@@ -723,6 +763,12 @@ export class TangramFitController {
       clearInterval(this.timer);
       this.timer = null;
     }
+    this.lastWallMs = null;
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    this.stop();
   }
 }
 
@@ -900,19 +946,32 @@ export const tangramFitModule: GameModule = {
     ctx.container.appendChild(root);
     sync();
 
+    let destroyed = false;
+
     return {
-      start: () => ctrl.start(),
-      pause: () => ctrl.pause(),
-      resume: () => ctrl.resume(),
-      reset: () => ctrl.reset(),
+      start: () => {
+        if (!destroyed) ctrl.start();
+      },
+      pause: () => {
+        if (!destroyed) ctrl.pause();
+      },
+      resume: () => {
+        if (!destroyed) ctrl.resume();
+      },
+      reset: () => {
+        if (!destroyed) ctrl.reset();
+      },
       setMuted: () => {},
       applySkin: (nextSkin) => {
+        if (destroyed) return;
         skin = resolveTangramFitSkin(nextSkin);
         sync();
       },
       dispatch: (_command: ShellCommand) => {},
       destroy: () => {
-        ctrl.stop();
+        if (destroyed) return;
+        destroyed = true;
+        ctrl.destroy();
         doc.removeEventListener("keydown", onKeyDown);
         root.remove();
       },

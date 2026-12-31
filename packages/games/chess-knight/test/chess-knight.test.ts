@@ -286,4 +286,28 @@ describe("chess-knight 5x5 DOM tactical puzzle engine", () => {
     }
     ctrl.stop();
   });
+
+  it("enforces wall-clock deadline under throttled callbacks, excludes paused time, and stays terminal after destroy()", () => {
+    let wallMs = 30_000;
+    const events: GameEvent[] = [];
+    const ctrl = new ChessKnightController(10, (e) => events.push(e), undefined, () => wallMs);
+    ctrl.start();
+    wallMs += 2500;
+    ctrl.pause();
+    expect(ctrl.phase).toBe("paused");
+    expect(ctrl.elapsedMs).toBe(2500);
+    wallMs += 20_000;
+    expect(ctrl.moveTo(1)).toBe(false);
+
+    ctrl.resume();
+    wallMs += 8500;
+    expect(ctrl.moveTo(1)).toBe(false);
+    expect(ctrl.phase).toBe("ended");
+    expect(ctrl.score).toBe(0);
+    expect(events.some((e) => e.kind === "finish")).toBe(true);
+
+    ctrl.destroy();
+    ctrl.start();
+    expect(ctrl.phase).toBe("ended");
+  });
 });

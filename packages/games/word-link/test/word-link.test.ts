@@ -269,4 +269,43 @@ describe("word-link Chinese poetry DOM puzzle engine", () => {
     }
     ctrl.stop();
   });
+
+  it("enforces wall-clock deadline under throttled callbacks, excludes paused time, emits combo=0 on miss, and stays terminal after destroy()", () => {
+    let wallMs = 50_000;
+    const events: GameEvent[] = [];
+    const ctrl = new WordLinkController(10, (e) => events.push(e), undefined, 202619, () => wallMs);
+    ctrl.start();
+
+    const firstTile = ctrl.tiles.find((t) => t.char === ctrl.expectedChar())!;
+    expect(ctrl.tapTile(firstTile.index)).toBe(true);
+    expect(ctrl.combo).toBe(1);
+
+    const wrongTile = ctrl.tiles.find((t) => !t.used && t.char !== ctrl.expectedChar())!;
+    expect(ctrl.tapTile(wrongTile.index)).toBe(false);
+    expect(events[events.length - 1]).toEqual({ kind: "score", score: 8, delta: 0, combo: 0 });
+    expect(ctrl.wrongTileIndex).toBe(wrongTile.index);
+
+    wallMs += 3000;
+    ctrl.pause();
+    expect(ctrl.phase).toBe("paused");
+    expect(ctrl.wrongTileIndex).toBeNull();
+    expect(ctrl.elapsedMs).toBe(3000);
+    wallMs += 30_000;
+    expect(ctrl.tapTile(wrongTile.index)).toBe(false);
+
+    ctrl.resume();
+    expect(ctrl.phase).toBe("playing");
+
+    wallMs += 8000;
+    const nextTile = ctrl.tiles.find((t) => !t.used && t.char === ctrl.expectedChar())!;
+    const scoreBeforeExpire = ctrl.score;
+    expect(ctrl.tapTile(nextTile.index)).toBe(false);
+    expect(ctrl.phase).toBe("ended");
+    expect(ctrl.score).toBe(scoreBeforeExpire);
+    expect(events.some((e) => e.kind === "finish")).toBe(true);
+
+    ctrl.destroy();
+    ctrl.start();
+    expect(ctrl.phase).toBe("ended");
+  });
 });
