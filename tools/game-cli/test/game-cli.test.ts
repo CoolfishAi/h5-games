@@ -323,9 +323,21 @@ describe("new-game command", () => {
           hooks.update = opts.update;
         }
         getState() { return loopState; }
-        start() { loopState = "running"; }
-        pause() { loopState = "paused"; }
-        resume() { loopState = "running"; }
+        start() {
+          if (loopState === "idle") {
+            loopState = "running";
+          }
+        }
+        pause() {
+          if (loopState === "running") {
+            loopState = "paused";
+          }
+        }
+        resume() {
+          if (loopState === "paused") {
+            loopState = "running";
+          }
+        }
         destroy() { loopState = "destroyed"; }
       },
       createCanvasStage(opts: { onPointerUp?: (pt: { x: number; y: number }) => void }) {
