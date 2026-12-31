@@ -17,7 +17,7 @@ export interface BobaOrderTemplate {
 }
 
 export const BOBA_TOPPINGS: readonly BobaToppingMeta[] = [
-  { id: "pearl", label: "珍珠", emoji: "🧋", color: "#92400E" },
+  { id: "pearl", label: "珍珠", emoji: "⚫", color: "#92400E" },
   { id: "taro", label: "芋圆", emoji: "🟣", color: "#A855F7" },
   { id: "cheese", label: "芝士奶盖", emoji: "🧀", color: "#FDE047" },
   { id: "mango", label: "芒果冻", emoji: "🥭", color: "#FB923C" },

@@ -12,8 +12,6 @@ import {
   createGameApiClient,
   isGameApiError,
 } from "@h5-games/shell";
-import { workbenchEngineRegistry } from "virtual:h5-workbench-engines";
-import { GamePageHost } from "./pages/GamePageHost.js";
 import { ActivityGallery } from "./components/ActivityGallery.js";
 import {
   BrandLogoSvg,
@@ -21,6 +19,12 @@ import {
   QrCodeSvg,
   SiteFooter,
 } from "./components/SiteChrome.js";
+import { buildCEndShareUrl } from "./share-url.js";
+const LazyWorkbenchPlayerStage = lazy(() =>
+  import("./components/WorkbenchPlayerStage.js").then((mod) => ({
+    default: mod.WorkbenchPlayerStage,
+  })),
+);
 const LazyMarketingHome = lazy(() =>
   import("./components/MarketingHome.js").then((mod) => ({
     default: mod.MarketingHome,
@@ -82,7 +86,6 @@ function readInitialViewFromUrl(hasActivity: boolean): WorkbenchView {
 }
 
 export function App() {
-  const registry = workbenchEngineRegistry;
   const hostBridge = useMemo(() => createHostBridge(), []);
 
   const initialActivityFromUrl = useMemo(
@@ -146,6 +149,7 @@ export function App() {
     setView(nextView);
     if (nextView !== "player") {
       setSkinDrawerOpen(false);
+      setActiveManifest(undefined);
     }
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
@@ -168,6 +172,7 @@ export function App() {
     if (activityId !== selectedActivityId) {
       setSelectedActivityId(activityId);
       setActiveSkin({});
+      setActiveManifest(undefined);
     }
     setView("player");
     if (typeof window !== "undefined") {
@@ -201,7 +206,7 @@ export function App() {
     if (typeof window === "undefined") {
       return;
     }
-    const cEndUrl = `${window.location.origin}${import.meta.env.BASE_URL}?activity=${encodeURIComponent(selectedActivityId)}`;
+    const cEndUrl = buildCEndShareUrl(selectedActivityId);
     try {
       await navigator.clipboard.writeText(cEndUrl);
       setCopiedLink(true);
@@ -214,43 +219,9 @@ export function App() {
   const activeSummary = activities.find(
     (item) => item.activityId === selectedActivityId,
   );
-  const activeEngineId = activeSummary?.engineId;
   const [activeManifest, setActiveManifest] = useState<
     GameEngineManifest | undefined
-  >(() =>
-    activeEngineId ? registry.getManifest(activeEngineId) : undefined,
-  );
-
-  useEffect(() => {
-    if (view !== "player" || !activeEngineId) {
-      if (!activeEngineId) {
-        setActiveManifest(undefined);
-      }
-      return;
-    }
-    const cached = registry.getManifest(activeEngineId);
-    if (cached) {
-      setActiveManifest(cached);
-      return;
-    }
-    setActiveManifest(undefined);
-    let cancelled = false;
-    void registry
-      .resolveManifest(activeEngineId)
-      .then((loaded) => {
-        if (!cancelled) {
-          setActiveManifest(loaded);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setActiveManifest(undefined);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeEngineId, registry, view]);
+  >(undefined);
 
   return (
     <div className="app-root">
@@ -370,7 +341,6 @@ export function App() {
         {view === "gallery" ? (
           <ActivityGallery
             activities={activities}
-            registry={registry}
             loading={loadingList}
             error={listError}
             onRetry={() => void fetchActivities()}
@@ -420,16 +390,24 @@ export function App() {
 
                 <div className="saas-player-stage-row">
                   <div className="saas-phone-wrap">
-                    <GamePageHost
-                      key={selectedActivityId}
-                      activityId={selectedActivityId}
-                      engineId={activeSummary?.engineId}
-                      registry={registry}
-                      hostBridge={hostBridge}
-                      embedded
-                      onBack={handleBackToGallery}
-                      onSkinChange={handleSkinChange}
-                    />
+                    <Suspense
+                      fallback={
+                        <div className="app-gallery-status">
+                          <div className="app-spinner" aria-hidden="true" />
+                          <p>正在加载互动舞台...</p>
+                        </div>
+                      }
+                    >
+                      <LazyWorkbenchPlayerStage
+                        key={selectedActivityId}
+                        activityId={selectedActivityId}
+                        engineId={activeSummary?.engineId}
+                        hostBridge={hostBridge}
+                        onBack={handleBackToGallery}
+                        onSkinChange={handleSkinChange}
+                        onManifestResolved={setActiveManifest}
+                      />
+                    </Suspense>
                   </div>
 
                   <aside className="saas-qr-helper-card" aria-label="真机链接信息">

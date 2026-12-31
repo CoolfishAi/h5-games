@@ -34,7 +34,7 @@
   },
   "prizes": [
     {
-      "prizeId": "fs-prize-thermos",
+      "prizeId": "fsl-prize-thermos",
       "kind": "lead_capture",
       "name": "一等奖 冰霸随行保温杯",
       "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
@@ -43,7 +43,7 @@
       "requiredFields": ["name", "phone", "address"]
     },
     {
-      "prizeId": "fs-prize-milktea",
+      "prizeId": "fsl-prize-milktea",
       "kind": "redeem_code",
       "name": "二等奖 鲜果果茶通兑券",
       "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
@@ -53,7 +53,7 @@
       "expiresAt": "2028-12-31T23:59:59+08:00"
     },
     {
-      "prizeId": "fs-prize-voucher",
+      "prizeId": "fsl-prize-voucher",
       "kind": "redeem_code",
       "name": "三等奖 30元生鲜代金券",
       "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
@@ -63,7 +63,7 @@
       "expiresAt": "2028-12-31T23:59:59+08:00"
     },
     {
-      "prizeId": "fs-prize-miss",
+      "prizeId": "fsl-prize-miss",
       "kind": "none",
       "name": "刀法精进 · 再切一局",
       "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",

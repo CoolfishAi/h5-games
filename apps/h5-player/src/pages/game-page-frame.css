@@ -308,3 +308,8 @@
   margin-right: 4px;
   transform: translateY(-1px);
 }
+
+.gpf-stage [data-testid="kit-trigger"] {
+  white-space: nowrap;
+  flex-shrink: 0;
+}

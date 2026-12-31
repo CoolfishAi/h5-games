@@ -18,7 +18,7 @@
 .gp-bs3-cover { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; justify-content: space-between; padding: 14px 16px 20px; }
 .gp-bs3-cover-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .gp-bs3-top-group { display: flex; align-items: center; gap: 8px; }
-.gp-bs3-kit-btn { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(254, 240, 138, 0.55); background: rgba(35, 17, 9, 0.68); color: #fef08a; font-size: 11px; font-weight: 700; cursor: pointer; }
+.gp-bs3-kit-btn { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(254, 240, 138, 0.55); background: rgba(35, 17, 9, 0.68); color: #fef08a; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
 .gp-bs3-hero { text-align: center; margin-top: 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .gp-bs3-kicker { padding: 4px 12px; border-radius: 999px; background: rgba(35, 17, 9, 0.72); border: 1px solid var(--gp-accent, #FEF08A); color: #fef08a; font-size: 11px; font-weight: 800; }
 .gp-bs3-title { margin: 0; font-size: 28px; font-weight: 900; color: #fffbeb; text-shadow: 0 3px 12px rgba(0, 0, 0, 0.58); }

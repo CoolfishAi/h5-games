@@ -33,7 +33,7 @@
   },
   "prizes": [
     {
-      "prizeId": "bb-prize-earbuds",
+      "prizeId": "brk-prize-earbuds",
       "kind": "lead_capture",
       "name": "一等奖 降噪蓝牙耳机",
       "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
@@ -42,7 +42,7 @@
       "requiredFields": ["name", "phone", "address"]
     },
     {
-      "prizeId": "bb-prize-coffee",
+      "prizeId": "brk-prize-coffee",
       "kind": "redeem_code",
       "name": "二等奖 精品咖啡通兑券",
       "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
@@ -52,7 +52,7 @@
       "expiresAt": "2028-12-31T23:59:59+08:00"
     },
     {
-      "prizeId": "bb-prize-voucher",
+      "prizeId": "brk-prize-voucher",
       "kind": "redeem_code",
       "name": "三等奖 30元电玩代金券",
       "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
@@ -62,7 +62,7 @@
       "expiresAt": "2028-12-31T23:59:59+08:00"
     },
     {
-      "prizeId": "bb-prize-miss",
+      "prizeId": "brk-prize-miss",
       "kind": "none",
       "name": "手感升温 · 再战一局",
       "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",

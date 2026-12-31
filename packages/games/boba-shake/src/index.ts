@@ -89,7 +89,7 @@ export const bobaShakeModule: GameModule = {
     });
 
     const cupEmojiFallback = doc.createElement("div");
-    cupEmojiFallback.textContent = "🧋";
+    cupEmojiFallback.textContent = "🥤";
     cupEmojiFallback.style.cssText =
       "display:none;width:96px;height:96px;align-items:center;justify-content:center;font-size:58px;pointer-events:none;";
 

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ActivitySnapshot, GameEvent } from "@h5-games/contract";
 import {
   BOBA_SHAKES_REQUIRED,
+  BOBA_TOPPINGS,
   BobaShakeController,
   DEFAULT_BOBA_SHAKE_SKIN,
   bobaShakeManifest,
@@ -117,6 +118,32 @@ describe("boba-shake DOM score engine", () => {
     expect(resolved.themePrimary).toBe("#EA580C");
     expect(resolved.accentColor).toBe(DEFAULT_BOBA_SHAKE_SKIN.accentColor);
     expect(resolved.propImage).toBe("/assets/custom-shaker.png");
+  });
+
+  it("avoids Windows Chrome tofu glyph (U+1F9CB) in toppings and fallback cup icon", async () => {
+    for (const topping of BOBA_TOPPINGS) {
+      expect(topping.emoji).not.toContain("\u{1F9CB}");
+    }
+    expect(BOBA_TOPPINGS.find((t) => t.id === "pearl")?.emoji).toBe("⚫");
+
+    const env = createFakeDomEnv();
+    const runtime = await bobaShakeModule.mount({
+      container: env.container as unknown as HTMLElement,
+      snapshot: {
+        skin: { propImage: "" },
+        rules: { gameDurationSec: 35, minScoreToDraw: 60, maxPlaysPerDay: 5, rulesText: [] },
+      } as unknown as ActivitySnapshot,
+      hostEnv: "browser",
+      muted: true,
+      emit: () => {},
+    });
+
+    for (const el of env.created) {
+      expect(el.textContent).not.toContain("\u{1F9CB}");
+    }
+    const fallbackEl = env.created.find((el) => el.textContent === "🥤");
+    expect(fallbackEl).toBeDefined();
+    runtime.destroy();
   });
 
   it("builds 3 ordered toppings, requires 3 shakes to serve (+25 + combo bonus), and resets combo on wrong topping", () => {
