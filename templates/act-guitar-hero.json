@@ -1,0 +1,85 @@
+{
+  "activityId": "act-guitar-hero",
+  "engineId": "guitar-hero",
+  "title": "霓虹吉他手 · 30秒四弦狂潮",
+  "subtitle": "霓虹音符沿四弦下滑至品丝判定线，卡点拨弦叠连击倍率满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#A855F7",
+    "accentColor": "#22D3EE",
+    "themeBgTop": "#3B0764",
+    "themeBgBottom": "#0A051C",
+    "propImage": "/assets/nano-banana/prop-neon-guitar.png",
+    "bgImage": "/assets/nano-banana/guitar-hero-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，霓虹音符沿 E / A / D / G 四弦轨道下滑至底部品丝激光判定线。",
+      "2. 点击对应弦轨或按 D / F / J / K 卡点拨弦触发 Perfect（+20）与 Great（+10），5 连击享 2x、10 连击享 3x 摇滚倍率。",
+      "3. 漏弦或空拨将重置连击，单局满 60 分即可解锁赛后幸运抽奖。"
+    ]
+  },
+  "share": {
+    "title": "霓虹吉他手 · 30秒四弦狂潮",
+    "description": "霓虹音符沿四弦下滑至品丝判定线，卡点拨弦叠连击倍率满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-guitar-hero.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "gh2-prize-1",
+      "kind": "lead_capture",
+      "name": "摇滚主唱头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "gh2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线降噪耳机体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定音频门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "gh2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元LiveHouse门票券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "购票结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "gh2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 摇滚现场 VIP 通道券",
+      "imageUrl": "/assets/nano-banana/prize-vip.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换音乐节专属权益 1 份",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "gh2-miss-1",
+      "kind": "none",
+      "name": "音浪炸裂 · 再弹一曲",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

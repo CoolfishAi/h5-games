@@ -1,0 +1,85 @@
+{
+  "activityId": "act-curling-slide",
+  "engineId": "curling-slide",
+  "title": "冰壶精准推 · 35秒圆心争霸",
+  "subtitle": "蓄力推滑花岗岩冰壶并点击刷冰降摩擦，停入营垒靶环满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0284C7",
+    "accentColor": "#F43F5E",
+    "themeBgTop": "#0C4A6E",
+    "themeBgBottom": "#071726",
+    "stoneImage": "/assets/nano-banana/prop-curling-stone.png",
+    "bgImage": "/assets/nano-banana/curling-slide-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，按住蓄力并横向瞄准，松手推出冰壶；滑行中连续点击屏幕刷冰可降低摩擦滑得更远。",
+      "2. 冰壶停在圆心 +40、内环 +25、外环 +12，连续进环享连击加分，满 60 分解锁赛后抽奖。",
+      "3. 成绩实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "冰壶精准推 · 35秒圆心争霸",
+    "description": "蓄力推滑花岗岩冰壶并点击刷冰降摩擦，停入营垒靶环满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-curling-slide.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "cs2-prize-1",
+      "kind": "lead_capture",
+      "name": "冬奥头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "cs2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cs2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cs2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 现磨咖啡免单券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换现磨咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cs2-miss-1",
+      "kind": "none",
+      "name": "冰面手感渐佳 · 再推一壶",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

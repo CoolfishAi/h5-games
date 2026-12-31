@@ -1,0 +1,85 @@
+{
+  "activityId": "act-ramen-chef",
+  "engineId": "ramen-chef",
+  "title": "深夜拉面馆 · 35秒极速上餐",
+  "subtitle": "按客单浇汤配菜组装拉面并点击上餐，热卖加急单连击满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#DC2626",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#7F1D1D",
+    "themeBgBottom": "#1F0908",
+    "propImage": "/assets/nano-banana/prop-ramen-bowl.png",
+    "bgImage": "/assets/nano-banana/ramen-chef-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，依据客单选择对应汤底（豚骨 / 味噌 / 辣汤）及 2 份配菜（叉烧 / 溏心蛋 / 海苔 / 竹笋）。",
+      "2. 组装完毕点击“热腾腾上餐”或按空格键出餐，每碗得 25+连击×5 分；加急热单倒计时内完成额外 +10 分。",
+      "3. 单局满 60 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "深夜拉面馆 · 35秒极速上餐",
+    "description": "按客单浇汤配菜组装拉面并点击上餐，热卖加急单连击满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-ramen-chef.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "rc2-prize-1",
+      "kind": "lead_capture",
+      "name": "拉面大厨头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "rc2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 美食礼盒兑换券",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 20,
+      "totalStock": 18,
+      "instructions": "凭券码在指定美食门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "rc2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元深夜食堂券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 32,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "rc2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 暖心保温饭盒券",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 20,
+      "totalStock": 50,
+      "instructions": "凭券码兑换品牌保温礼具 1 套",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "rc2-miss-1",
+      "kind": "none",
+      "name": "汤浓面劲 · 再煮一碗",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

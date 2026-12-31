@@ -1,0 +1,85 @@
+{
+  "activityId": "act-claw-bbq",
+  "engineId": "claw-bbq",
+  "title": "夜市烧烤摊 · 30秒炭火串烧",
+  "subtitle": "四签炭火火候实时升温，金黄完美区点击翻面起签，满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EA580C",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#7C2D12",
+    "themeBgBottom": "#1A0A06",
+    "propImage": "/assets/nano-banana/prop-bbq-skewer.png",
+    "bgImage": "/assets/nano-banana/claw-bbq-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，炭炉上 4 根烤串同步升温，观察底部火候条由生转至金黄完美区。",
+      "2. 点击烤串（或按 1-4 / A-S-D-F）在金黄区起签获 Perfect（+20+连击），微熟香嫩区获 Good（+10），烤焦将断连并换新签。",
+      "3. 单局满 60 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "夜市烧烤摊 · 30秒炭火串烧",
+    "description": "四签炭火火候实时升温，金黄完美区点击翻面起签，满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-claw-bbq.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "cb3-prize-1",
+      "kind": "lead_capture",
+      "name": "烧烤摊主头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "cb3-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 夜市聚餐礼盒券",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 20,
+      "totalStock": 18,
+      "instructions": "凭券码在指定夜市合作摊位核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cb3-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元烧烤满减券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 32,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cb3-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 冰爽饮品兑换券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 20,
+      "totalStock": 50,
+      "instructions": "凭券码兑换夜市冰饮 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "cb3-miss-1",
+      "kind": "none",
+      "name": "炭火正旺 · 再烤一轮",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

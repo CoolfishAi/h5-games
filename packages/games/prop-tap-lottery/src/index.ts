@@ -124,6 +124,36 @@ const ANIM_PRESET_TABLE: Readonly<Record<PropTapAnimPreset, AnimPresetVisual>> =
       defaultIdleHint: "轻拨星辰磁针 · 定格十二星宫吉运",
       defaultAnimatingHint: "天宫星盘疾转中 · 锁定幸运星宫...",
     },
+    lantern: {
+      animatingTransform: "scale(1.11) translateY(-16px) rotate(3deg)",
+      defaultAlt: "鎏金祈福天灯",
+      defaultIdleHint: "轻点祈福天灯 · 放飞星夜揭晓好礼",
+      defaultAnimatingHint: "天灯腾空升起 · 满载星辉祈愿开奖中...",
+    },
+    musicbox: {
+      animatingTransform: "scale(1.09) rotate(24deg) translateY(-4px)",
+      defaultAlt: "水晶发条八音盒",
+      defaultIdleHint: "轻旋黄金发条 · 奏响水晶旋乐抽奖",
+      defaultAnimatingHint: "清脆乐音流淌 · 水晶盒盖旋启开奖中...",
+    },
+    bottle: {
+      animatingTransform: "scale(1.13) rotate(-14deg) translateY(-5px)",
+      defaultAlt: "星海奇遇漂流瓶",
+      defaultIdleHint: "轻拔软木瓶塞 · 拆阅星砂奇遇礼签",
+      defaultAnimatingHint: "星砂漫出瓶口 · 蔚蓝奇遇礼笺展开中...",
+    },
+    drum: {
+      animatingTransform: "scale(1.17) translateY(5px) rotate(-3deg)",
+      defaultAlt: "国潮祥龙大鼓",
+      defaultIdleHint: "挥槌击响祥龙鼓 · 鼓声震天赢重磅好礼",
+      defaultAnimatingHint: "咚咚龙鼓雷鸣 · 金光四射揭晓好礼中...",
+    },
+    crane: {
+      animatingTransform: "scale(1.14) translateY(-12px) rotate(-6deg)",
+      defaultAlt: "金箔折纸千纸鹤",
+      defaultIdleHint: "轻展金箔纸鹤 · 振翅拆开福运盲礼",
+      defaultAnimatingHint: "金鹤展翅翱翔 · 福运折纸揭晓好礼中...",
+    },
   };
 
 export const propTapLotteryModule: GameModule = {

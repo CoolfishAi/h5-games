@@ -70,7 +70,7 @@ const SOLUTIONS = [
 export function MarketingHome(props: MarketingHomeProps) {
   const featured = props.activities.slice(0, 5);
   const engineCount =
-    new Set(props.activities.map((item) => item.engineId)).size || 103;
+    new Set(props.activities.map((item) => item.engineId)).size || 118;
 
   return (
     <div className="saas-page-wrap">

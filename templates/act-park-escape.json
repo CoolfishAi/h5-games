@@ -1,0 +1,84 @@
+{
+  "activityId": "act-park-escape",
+  "engineId": "park-escape",
+  "title": "停车场挪车王 · 45秒极速脱困",
+  "subtitle": "6×6 华容道停车场滑移阻挡车辆，将红跑车驶出右侧出口，满 50 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EF4444",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#1E293B",
+    "themeBgBottom": "#090E1A",
+    "bgImage": "/assets/nano-banana/park-escape-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 45,
+    "rulesText": [
+      "1. 每局限时 45 秒，在 6×6 停车场沿车身方向滑移横纵阻挡车，将红色跑车驶出右侧 EXIT 出口。",
+      "2. 每通一关基础得 35 分，达成参考步数再享高额步数与连关奖分，满 50 分解锁抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "停车场挪车王 · 45秒极速脱困",
+    "description": "6×6 华容道停车场滑移阻挡车辆，将红跑车驶出右侧出口，满 50 分抽奖",
+    "imageUrl": "/assets/saas/cover-park-escape.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "pe2-prize-1",
+      "kind": "lead_capture",
+      "name": "高分头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "pe2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pe2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pe2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 电影通兑券",
+      "imageUrl": "/assets/nano-banana/prize-cinema.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码在合作影院核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "pe2-miss-1",
+      "kind": "none",
+      "name": "再接再厉 · 智挪破局",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

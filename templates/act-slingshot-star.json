@@ -1,0 +1,85 @@
+{
+  "activityId": "act-slingshot-star",
+  "engineId": "slingshot-star",
+  "title": "星际弹弓炮 · 35秒击碎星塔",
+  "subtitle": "拖拽蓄力拉弓弹射能量球，物理击倒积木塔与星核满 60 分解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#6366F1",
+    "accentColor": "#22D3EE",
+    "themeBgTop": "#1E1B4B",
+    "themeBgBottom": "#060918",
+    "propImage": "/assets/nano-banana/prop-star-slingshot.png",
+    "bgImage": "/assets/nano-banana/slingshot-star-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，拖拽拉弓松手弹射等离子星球，或轻点自动瞄准击毁水晶积木塔与发光星核。",
+      "2. 清空全部星核额外奖励 +50 分并自动刷新下一座星塔，单局满 60 分解锁赛后幸运抽奖。",
+      "3. 成绩实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "星际弹弓炮 · 35秒击碎星塔",
+    "description": "拖拽蓄力拉弓弹射能量球，物理击倒积木塔与星核满 60 分解锁抽奖",
+    "imageUrl": "/assets/saas/cover-slingshot-star.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "ss3-prize-1",
+      "kind": "lead_capture",
+      "name": "星际头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "ss3-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ss3-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ss3-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 现磨咖啡免单券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换现磨咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ss3-miss-1",
+      "kind": "none",
+      "name": "星轨校准完成 · 再发一炮",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

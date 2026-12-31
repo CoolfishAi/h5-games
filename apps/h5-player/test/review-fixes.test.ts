@@ -83,6 +83,21 @@ import { skiSlalomManifest } from "@h5-games/game-ski-slalom/manifest";
 import { surfWaveManifest } from "@h5-games/game-surf-wave/manifest";
 import { tangramFitManifest } from "@h5-games/game-tangram-fit/manifest";
 import { wordLinkManifest } from "@h5-games/game-word-link/manifest";
+import { bobaShakeManifest } from "@h5-games/game-boba-shake/manifest";
+import { boxingPunchManifest } from "@h5-games/game-boxing-punch/manifest";
+import { clawBbqManifest } from "@h5-games/game-claw-bbq/manifest";
+import { coinPusherManifest } from "@h5-games/game-coin-pusher/manifest";
+import { curlingSlideManifest } from "@h5-games/game-curling-slide/manifest";
+import { droneDeliveryManifest } from "@h5-games/game-drone-delivery/manifest";
+import { flowerBouquetManifest } from "@h5-games/game-flower-bouquet/manifest";
+import { gomokuBlitzManifest } from "@h5-games/game-gomoku-blitz/manifest";
+import { guitarHeroManifest } from "@h5-games/game-guitar-hero/manifest";
+import { hexMergeManifest } from "@h5-games/game-hex-merge/manifest";
+import { laserMirrorManifest } from "@h5-games/game-laser-mirror/manifest";
+import { mahjongPairManifest } from "@h5-games/game-mahjong-pair/manifest";
+import { parkEscapeManifest } from "@h5-games/game-park-escape/manifest";
+import { ramenChefManifest } from "@h5-games/game-ramen-chef/manifest";
+import { slingshotStarManifest } from "@h5-games/game-slingshot-star/manifest";
 import { createHostBridge } from "@h5-games/host-bridge";
 import { createGameApiClient, type ActivityControllerHandle } from "@h5-games/shell";
 import {
@@ -120,6 +135,14 @@ import LuggagePackPage from "../src/pages/luggage-pack/index.js";
 import ReversiBlitzPage from "../src/pages/reversi-blitz/index.js";
 import TangramFitPage from "../src/pages/tangram-fit/index.js";
 import WordLinkPage from "../src/pages/word-link/index.js";
+import BobaShakePage from "../src/pages/boba-shake/index.js";
+import RamenChefPage from "../src/pages/ramen-chef/index.js";
+import FlowerBouquetPage from "../src/pages/flower-bouquet/index.js";
+import HexMergePage from "../src/pages/hex-merge/index.js";
+import ParkEscapePage from "../src/pages/park-escape/index.js";
+import LaserMirrorPage from "../src/pages/laser-mirror/index.js";
+import MahjongPairPage from "../src/pages/mahjong-pair/index.js";
+import GomokuBlitzPage from "../src/pages/gomoku-blitz/index.js";
 
 function makeReadyController(
   engineId: string,
@@ -303,6 +326,26 @@ describe("review fix regressions", () => {
       { id: "tangram-fit", manifest: tangramFitManifest },
       { id: "word-link", manifest: wordLinkManifest },
       { id: "chess-knight", manifest: chessKnightManifest },
+      { id: "lantern-sky", manifest: propTapLotteryManifest },
+      { id: "music-box", manifest: propTapLotteryManifest },
+      { id: "bottle-drift", manifest: propTapLotteryManifest },
+      { id: "dragon-drum", manifest: propTapLotteryManifest },
+      { id: "origami-crane", manifest: propTapLotteryManifest },
+      { id: "coin-pusher", manifest: coinPusherManifest },
+      { id: "slingshot-star", manifest: slingshotStarManifest },
+      { id: "curling-slide", manifest: curlingSlideManifest },
+      { id: "boxing-punch", manifest: boxingPunchManifest },
+      { id: "drone-delivery", manifest: droneDeliveryManifest },
+      { id: "boba-shake", manifest: bobaShakeManifest },
+      { id: "ramen-chef", manifest: ramenChefManifest },
+      { id: "flower-bouquet", manifest: flowerBouquetManifest },
+      { id: "claw-bbq", manifest: clawBbqManifest },
+      { id: "guitar-hero", manifest: guitarHeroManifest },
+      { id: "hex-merge", manifest: hexMergeManifest },
+      { id: "park-escape", manifest: parkEscapeManifest },
+      { id: "laser-mirror", manifest: laserMirrorManifest },
+      { id: "mahjong-pair", manifest: mahjongPairManifest },
+      { id: "gomoku-blitz", manifest: gomokuBlitzManifest },
     ] as const;
 
     for (const { id, manifest } of cases) {
@@ -586,6 +629,78 @@ describe("review fix regressions", () => {
         engineId: "word-link",
         title: "诗词飞花连字",
       },
+      {
+        cssPath: "src/pages/boba-shake/boba-shake.css",
+        hiddenSelector: /\.gp-bs3-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-bs3-runtime-wrap gp-bs3-runtime-hidden"',
+        Component: BobaShakePage,
+        activityId: "act-boba-shake",
+        engineId: "boba-shake",
+        title: "波霸奶茶摇摇杯",
+      },
+      {
+        cssPath: "src/pages/ramen-chef/ramen-chef.css",
+        hiddenSelector: /\.gp-rc2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-rc2-runtime-wrap gp-rc2-runtime-hidden"',
+        Component: RamenChefPage,
+        activityId: "act-ramen-chef",
+        engineId: "ramen-chef",
+        title: "深夜拉面馆",
+      },
+      {
+        cssPath: "src/pages/flower-bouquet/flower-bouquet.css",
+        hiddenSelector: /\.gp-fb4-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-fb4-runtime-wrap gp-fb4-runtime-hidden"',
+        Component: FlowerBouquetPage,
+        activityId: "act-flower-bouquet",
+        engineId: "flower-bouquet",
+        title: "春日花艺师",
+      },
+      {
+        cssPath: "src/pages/hex-merge/hex-merge.css",
+        hiddenSelector: /\.gp-hm2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-hm2-runtime-wrap gp-hm2-runtime-hidden"',
+        Component: HexMergePage,
+        activityId: "act-hex-merge",
+        engineId: "hex-merge",
+        title: "蜂巢六边合成",
+      },
+      {
+        cssPath: "src/pages/park-escape/park-escape.css",
+        hiddenSelector: /\.gp-pe2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-pe2-runtime-wrap gp-pe2-runtime-hidden"',
+        Component: ParkEscapePage,
+        activityId: "act-park-escape",
+        engineId: "park-escape",
+        title: "停车场挪车王",
+      },
+      {
+        cssPath: "src/pages/laser-mirror/laser-mirror.css",
+        hiddenSelector: /\.gp-lm2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-lm2-runtime-wrap gp-lm2-runtime-hidden"',
+        Component: LaserMirrorPage,
+        activityId: "act-laser-mirror",
+        engineId: "laser-mirror",
+        title: "光束折射迷阵",
+      },
+      {
+        cssPath: "src/pages/mahjong-pair/mahjong-pair.css",
+        hiddenSelector: /\.gp-mp2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-mp2-runtime-wrap gp-mp2-runtime-hidden"',
+        Component: MahjongPairPage,
+        activityId: "act-mahjong-pair",
+        engineId: "mahjong-pair",
+        title: "国潮麻将连消",
+      },
+      {
+        cssPath: "src/pages/gomoku-blitz/gomoku-blitz.css",
+        hiddenSelector: /\.gp-gb2-runtime-hidden\s*\{[^}]*\}/,
+        expectedClass: 'class="gp-gb2-runtime-wrap gp-gb2-runtime-hidden"',
+        Component: GomokuBlitzPage,
+        activityId: "act-gomoku-blitz",
+        engineId: "gomoku-blitz",
+        title: "极速五子棋",
+      },
     ] as const;
 
     for (const entry of domScorePages) {
@@ -654,8 +769,8 @@ describe("review fix regressions", () => {
         onSelectActivity: () => {},
       }),
     );
-    expect(html).toContain("103 大自研互动游戏引擎");
-    expect(html).toContain("103 大引擎即选即用");
+    expect(html).toContain("118 大自研互动游戏引擎");
+    expect(html).toContain("118 大引擎即选即用");
     expect(html).not.toContain("5 大引擎");
   });
 });

@@ -1,0 +1,97 @@
+{
+  "activityId": "act-music-box",
+  "engineId": "prop-tap-lottery",
+  "title": "八音盒发条礼 · 水晶旋乐抽奖",
+  "subtitle": "轻旋水晶八音盒黄金发条，聆听星光旋乐开启浪漫好礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#7C3AED",
+    "accentColor": "#FCD34D",
+    "themeBgTop": "#3B0764",
+    "themeBgBottom": "#0F0722",
+    "centerButtonText": "拧转发条抽好礼",
+    "propImage": "/assets/nano-banana/prop-music-box.png",
+    "bgImage": "/assets/nano-banana/music-box-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费拧转水晶八音盒发条抽奖机会。",
+      "2. 点击舞台水晶八音盒或下方主按钮即可奏响旋乐揭晓浪漫好礼。",
+      "3. 奖品结果由服务端权威结算，公平随机，实时发放至我的奖品。"
+    ]
+  },
+  "share": {
+    "title": "八音盒发条礼 · 水晶旋乐抽奖",
+    "description": "轻旋水晶八音盒黄金发条，聆听星光旋乐赢取限量手办、无线耳机与手冲咖啡券！",
+    "imageUrl": "/assets/saas/cover-music-box.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "mb2-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "mb2-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "mb2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "mb2-miss-1",
+      "kind": "none",
+      "name": "余音绕梁 · 再拧一次",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "mb2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 精品咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销指定手冲咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "mb2-miss-2",
+      "kind": "none",
+      "name": "星乐蓄能 · 下曲必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "animPreset": "musicbox",
+    "revealDurationMs": 1350
+  }
+}

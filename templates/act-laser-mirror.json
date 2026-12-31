@@ -1,0 +1,84 @@
+{
+  "activityId": "act-laser-mirror",
+  "engineId": "laser-mirror",
+  "title": "光束折射迷阵 · 45秒棱镜解码",
+  "subtitle": "5×5 光学网格点击翻转 45° 棱镜，避障折射激光直击水晶靶，满 50 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#06B6D4",
+    "accentColor": "#F472B6",
+    "themeBgTop": "#1E1B4B",
+    "themeBgBottom": "#07091C",
+    "bgImage": "/assets/nano-banana/laser-mirror-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 45,
+    "rulesText": [
+      "1. 每局限时 45 秒，在 5×5 光学网格轻触 45°/135° 棱镜翻转折射方向，避开障碍墙引导激光直击水晶靶。",
+      "2. 每次命中水晶基础得 30 分，快速通关额外叠加极速与连关奖分，满 50 分解锁抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "光束折射迷阵 · 45秒棱镜解码",
+    "description": "5×5 光学网格点击翻转 45° 棱镜，避障折射激光直击水晶靶，满 50 分抽奖",
+    "imageUrl": "/assets/saas/cover-laser-mirror.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "lm2-prize-1",
+      "kind": "lead_capture",
+      "name": "高分头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "lm2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lm2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lm2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 品牌香薰礼盒券",
+      "imageUrl": "/assets/nano-banana/prize-aroma.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码在合作门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "lm2-miss-1",
+      "kind": "none",
+      "name": "再接再厉 · 光路全通",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

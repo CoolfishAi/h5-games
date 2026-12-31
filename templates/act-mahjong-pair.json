@@ -1,0 +1,84 @@
+{
+  "activityId": "act-mahjong-pair",
+  "engineId": "mahjong-pair",
+  "title": "国潮麻将连消 · 45秒双层清台",
+  "subtitle": "立体双层国潮麻将牌局，配对消除未压盖同花色麻将清台，满 50 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#059669",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#064E3B",
+    "themeBgBottom": "#051914",
+    "bgImage": "/assets/nano-banana/mahjong-pair-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 45,
+    "rulesText": [
+      "1. 每局限时 45 秒，点击双层牌台上两张未压盖且左或右侧空闲的同花色国潮麻将配对消除。",
+      "2. 每次配对得 15 分并叠加连消 4 分倍率，清台大满贯再奖 40 分并自动续发新牌，满 50 分解锁抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "国潮麻将连消 · 45秒双层清台",
+    "description": "立体双层国潮麻将牌局，配对消除未压盖同花色麻将清台，满 50 分抽奖",
+    "imageUrl": "/assets/saas/cover-mahjong-pair.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "mp2-prize-1",
+      "kind": "lead_capture",
+      "name": "高分头奖 国潮礼盒套装",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "mp2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "mp2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "mp2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 品牌保温杯券",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码在合作门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "mp2-miss-1",
+      "kind": "none",
+      "name": "再接再厉 · 雀神附体",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

@@ -1,0 +1,85 @@
+{
+  "activityId": "act-boba-shake",
+  "engineId": "boba-shake",
+  "title": "波霸奶茶摇摇杯 · 35秒手摇出杯",
+  "subtitle": "按客单顺序加料珍珠芋圆奶盖，连点摇摇杯 3 次出杯满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#D97706",
+    "accentColor": "#FEF08A",
+    "themeBgTop": "#78350F",
+    "themeBgBottom": "#231109",
+    "propImage": "/assets/nano-banana/prop-boba-shaker.png",
+    "bgImage": "/assets/nano-banana/boba-shake-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，依据顶部客单顺序依次点击 3 份对应配料（珍珠 / 芋圆 / 芝士奶盖 / 芒果冻 / 抹茶冻）。",
+      "2. 加满配料后连点摇摇杯 3 次（或按空格键）摇匀出杯，每杯基础 +25 分并叠加连击奖励，放错配料将重置连击。",
+      "3. 单局满 60 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "波霸奶茶摇摇杯 · 35秒手摇出杯",
+    "description": "按客单顺序加料珍珠芋圆奶盖，连点摇摇杯 3 次出杯满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-boba-shake.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "bs3-prize-1",
+      "kind": "lead_capture",
+      "name": "奶茶店长头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "bs3-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 全年奶茶畅饮月卡",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 20,
+      "totalStock": 18,
+      "instructions": "凭券码在指定茶饮门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bs3-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元茶饮满减券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 32,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bs3-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 潮酷保温随行杯",
+      "imageUrl": "/assets/nano-banana/prize-thermos.jpg",
+      "weight": 20,
+      "totalStock": 50,
+      "instructions": "凭券码兑换品牌定制随行杯 1 件",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bs3-miss-1",
+      "kind": "none",
+      "name": "茶香四溢 · 再摇一杯",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

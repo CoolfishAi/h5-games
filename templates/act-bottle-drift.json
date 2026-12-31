@@ -1,0 +1,97 @@
+{
+  "activityId": "act-bottle-drift",
+  "engineId": "prop-tap-lottery",
+  "title": "星海漂流瓶 · 蔚蓝星砂奇遇",
+  "subtitle": "拾起蔚蓝星海荧光漂流瓶，拔开瓶塞解锁星砂奇遇好礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#0EA5E9",
+    "accentColor": "#67E8F9",
+    "themeBgTop": "#0C4A6E",
+    "themeBgBottom": "#061829",
+    "centerButtonText": "开启星海漂流瓶",
+    "propImage": "/assets/nano-banana/prop-drift-bottle.png",
+    "bgImage": "/assets/nano-banana/bottle-drift-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费开启星海漂流瓶抽奖机会。",
+      "2. 点击舞台星砂漂流瓶或下方主按钮即可拔塞拆阅奇遇礼笺。",
+      "3. 奖品结果由服务端权威结算，公平随机，实时发放至我的奖品。"
+    ]
+  },
+  "share": {
+    "title": "星海漂流瓶 · 蔚蓝星砂奇遇",
+    "description": "拾起蔚蓝星海荧光漂流瓶，拔开瓶塞解锁限量手办、蓝牙耳机与饮品礼遇！",
+    "imageUrl": "/assets/saas/cover-bottle-drift.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "bd2-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "bd2-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "bd2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bd2-miss-1",
+      "kind": "none",
+      "name": "潮汐带信 · 再捞一瓶",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "bd2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 招牌奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销指定奶茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bd2-miss-2",
+      "kind": "none",
+      "name": "星砂聚运 · 下瓶必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "animPreset": "bottle",
+    "revealDurationMs": 1350
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "activityId": "act-origami-crane",
+  "engineId": "prop-tap-lottery",
+  "title": "千纸鹤拆福 · 金箔折纸盲礼",
+  "subtitle": "轻展绯红金箔千纸鹤双翼，折纸纳福拆出心意限定好礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EC4899",
+    "accentColor": "#FEF08A",
+    "themeBgTop": "#831843",
+    "themeBgBottom": "#24081B",
+    "centerButtonText": "展开纸鹤拆福礼",
+    "propImage": "/assets/nano-banana/prop-origami-crane.png",
+    "bgImage": "/assets/nano-banana/origami-crane-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费展开金箔千纸鹤拆福抽奖机会。",
+      "2. 点击舞台金箔千纸鹤或下方主按钮即可折纸纳福揭晓限定盲礼。",
+      "3. 奖品结果由服务端权威结算，公平随机，实时发放至我的奖品。"
+    ]
+  },
+  "share": {
+    "title": "千纸鹤拆福 · 金箔折纸盲礼",
+    "description": "轻展绯红金箔千纸鹤双翼，折纸纳福拆出限量潮玩手办、蓝牙耳机与精品咖啡券！",
+    "imageUrl": "/assets/saas/cover-origami-crane.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "oc2-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "oc2-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "oc2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "oc2-miss-1",
+      "kind": "none",
+      "name": "鹤羽传福 · 再拆一只",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "oc2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 精品咖啡券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销指定手冲咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "oc2-miss-2",
+      "kind": "none",
+      "name": "金箔呈祥 · 下只必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "animPreset": "crane",
+    "revealDurationMs": 1350
+  }
+}

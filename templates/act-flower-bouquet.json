@@ -1,0 +1,85 @@
+{
+  "activityId": "act-flower-bouquet",
+  "engineId": "flower-bouquet",
+  "title": "春日花艺师 · 35秒极速包花",
+  "subtitle": "按花束配方采选 3–4 枝鲜花并系丝带打包，连击满 60 分解锁抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EC4899",
+    "accentColor": "#FDE68A",
+    "themeBgTop": "#831843",
+    "themeBgBottom": "#1F0A1B",
+    "propImage": "/assets/nano-banana/prop-flower-bouquet.png",
+    "bgImage": "/assets/nano-banana/flower-bouquet-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 35,
+    "rulesText": [
+      "1. 每局限时 35 秒，依据顶部花束配方卡从 5 个花篮中采选所需鲜花（红玫瑰 / 郁金香 / 向日葵 / 满天星 / 绣球）。",
+      "2. 采齐后点击“系丝带打包”或按空格键送出：3 枝标准束 +20 分、4 枝礼束 +30 分并叠加连击加成，选错花材重置连击。",
+      "3. 单局满 60 分即可解锁赛后幸运抽奖，分数实时同步服务端核算。"
+    ]
+  },
+  "share": {
+    "title": "春日花艺师 · 35秒极速包花",
+    "description": "按花束配方采选 3–4 枝鲜花并系丝带打包，连击满 60 分解锁抽奖",
+    "imageUrl": "/assets/saas/cover-flower-bouquet.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "fb4-prize-1",
+      "kind": "lead_capture",
+      "name": "首席花艺师头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "fb4-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 春日香薰礼盒券",
+      "imageUrl": "/assets/nano-banana/prize-aroma.jpg",
+      "weight": 20,
+      "totalStock": 18,
+      "instructions": "凭券码在指定生活方式门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fb4-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元鲜花立减券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 32,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fb4-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 精致下午茶礼盒券",
+      "imageUrl": "/assets/nano-banana/prize-giftbox.jpg",
+      "weight": 20,
+      "totalStock": 50,
+      "instructions": "凭券码兑换春日花艺茶礼 1 份",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "fb4-miss-1",
+      "kind": "none",
+      "name": "花香满径 · 再包一束",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

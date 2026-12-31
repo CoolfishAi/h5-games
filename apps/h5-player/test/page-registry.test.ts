@@ -136,8 +136,8 @@ describe("resolvePageEntry", () => {
     expect(matched).toBeNull();
   });
 
-  it("auto-discovers all 120 real Wave 1–20 game pages via Vite glob", () => {
-    expect(REGISTERED_GAME_PAGES).toHaveLength(120);
+  it("auto-discovers all 140 real Wave 1–24 game pages via Vite glob", () => {
+    expect(REGISTERED_GAME_PAGES).toHaveLength(140);
     const expected: readonly [string, string][] = [
       ["act-spring-wheel", "wheel"],
       ["act-nine-grid", "nine-grid"],
@@ -259,6 +259,26 @@ describe("resolvePageEntry", () => {
       ["act-tangram-fit", "tangram-fit"],
       ["act-word-link", "word-link"],
       ["act-chess-knight", "chess-knight"],
+      ["act-lantern-sky", "lantern-sky"],
+      ["act-music-box", "music-box"],
+      ["act-bottle-drift", "bottle-drift"],
+      ["act-dragon-drum", "dragon-drum"],
+      ["act-origami-crane", "origami-crane"],
+      ["act-coin-pusher", "coin-pusher"],
+      ["act-slingshot-star", "slingshot-star"],
+      ["act-curling-slide", "curling-slide"],
+      ["act-boxing-punch", "boxing-punch"],
+      ["act-drone-delivery", "drone-delivery"],
+      ["act-boba-shake", "boba-shake"],
+      ["act-ramen-chef", "ramen-chef"],
+      ["act-flower-bouquet", "flower-bouquet"],
+      ["act-claw-bbq", "claw-bbq"],
+      ["act-guitar-hero", "guitar-hero"],
+      ["act-hex-merge", "hex-merge"],
+      ["act-park-escape", "park-escape"],
+      ["act-laser-mirror", "laser-mirror"],
+      ["act-mahjong-pair", "mahjong-pair"],
+      ["act-gomoku-blitz", "gomoku-blitz"],
     ];
     for (const [activityId, pageId] of expected) {
       expect(

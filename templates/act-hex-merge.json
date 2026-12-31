@@ -1,0 +1,84 @@
+{
+  "activityId": "act-hex-merge",
+  "engineId": "hex-merge",
+  "title": "蜂巢六边合成 · 45秒宝石升阶赛",
+  "subtitle": "19 格六边形蜂巢盘点击同阶连通块合成升阶宝石，满 50 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#F59E0B",
+    "accentColor": "#38BDF8",
+    "themeBgTop": "#451A03",
+    "themeBgBottom": "#120905",
+    "bgImage": "/assets/nano-banana/hex-merge-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 50,
+    "gameDurationSec": 45,
+    "rulesText": [
+      "1. 每局限时 45 秒，在 19 格六边形蜂巢盘点击至少 2 格相连的同阶宝石，原地合成更高一阶宝钻。",
+      "2. 每次合成按「等阶×连通数×5」加连击奖分，无相邻同阶块时可免费洗牌续战，满 50 分解锁抽奖。",
+      "3. 分数实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "蜂巢六边合成 · 45秒宝石升阶赛",
+    "description": "19 格六边形蜂巢盘点击同阶连通块合成升阶宝石，满 50 分抽奖",
+    "imageUrl": "/assets/saas/cover-hex-merge.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "hm2-prize-1",
+      "kind": "lead_capture",
+      "name": "高分头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "hm2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "hm2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "hm2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 喜茶饮品券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码在合作门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "hm2-miss-1",
+      "kind": "none",
+      "name": "再接再厉 · 冲击高阶",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}

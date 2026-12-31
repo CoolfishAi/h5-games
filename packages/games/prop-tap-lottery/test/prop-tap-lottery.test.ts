@@ -318,4 +318,184 @@ describe("prop-tap-lottery parameterized archetype engine", () => {
       runtime.destroy();
     }
   });
+
+  it("supports all 5 Wave 21 ritual animPresets (lantern, musicbox, bottle, drum, crane) with strict parsing, draw animation, and live applySkin", async () => {
+    const wave21Cases = [
+      {
+        animPreset: "lantern",
+        activityId: "act-lantern-sky",
+        propImage: "/assets/nano-banana/prop-sky-lantern.png",
+        updatedPropImage: "/assets/nano-banana/prop-sky-lantern-gold.png",
+        themePrimary: "#EA580C",
+        accentColor: "#FDE047",
+        nextPrimary: "#F97316",
+        nextAccent: "#FEF08A",
+        nextLabel: "金焰天灯祈福",
+        expectedTransform: "scale(1.11) translateY(-16px) rotate(3deg)",
+      },
+      {
+        animPreset: "musicbox",
+        activityId: "act-music-box",
+        propImage: "/assets/nano-banana/prop-music-box.png",
+        updatedPropImage: "/assets/nano-banana/prop-music-box-gold.png",
+        themePrimary: "#7C3AED",
+        accentColor: "#FCD34D",
+        nextPrimary: "#9333EA",
+        nextAccent: "#FDE68A",
+        nextLabel: "旋启梦幻八音盒",
+        expectedTransform: "scale(1.09) rotate(24deg) translateY(-4px)",
+      },
+      {
+        animPreset: "bottle",
+        activityId: "act-bottle-drift",
+        propImage: "/assets/nano-banana/prop-drift-bottle.png",
+        updatedPropImage: "/assets/nano-banana/prop-drift-bottle-star.png",
+        themePrimary: "#0EA5E9",
+        accentColor: "#67E8F9",
+        nextPrimary: "#0284C7",
+        nextAccent: "#A5F3FC",
+        nextLabel: "启封星海漂流瓶",
+        expectedTransform: "scale(1.13) rotate(-14deg) translateY(-5px)",
+      },
+      {
+        animPreset: "drum",
+        activityId: "act-dragon-drum",
+        propImage: "/assets/nano-banana/prop-dragon-drum.png",
+        updatedPropImage: "/assets/nano-banana/prop-dragon-drum-gold.png",
+        themePrimary: "#DC2626",
+        accentColor: "#FACC15",
+        nextPrimary: "#B91C1C",
+        nextAccent: "#FDE047",
+        nextLabel: "击响祥龙战鼓",
+        expectedTransform: "scale(1.17) translateY(5px) rotate(-3deg)",
+      },
+      {
+        animPreset: "crane",
+        activityId: "act-origami-crane",
+        propImage: "/assets/nano-banana/prop-origami-crane.png",
+        updatedPropImage: "/assets/nano-banana/prop-origami-crane-foil.png",
+        themePrimary: "#EC4899",
+        accentColor: "#FEF08A",
+        nextPrimary: "#DB2777",
+        nextAccent: "#FDE047",
+        nextLabel: "展翅金箔千纸鹤",
+        expectedTransform: "scale(1.14) translateY(-12px) rotate(-6deg)",
+      },
+    ] as const;
+
+    const findDescendant = (
+      node: FakeEl,
+      pred: (el: FakeEl) => boolean,
+    ): FakeEl | undefined => {
+      if (pred(node)) return node;
+      for (const ch of node.children) {
+        const hit = findDescendant(ch, pred);
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+
+    expect(
+      propTapLotteryEngineParamsSchema.safeParse({
+        animPreset: "lantern",
+        unexpectedExtra: true,
+      }).success,
+    ).toBe(false);
+
+    await Promise.all(
+      wave21Cases.map(async (item) => {
+        expect(
+          propTapLotteryEngineParamsSchema.parse({
+            animPreset: item.animPreset,
+            revealDurationMs: 700,
+          }),
+        ).toEqual({ animPreset: item.animPreset, revealDurationMs: 700 });
+
+        const { container, attrs, cssProps } = createFakeDomContainer();
+        const events: GameEvent[] = [];
+        const snapshot = ActivitySnapshotSchema.parse({
+          activityId: item.activityId,
+          engineId: "prop-tap-lottery",
+          title: `Wave21 ${item.animPreset}`,
+          status: "active",
+          startsAt: "2026-01-01T00:00:00+08:00",
+          endsAt: "2028-12-31T23:59:59+08:00",
+          skin: {
+            themePrimary: item.themePrimary,
+            accentColor: item.accentColor,
+            themeBgTop: "#1E1B4B",
+            themeBgBottom: "#070B1E",
+            centerButtonText: "立即抽奖",
+            propImage: item.propImage,
+          },
+          rules: { maxPlaysPerDay: 5, rulesText: ["规则1"] },
+          share: {
+            title: `Wave21 ${item.animPreset}`,
+            description: "说明",
+            imageUrl: "/assets/saas/cover-lantern-sky.jpg",
+          },
+          prizes: [
+            {
+              prizeId: "p-1",
+              kind: "none",
+              name: "再试一次",
+              imageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
+              weight: 100,
+            },
+          ],
+          engineParams: { animPreset: item.animPreset, revealDurationMs: 700 },
+        });
+
+        const runtime = await propTapLotteryModule.mount({
+          container,
+          snapshot,
+          hostEnv: "browser",
+          muted: true,
+          emit: (e) => events.push(e),
+        });
+
+        expect(attrs.get("data-anim-preset")).toBe(item.animPreset);
+        expect(cssProps.get("--h5-theme-primary")).toBe(item.themePrimary);
+
+        const rootEl = container as unknown as FakeEl;
+        const imgEl = findDescendant(rootEl, (el) => el.tagName === "IMG");
+        expect(imgEl?.src).toBe(item.propImage);
+
+        runtime.applySkin({
+          themePrimary: item.nextPrimary,
+          accentColor: item.nextAccent,
+          centerButtonText: item.nextLabel,
+          propImage: item.updatedPropImage,
+        });
+        expect(cssProps.get("--h5-theme-primary")).toBe(item.nextPrimary);
+        expect(cssProps.get("--h5-accent-color")).toBe(item.nextAccent);
+        expect(attrs.get("data-skin-primary")).toBe(item.nextPrimary);
+        expect(attrs.get("aria-label")).toBe(item.nextLabel);
+        expect(imgEl?.src).toBe(item.updatedPropImage);
+
+        runtime.start();
+        expect(events).toEqual([{ kind: "draw_request", source: "wheel_spin" }]);
+
+        const prizeId = parsePrizeId("p-1");
+        runtime.dispatch({
+          kind: "reveal_draw",
+          prizeId,
+          outcome: {
+            kind: "miss",
+            prizeId,
+            prizeName: "再试一次",
+            message: "下次好运",
+          },
+        });
+        expect(imgEl?.style.transform).toBe(item.expectedTransform);
+
+        await new Promise((r) => setTimeout(r, 760));
+        const completes = events.filter((e) => e.kind === "reveal_complete");
+        expect(completes).toEqual([{ kind: "reveal_complete", prizeId }]);
+        expect(imgEl?.style.transform).toBe("scale(1.06)");
+
+        runtime.destroy();
+      }),
+    );
+  });
 });

@@ -1,0 +1,97 @@
+{
+  "activityId": "act-lantern-sky",
+  "engineId": "prop-tap-lottery",
+  "title": "天灯放飞祈福 · 祈愿升空好礼",
+  "subtitle": "点亮鎏金孔明祈福天灯，放飞璀璨星夜收获满满惊喜好礼",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#EA580C",
+    "accentColor": "#FDE047",
+    "themeBgTop": "#1E1B4B",
+    "themeBgBottom": "#070B1E",
+    "centerButtonText": "放飞天灯祈福",
+    "propImage": "/assets/nano-banana/prop-sky-lantern.png",
+    "bgImage": "/assets/nano-banana/lantern-sky-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "rulesText": [
+      "1. 每位用户每日享有 5 次免费点亮祈福天灯升空抽奖机会。",
+      "2. 点击舞台祈福天灯或下方主按钮即可放飞星夜揭晓惊喜好礼。",
+      "3. 奖品结果由服务端权威结算，公平随机，实时发放至我的奖品。"
+    ]
+  },
+  "share": {
+    "title": "天灯放飞祈福 · 祈愿升空好礼",
+    "description": "点亮鎏金孔明祈福天灯，放飞璀璨星夜解锁限量潮玩手办、蓝牙耳机与饮品好礼！",
+    "imageUrl": "/assets/saas/cover-lantern-sky.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "ls2-prize-1",
+      "kind": "lead_capture",
+      "name": "一等奖 限量潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 8,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "ls2-prize-2",
+      "kind": "lead_capture",
+      "name": "二等奖 无线蓝牙耳机",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 12,
+      "totalStock": 10,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "ls2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 50元代金券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 26,
+      "totalStock": 60,
+      "instructions": "结算页输入券码即可立减 50 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ls2-miss-1",
+      "kind": "none",
+      "name": "星灯祈愿 · 再放一盏",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 16
+    },
+    {
+      "prizeId": "ls2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 招牌奶茶券",
+      "imageUrl": "/assets/nano-banana/prize-milktea.jpg",
+      "weight": 24,
+      "totalStock": 80,
+      "instructions": "凭券码在合作门店核销指定奶茶 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "ls2-miss-2",
+      "kind": "none",
+      "name": "福运长明 · 下盏必中",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 14
+    }
+  ],
+  "engineParams": {
+    "animPreset": "lantern",
+    "revealDurationMs": 1350
+  }
+}

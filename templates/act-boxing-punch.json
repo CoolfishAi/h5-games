@@ -1,0 +1,85 @@
+{
+  "activityId": "act-boxing-punch",
+  "engineId": "boxing-punch",
+  "title": "热血拳击沙袋 · 30秒极限连击",
+  "subtitle": "左右闪光环提示时机，出拳暴击沙袋叠加连击狂潮满 60 分抽奖",
+  "status": "active",
+  "startsAt": "2026-01-01T00:00:00+08:00",
+  "endsAt": "2028-12-31T23:59:59+08:00",
+  "skin": {
+    "themePrimary": "#DC2626",
+    "accentColor": "#FACC15",
+    "themeBgTop": "#7F1D1D",
+    "themeBgBottom": "#17080A",
+    "gloveImage": "/assets/nano-banana/prop-boxing-glove.png",
+    "bgImage": "/assets/nano-banana/boxing-punch-stage-bg.jpg"
+  },
+  "rules": {
+    "maxPlaysPerDay": 5,
+    "minScoreToDraw": 60,
+    "gameDurationSec": 30,
+    "rulesText": [
+      "1. 每局限时 30 秒，在沙袋闪光环收缩进入金色甜区时点击左/中/右出拳（支持左右方向键与空格）。",
+      "2. 完美暴击 +20 分，连续 5/10 拳触发 ×1.5 / ×2.0 狂潮倍率，单局满 60 分解锁赛后抽奖。",
+      "3. 成绩实时同步服务端核算，公平防作弊。"
+    ]
+  },
+  "share": {
+    "title": "热血拳击沙袋 · 30秒极限连击",
+    "description": "左右闪光环提示时机，出拳暴击沙袋叠加连击狂潮满 60 分抽奖",
+    "imageUrl": "/assets/saas/cover-boxing-punch.jpg"
+  },
+  "prizes": [
+    {
+      "prizeId": "bp2-prize-1",
+      "kind": "lead_capture",
+      "name": "拳王头奖 限定潮玩手办",
+      "imageUrl": "/assets/nano-banana/prize-figure.jpg",
+      "weight": 10,
+      "totalStock": 6,
+      "requiredFields": [
+        "name",
+        "phone",
+        "address"
+      ]
+    },
+    {
+      "prizeId": "bp2-prize-2",
+      "kind": "redeem_code",
+      "name": "二等奖 无线耳机体验券",
+      "imageUrl": "/assets/nano-banana/prize-earbuds.jpg",
+      "weight": 18,
+      "totalStock": 12,
+      "instructions": "凭券码在指定门店核销",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bp2-prize-3",
+      "kind": "redeem_code",
+      "name": "三等奖 30元通用券",
+      "imageUrl": "/assets/nano-banana/prize-voucher.jpg",
+      "weight": 34,
+      "totalStock": 80,
+      "instructions": "结算页输入兑换码立减 30 元",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bp2-prize-4",
+      "kind": "redeem_code",
+      "name": "四等奖 现磨咖啡免单券",
+      "imageUrl": "/assets/nano-banana/prize-coffee.jpg",
+      "weight": 20,
+      "totalStock": 60,
+      "instructions": "凭券码兑换现磨咖啡 1 杯",
+      "expiresAt": "2028-12-31T23:59:59+08:00"
+    },
+    {
+      "prizeId": "bp2-miss-1",
+      "kind": "none",
+      "name": "出拳热身完毕 · 再战一回合",
+      "imageUrl": "/assets/nano-banana/prize-lucky-charm.jpg",
+      "weight": 18
+    }
+  ],
+  "engineParams": {}
+}
