@@ -16,6 +16,7 @@ import {
   GridEngineParamsSchema,
   GridLotteryController,
   RING_ORDER,
+  compositeHexOver,
   computeMarqueePlan,
   getContrastRatio,
   getRelativeLuminance,
@@ -230,6 +231,42 @@ describe("grid-lottery manifest and skin resolution", () => {
       textShadow: "none",
       isDarkSurface: false,
     });
+
+    // Exhaustive WCAG AA guarantee across all 4,096 3-digit hex surfaces (including mid-luminance #777, #808080, #781)
+    let failures = 0;
+    for (let r = 0; r < 16; r += 1) {
+      for (let g = 0; g < 16; g += 1) {
+        for (let b = 0; b < 16; b += 1) {
+          const hex = `#${r.toString(16)}${g.toString(16)}${b.toString(16)}`;
+          const ink = resolveGridSurfaceInk(hex);
+          const ratio = getContrastRatio(ink.textColor, hex) ?? 0;
+          if (ratio < 4.5) failures += 1;
+        }
+      }
+    }
+    expect(failures).toBe(0);
+    expect(getContrastRatio(resolveGridSurfaceInk("#808080").textColor, "#808080") ?? 0).toBeGreaterThanOrEqual(4.5);
+
+    // Shipped presets composited badge & revealed subtitle WCAG AA verification
+    const shippedPresets = [
+      { themePrimary: "#DC2626", accentColor: "#FBBF24", cellBg: "#FFF7ED", activeGlowColor: "#F59E0B" },
+      { themePrimary: "#7C3AED", accentColor: "#F472B6", cellBg: "#2E1065", activeGlowColor: "#FACC15" },
+      { themePrimary: "#0284C7", accentColor: "#38BDF8", cellBg: "#F0F9FF", activeGlowColor: "#FDE047" },
+    ] as const;
+    for (const preset of shippedPresets) {
+      const inactiveBadgeBg = compositeHexOver(preset.themePrimary, 0xcc / 255, preset.cellBg);
+      const activeBadgeInk = resolveGridSurfaceInk(preset.themePrimary);
+      const inactiveBadgeInk = resolveGridSurfaceInk(inactiveBadgeBg);
+      const cellInk = resolveGridSurfaceInk(preset.cellBg);
+      const glowInk = resolveGridSurfaceInk(preset.activeGlowColor);
+      const subtitleColor = resolveGridSubtitleColor(preset.themePrimary, preset.accentColor, preset.cellBg);
+
+      expect(getContrastRatio(activeBadgeInk.textColor, preset.themePrimary) ?? 0).toBeGreaterThanOrEqual(4.5);
+      expect(getContrastRatio(inactiveBadgeInk.textColor, inactiveBadgeBg) ?? 0).toBeGreaterThanOrEqual(4.5);
+      expect(getContrastRatio(cellInk.textColor, preset.cellBg) ?? 0).toBeGreaterThanOrEqual(4.5);
+      expect(getContrastRatio(glowInk.textColor, preset.activeGlowColor) ?? 0).toBeGreaterThanOrEqual(4.5);
+      expect(getContrastRatio(subtitleColor, preset.cellBg) ?? 0).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
 

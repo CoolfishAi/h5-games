@@ -127,6 +127,7 @@ interface SyncedBallKinematic {
   readonly y: number;
   readonly vx: number;
   readonly vy: number;
+  readonly radius: number;
 }
 
 interface CannonPhysicsBinding {
@@ -300,6 +301,7 @@ function registerBallBody(binding: CannonPhysicsBinding, ball: CannonBall): numb
     y: ball.y,
     vx: ball.vx,
     vy: ball.vy,
+    radius: ball.radius,
   });
   return bodyId;
 }
@@ -364,6 +366,11 @@ function syncArenaToWorld(
       continue;
     }
     const prev = binding.lastSyncedBall.get(ball.id);
+    if (prev && Math.abs(ball.radius - prev.radius) > 0.05) {
+      removeBallBody(binding, ball.id);
+      registerBallBody(binding, ball);
+      continue;
+    }
     if (
       !prev ||
       Math.abs(ball.x - prev.x) > 0.05 ||
@@ -776,6 +783,7 @@ export function stepCannonBlast(state: CannonBlastState, dt: number): CannonBlas
         y: ball.y,
         vx: ball.vx,
         vy: ball.vy,
+        radius: ball.radius,
       });
     }
   }

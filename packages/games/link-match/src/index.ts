@@ -106,6 +106,13 @@ export const linkMatchModule: GameModule = {
               combo: ev.combo,
             });
           }
+        } else if (ev.kind === "miss") {
+          context.emit({
+            kind: "score",
+            score: snap.score,
+            delta: 0,
+            combo: snap.combo,
+          });
         } else if (ev.kind === "tick") {
           const elapsedMs = snap.durationMs - ev.remainingMs;
           context.emit({

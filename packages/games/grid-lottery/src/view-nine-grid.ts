@@ -7,6 +7,7 @@ import {
   type GridPrizeSlot,
 } from "./controller.js";
 import {
+  compositeHexOver,
   resolveGridSurfaceInk,
   withHexAlpha,
   type GridSkinConfig,
@@ -197,7 +198,10 @@ export function mountNineGridCells(options: {
           : null;
       const cellInk = resolveGridSurfaceInk(skin.cellBg);
       const activeInk = resolveGridSurfaceInk(skin.activeGlowColor);
-      const primaryInk = resolveGridSurfaceInk(skin.themePrimary);
+      const activeBadgeInk = resolveGridSurfaceInk(skin.themePrimary);
+      const inactiveBadgeInk = resolveGridSurfaceInk(
+        compositeHexOver(skin.themePrimary, 0xcc / 255, skin.cellBg),
+      );
 
       for (const tile of tiles) {
         const isActive = activeCellIndex === tile.cellIndex;
@@ -213,7 +217,9 @@ export function mountNineGridCells(options: {
           tile.badge.style.backgroundColor = isActive
             ? skin.themePrimary
             : withHexAlpha(skin.themePrimary, "CC");
-          tile.badge.style.color = primaryInk.textColor;
+          tile.badge.style.color = isActive
+            ? activeBadgeInk.textColor
+            : inactiveBadgeInk.textColor;
         }
         if (isActive) {
           tile.root.style.backgroundColor = skin.activeGlowColor;

@@ -328,16 +328,19 @@ export const clawCraneModule: GameModule = {
         renderFrame();
       },
       pause(): void {
+        if (destroyed) return;
         paused = true;
         loop.pause();
       },
       resume(): void {
+        if (destroyed) return;
         paused = false;
         if (simState.status === "running") {
           loop.resume();
         }
       },
       reset(): void {
+        if (destroyed) return;
         paused = false;
         activePopups.length = 0;
         particles.clear();
@@ -349,6 +352,7 @@ export const clawCraneModule: GameModule = {
         audio.setMuted(muted);
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
         skin = resolveClawCraneSkin(nextSkin);
         void spriteBank.sync(collectSkinImages(skin));
         renderFrame();

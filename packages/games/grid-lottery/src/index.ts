@@ -103,6 +103,7 @@ export const gridLotteryModule: GameModule = {
 
 export {
   DEFAULT_GRID_SKIN,
+  compositeHexOver,
   getContrastRatio,
   getRelativeLuminance,
   gridLotteryManifest,

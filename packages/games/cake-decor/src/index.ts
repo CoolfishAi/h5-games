@@ -218,7 +218,11 @@ export const cakeDecorModule: GameModule = {
 
     const onKeyDown = (e: KeyboardEvent): void => {
       if (destroyed || ctrl.phase !== "playing" || e.repeat) return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
+      const target = e.target;
+      const tag =
+        target !== null && typeof target === "object" && "tagName" in target
+          ? String(target.tagName).toUpperCase()
+          : "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.code === "Space" || e.code === "Enter") {
         e.preventDefault();

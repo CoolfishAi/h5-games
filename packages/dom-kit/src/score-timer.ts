@@ -100,7 +100,13 @@ export class DomScoreTimer {
       elapsedMs: 0,
       progress: 0,
     });
+    if (this.destroyed || this.phase !== "playing") {
+      return;
+    }
     this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
+    if (this.destroyed || this.phase !== "playing") {
+      return;
+    }
     this.startInterval();
     this.onTick?.(this.getSnapshot(), 0);
   }
@@ -175,14 +181,26 @@ export class DomScoreTimer {
     return !this.destroyed && this.phase === "playing";
   }
 
-  setScore(nextScore: number, nextCombo?: number): void {
-    if (this.destroyed || !Number.isFinite(nextScore)) {
-      return;
+  setScore(
+    nextScore: number,
+    nextCombo?: number,
+    options?: { readonly syncClock?: boolean },
+  ): boolean {
+    if (options?.syncClock !== false) {
+      this.syncWallClock();
+    }
+    if (
+      this.destroyed ||
+      this.phase !== "playing" ||
+      !Number.isFinite(nextScore)
+    ) {
+      return false;
     }
     this.score = Math.max(0, Math.min(this.maxScore, Math.round(nextScore)));
     if (nextCombo !== undefined && Number.isFinite(nextCombo)) {
       this.combo = Math.max(0, Math.floor(nextCombo));
     }
+    return true;
   }
 
   addScore(
@@ -190,9 +208,7 @@ export class DomScoreTimer {
     nextCombo?: number,
     options?: { readonly syncClock?: boolean },
   ): number {
-    if (options?.syncClock === false) {
-      this.expireIfPastDeadline();
-    } else {
+    if (options?.syncClock !== false) {
       this.syncWallClock();
     }
     if (this.destroyed || this.phase !== "playing" || !Number.isFinite(delta)) {
@@ -221,9 +237,7 @@ export class DomScoreTimer {
     readonly emit?: boolean;
     readonly syncClock?: boolean;
   }): boolean {
-    if (options?.syncClock === false) {
-      this.expireIfPastDeadline();
-    } else {
+    if (options?.syncClock !== false) {
       this.syncWallClock();
     }
     if (this.destroyed || this.phase !== "playing") {

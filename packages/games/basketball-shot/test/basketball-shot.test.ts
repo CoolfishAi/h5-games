@@ -285,4 +285,46 @@ describe("@h5-games/game-basketball-shot", () => {
       expect(sim.step(100)).toEqual([]);
     }
   });
+
+  it("reports true px/s Matter.js velocity and keeps post-bank trajectory consistent across variable timesteps", () => {
+    const expectedVx = 100 / (0.72 * 0.72);
+    for (const dtMs of [5, 16.6, 16.7, 50]) {
+      const sim = createBasketballShotSimulation({
+        durationSec: 25,
+        hoopMoveSpeed: 0,
+      });
+      sim.start();
+      expect(sim.shoot(100, 1)).toBe(true);
+      sim.step(dtMs);
+      expect(sim.getSnapshot().ballVx).toBeCloseTo(expectedVx, 0);
+      sim.destroy();
+    }
+
+    // Bank shot at +46 must stay damped near the hoop centerline regardless of timestep partitioning
+    const finalXs: number[] = [];
+    for (const stepMs of [1, 5, 16.6, 16.667, 50]) {
+      const sim = createBasketballShotSimulation({
+        durationSec: 25,
+        hoopMoveSpeed: 0,
+      });
+      sim.start();
+      expect(sim.shoot(46, 1)).toBe(true);
+      let scoredBank = false;
+      let elapsed = 0;
+      while (elapsed < 700) {
+        const dt = Math.min(stepMs, 700 - elapsed);
+        const evs = sim.step(dt);
+        if (evs.some((e) => e.kind === "scored" && e.shotKind === "bank")) {
+          scoredBank = true;
+        }
+        elapsed += dt;
+      }
+      const snap = sim.getSnapshot();
+      expect(scoredBank).toBe(true);
+      expect(Math.abs(snap.ballX - snap.hoopX)).toBeLessThan(65);
+      finalXs.push(snap.ballX);
+      sim.destroy();
+    }
+    expect(Math.max(...finalXs) - Math.min(...finalXs)).toBeLessThan(1);
+  });
 });

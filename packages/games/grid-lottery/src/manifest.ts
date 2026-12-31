@@ -132,6 +132,8 @@ const SIX_DIGIT_HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const THREE_DIGIT_HEX_COLOR = /^#[0-9a-fA-F]{3}$/;
 const LIGHT_SURFACE_INK = "#F8FAFC";
 const DARK_SURFACE_INK = "#4A1515";
+const PURE_LIGHT_INK = "#FFFFFF";
+const PURE_DARK_INK = "#000000";
 const WCAG_AA_TEXT_RATIO = 4.5;
 
 export interface RgbColor {
@@ -172,6 +174,28 @@ export function parseHexRgb(color: string): RgbColor | null {
   return null;
 }
 
+export function compositeHexOver(
+  fgColor: string,
+  alpha: number,
+  bgColor: string,
+): string {
+  const fg = parseHexRgb(fgColor);
+  const bg = parseHexRgb(bgColor);
+  if (fg === null || bg === null) {
+    return fgColor;
+  }
+  const a = Math.max(0, Math.min(1, alpha));
+  const toHex = (value: number): string =>
+    Math.max(0, Math.min(255, Math.round(value)))
+      .toString(16)
+      .padStart(2, "0")
+      .toUpperCase();
+  const r = fg.r * a + bg.r * (1 - a);
+  const g = fg.g * a + bg.g * (1 - a);
+  const b = fg.b * a + bg.b * (1 - a);
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
 function linearizeSrgbChannel(channel255: number): number {
   const s = channel255 / 255;
   return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
@@ -202,15 +226,38 @@ export function getContrastRatio(fg: string, bg: string): number | null {
 export function resolveGridSurfaceInk(surfaceColor: string): GridSurfaceInk {
   const lightRatio = getContrastRatio(LIGHT_SURFACE_INK, surfaceColor);
   const darkRatio = getContrastRatio(DARK_SURFACE_INK, surfaceColor);
-  if (lightRatio !== null && darkRatio !== null && lightRatio > darkRatio) {
+  if (lightRatio === null || darkRatio === null) {
+    return {
+      textColor: DARK_SURFACE_INK,
+      textShadow: "none",
+      isDarkSurface: false,
+    };
+  }
+  if (lightRatio >= darkRatio && lightRatio >= WCAG_AA_TEXT_RATIO) {
     return {
       textColor: LIGHT_SURFACE_INK,
       textShadow: "0 1px 2px rgba(0, 0, 0, 0.45)",
       isDarkSurface: true,
     };
   }
+  if (darkRatio >= WCAG_AA_TEXT_RATIO) {
+    return {
+      textColor: DARK_SURFACE_INK,
+      textShadow: "none",
+      isDarkSurface: false,
+    };
+  }
+  const pureLightRatio = getContrastRatio(PURE_LIGHT_INK, surfaceColor) ?? 0;
+  const pureDarkRatio = getContrastRatio(PURE_DARK_INK, surfaceColor) ?? 0;
+  if (pureLightRatio >= pureDarkRatio) {
+    return {
+      textColor: PURE_LIGHT_INK,
+      textShadow: "0 1px 2px rgba(0, 0, 0, 0.45)",
+      isDarkSurface: true,
+    };
+  }
   return {
-    textColor: DARK_SURFACE_INK,
+    textColor: PURE_DARK_INK,
     textShadow: "none",
     isDarkSurface: false,
   };

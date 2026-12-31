@@ -320,7 +320,7 @@ export function createMemoryMatchController(
 
           timer.addScore(rawGain, nextCombo, { syncClock: false });
         } else {
-          timer.resetCombo({ emit: false, syncClock: false });
+          timer.resetCombo({ emit: true, syncClock: false });
           mismatchPending = true;
           scheduleMismatch(MISMATCH_DELAY_MS);
         }

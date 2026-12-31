@@ -326,7 +326,7 @@ export function createSlidingPuzzleController(
       return slideTile(tr * 3 + tc);
     },
     setPeek(active: boolean): void {
-      if (timer.isDestroyed || timer.getSnapshot().phase === "ended") return;
+      if (!timer.syncClock()) return;
       if (peeking === active) return;
       peeking = active;
       input.onEvent({ kind: "state" });

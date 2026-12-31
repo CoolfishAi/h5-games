@@ -268,6 +268,71 @@ describe("DomScoreTimer", () => {
       vi.useRealTimers();
     }
   });
+
+  it("enforces phase and deadline guards on setScore, keeps { syncClock: false } atomic across millisecond boundaries, and prevents reentrant start interval leaks", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 0;
+      const events: GameEvent[] = [];
+      const timer = createScoreTimer({
+        durationSec: 5,
+        now: () => wallMs,
+        onEmit: (e) => events.push(e),
+      });
+
+      // Idle write rejected
+      expect(timer.setScore(500, 3)).toBe(false);
+      expect(timer.getSnapshot().score).toBe(0);
+
+      timer.start();
+      // Active write accepted
+      expect(timer.setScore(120, 2)).toBe(true);
+      expect(timer.getSnapshot().score).toBe(120);
+
+      // Paused write rejected
+      timer.pause();
+      expect(timer.setScore(777, 8)).toBe(false);
+      expect(timer.getSnapshot().score).toBe(120);
+      timer.resume();
+
+      // Atomic synchronous input crossing deadline between entry check (4999) and addScore (5000)
+      wallMs = 4999;
+      expect(timer.syncClock()).toBe(true);
+      wallMs = 5000;
+      expect(timer.addScore(30, 3, { syncClock: false })).toBe(30);
+      expect(timer.getSnapshot().phase).toBe("playing");
+      expect(timer.getSnapshot().score).toBe(150);
+
+      // Next boundary check expires with exact committed score and rejects post-deadline setScore
+      expect(timer.setScore(987, 9)).toBe(false);
+      expect(timer.getSnapshot().phase).toBe("ended");
+      expect(timer.getSnapshot().score).toBe(150);
+      expect(events.filter((e) => e.kind === "finish")).toEqual([
+        { kind: "finish", score: 150, durationMs: 5000 },
+      ]);
+      // Ended write rejected
+      expect(timer.setScore(432)).toBe(false);
+      expect(timer.getSnapshot().score).toBe(150);
+      timer.destroy();
+
+      // Reentrant destroy during start() must not schedule a leaked interval
+      let reentrant!: ReturnType<typeof createScoreTimer>;
+      reentrant = createScoreTimer({
+        durationSec: 5,
+        now: () => wallMs,
+        onEmit: (e) => {
+          if (e.kind === "progress") {
+            reentrant.destroy();
+          }
+        },
+      });
+      reentrant.start();
+      expect(reentrant.isDestroyed).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("skin-dom helpers", () => {

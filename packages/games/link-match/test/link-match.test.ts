@@ -373,6 +373,47 @@ describe("@h5-games/game-link-match", () => {
       vi.advanceTimersByTime(2000);
       expect(ctrl2.selectCell(0, 0)).toBe(false);
       expect(events2.length).toBe(countAfterDestroy);
+
+      // Millisecond-boundary crossing inside selectCell must commit match atomically without post-finish match event
+      let reads = 0;
+      const boundaryEvents: string[] = [];
+      const ctrlBoundary = createLinkMatchController({
+        durationSec: 5,
+        matchPoints: 15,
+        clearBonus: 60,
+        rng: seededRng(11),
+        now: () => {
+          reads += 1;
+          if (reads === 1) return 0;
+          if (reads === 2) return 4999;
+          if (reads === 3) return 4999;
+          return 5000;
+        },
+        onEvent: (ev) => boundaryEvents.push(ev.kind),
+      });
+      ctrlBoundary.start();
+      const pb = (() => {
+        const g = ctrlBoundary.getSnapshot().grid;
+        for (let r1 = 0; r1 < 6; r1 += 1) {
+          for (let c1 = 0; c1 < 6; c1 += 1) {
+            if (g[r1]![c1] === null) continue;
+            for (let r2 = r1; r2 < 6; r2 += 1) {
+              for (let c2 = r2 === r1 ? c1 + 1 : 0; c2 < 6; c2 += 1) {
+                if (g[r2]![c2] === g[r1]![c1] && findLinkPath(g, { r: r1, c: c1 }, { r: r2, c: c2 })) {
+                  return [{ r: r1, c: c1 }, { r: r2, c: c2 }] as const;
+                }
+              }
+            }
+          }
+        }
+        return null;
+      })()!;
+      expect(ctrlBoundary.selectCell(pb[0].r, pb[0].c)).toBe(true);
+      expect(ctrlBoundary.selectCell(pb[1].r, pb[1].c)).toBe(true);
+      expect(boundaryEvents.includes("finish")).toBe(false);
+      expect(boundaryEvents.includes("match")).toBe(true);
+      expect(ctrlBoundary.getSnapshot().score).toBe(15);
+      ctrlBoundary.destroy();
     } finally {
       vi.useRealTimers();
     }

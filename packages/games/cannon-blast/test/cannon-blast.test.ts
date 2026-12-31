@@ -199,6 +199,42 @@ describe("cannon-blast score engine", () => {
       expect(() =>
         renderCannonBlast(ctxWithoutRoundRect, state, DEFAULT_CANNON_BLAST_SKIN),
       ).not.toThrow();
+
+      // Reusing an existing ball ID with a larger radius rebuilds its Matter.js collider
+      state.balls = [
+        {
+          id: 1,
+          x: 200,
+          y: 550,
+          vx: -980,
+          vy: 0,
+          angle: 0,
+          radius: 17,
+          hue: 0,
+          bouncesLeft: 5,
+          hitStreak: 0,
+          trail: [],
+        },
+      ];
+      stepCannonBlast(state, 1 / 60);
+      state.balls = [
+        {
+          id: 1,
+          x: ARENA_LEFT + 55,
+          y: 550,
+          vx: -980,
+          vy: 0,
+          angle: 0,
+          radius: 50,
+          hue: 0,
+          bouncesLeft: 5,
+          hitStreak: 0,
+          trail: [],
+        },
+      ];
+      const radiusBounce = stepCannonBlast(state, 1 / 60);
+      expect(radiusBounce.bouncedWall).toBe(true);
+      expect(state.balls[0]!.vx).toBeGreaterThan(0);
     } finally {
       destroyCannonBlast(state);
       destroyCannonBlast(state);

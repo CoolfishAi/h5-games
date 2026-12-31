@@ -457,7 +457,7 @@ export function createLinkMatchController(
 
       const path = findLinkPath(grid, selected, { r, c });
       if (!path) {
-        timer.resetCombo({ emit: false, syncClock: false });
+        timer.resetCombo({ emit: true, syncClock: false });
         selected = { r, c };
         input.onEvent({ kind: "miss" });
         return true;

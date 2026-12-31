@@ -146,10 +146,11 @@ export class QuizController {
     const isCorrect = optionIndex === question.correctIndex;
     const combo = isCorrect ? this.state.combo + 1 : 0;
     const maxCombo = Math.max(this.state.maxCombo, combo);
-    const pointsEarned = isCorrect
+    const rawPoints = isCorrect
       ? this.params.pointsPerCorrect + (combo - 1) * this.params.streakBonus
       : 0;
-    const score = this.state.score + pointsEarned;
+    const score = Math.min(2000, this.state.score + rawPoints);
+    const pointsEarned = score - this.state.score;
     const feedback: QuizAnswerFeedback = {
       selectedIndex: optionIndex,
       correctIndex: question.correctIndex,

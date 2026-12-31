@@ -132,7 +132,7 @@ export function mountBlindBoxCells(options: {
     const subtitle = doc.createElement("span");
     subtitle.style.fontSize = "9px";
     subtitle.style.fontWeight = "600";
-    subtitle.style.opacity = "0.92";
+    subtitle.style.opacity = "1";
 
     btn.appendChild(cornerPill);
     btn.appendChild(statusBadge);

@@ -707,6 +707,54 @@ describe("quiz-standard runtime DomScoreTimer integration", () => {
       wallMs += 20_000;
       vi.advanceTimersByTime(500);
       expect(events3.length).toBe(countAfterDestroy);
+
+      // Score cap parity: 5x500=2500 config clamps controller, DOM summary, and finish event equally to 2000
+      const capQuestions = Array.from({ length: 5 }, (_, idx) => ({
+        id: `cap-${idx}`,
+        prompt: `高分题 ${idx + 1}`,
+        options: ["错1", "对", "错2", "错3"] as const,
+        correctIndex: 1 as const,
+      }));
+      const capEvents: GameEvent[] = [];
+      const capDom = createFakeDom();
+      const capSnap = {
+        ...makeSnapshot(30, 0),
+        engineParams: {
+          questions: capQuestions,
+          pointsPerCorrect: 500,
+          streakBonus: 0,
+          feedbackDelayMs: 0,
+        },
+      };
+      const capRt = createQuizRuntime(
+        {
+          container: capDom.container as unknown as HTMLElement,
+          snapshot: capSnap,
+          hostEnv: "browser",
+          muted: false,
+          emit: (ev) => capEvents.push(ev),
+        },
+        { now: () => wallMs },
+      );
+      capRt.start();
+      for (let q = 0; q < 5; q += 1) {
+        wallMs += 1000;
+        vi.advanceTimersByTime(100);
+        const btn = capDom.findAll((el) => el.tagName === "BUTTON")[1]!;
+        btn.click();
+      }
+      const capFinish = capEvents.find((e) => e.kind === "finish");
+      expect(capFinish).toBeDefined();
+      if (capFinish?.kind === "finish") {
+        expect(capFinish.score).toBe(2000);
+      }
+      const allText = capDom
+        .findAll(() => true)
+        .map((el) => el.textContent)
+        .join(" ");
+      expect(allText).toContain("得分 2000");
+      expect(allText).not.toContain("得分 2500");
+      capRt.destroy();
     } finally {
       vi.useRealTimers();
     }

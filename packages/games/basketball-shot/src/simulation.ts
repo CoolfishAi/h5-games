@@ -119,6 +119,7 @@ export function createBasketballShotSimulation(
   let destroyed = false;
   let shotPhase: ShotPhase = "ready";
   let elapsedSec = 0;
+  let physicsAccumSec = 0;
   let score = 0;
   let combo = 0;
   let maxCombo = 0;
@@ -306,6 +307,7 @@ export function createBasketballShotSimulation(
   const resetAll = (): void => {
     if (destroyed) return;
     elapsedSec = 0;
+    physicsAccumSec = 0;
     score = 0;
     combo = 0;
     maxCombo = 0;
@@ -460,10 +462,11 @@ export function createBasketballShotSimulation(
       if (totalDt <= 0) return [];
 
       const events: BasketballShotEvent[] = [];
-      const stepCount = Math.max(1, Math.ceil(totalDt / SUBSTEP_SEC));
-      const subDt = totalDt / stepCount;
+      physicsAccumSec += totalDt;
+      const subDt = SUBSTEP_SEC;
 
-      for (let stepIdx = 0; stepIdx < stepCount; stepIdx += 1) {
+      while (physicsAccumSec >= subDt - 1e-9) {
+        physicsAccumSec = Math.max(0, physicsAccumSec - subDt);
         if (status !== "running") break;
 
         elapsedSec += subDt;
@@ -499,8 +502,8 @@ export function createBasketballShotSimulation(
           if (snap) {
             ballX = snap.x;
             ballY = snap.y;
-            ballVx = snap.vx / subDt;
-            ballVy = snap.vy / subDt;
+            ballVx = snap.vx / VELOCITY_SCALE;
+            ballVy = snap.vy / VELOCITY_SCALE;
             physicsAngle = snap.angle;
             ballRotation = baseFlightSpin + snap.angle * 3.5;
           }

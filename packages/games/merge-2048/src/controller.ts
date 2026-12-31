@@ -280,16 +280,20 @@ export class Merge2048Controller {
     if (rawGain > 0) {
       this.timer.addScore(rawGain, nextCombo, { syncClock: false });
     } else {
-      this.timer.resetCombo({ emit: false, syncClock: false });
+      this.timer.resetCombo({ emit: true, syncClock: false });
     }
 
     this.syncStateFromSnapshot(this.timer.getSnapshot());
-    this.ensurePlayableOrFinish();
+    this.ensurePlayableOrFinish(false);
     return true;
   }
 
-  ensurePlayableOrFinish(): void {
-    if (!this.timer.syncClock()) return;
+  ensurePlayableOrFinish(syncClock = true): void {
+    if (syncClock) {
+      if (!this.timer.syncClock()) return;
+    } else if (this.timer.isDestroyed || this.timer.getSnapshot().phase !== "playing") {
+      return;
+    }
     if (hasAnyMergeMove(this.grid)) return;
 
     const snap = this.timer.getSnapshot();

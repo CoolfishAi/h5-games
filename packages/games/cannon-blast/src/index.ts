@@ -238,6 +238,7 @@ export const cannonBlastModule: GameModule = {
         render();
       },
       pause(): void {
+        if (destroyed) return;
         paused = true;
         pointerDownId = null;
         leftPressed = false;
@@ -246,10 +247,12 @@ export const cannonBlastModule: GameModule = {
         loop.pause();
       },
       resume(): void {
+        if (destroyed) return;
         paused = false;
         if (state.phase === "playing") loop.resume();
       },
       reset(): void {
+        if (destroyed) return;
         pointerDownId = null;
         leftPressed = false;
         rightPressed = false;
@@ -263,6 +266,7 @@ export const cannonBlastModule: GameModule = {
         audio.setMuted(m);
       },
       applySkin(next: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
         skin = resolveCannonBlastSkin(next);
         void spriteBank.sync({ cannon: skin.cannonImage });
         render();
