@@ -258,6 +258,65 @@ describe("IdiomChainController scoring, streak bonus, clamping, and lifecycle", 
 
     controller.destroy();
   });
+
+  it("enforces wall-clock deadline under delayed callbacks, excludes paused time, rejects post-deadline picks, and stays terminal when destroyed while paused", () => {
+    vi.useFakeTimers();
+    let wallMs = 50_000;
+    const events: GameEvent[] = [];
+    const controller = new IdiomChainController({
+      durationSec: 10,
+      correctPoints: 20,
+      wrongPenalty: 5,
+      rng: () => 0.3,
+      now: () => wallMs,
+      onEmit: (ev) => events.push(ev),
+    });
+
+    controller.start();
+    wallMs += 3000;
+    vi.advanceTimersByTime(100);
+    expect(controller.getState().remainingMs).toBe(7000);
+
+    controller.pause();
+    wallMs += 20_000;
+    vi.advanceTimersByTime(1000);
+    expect(controller.pickCandidate(controller.getState().round.answerChar)).toBe(0);
+    expect(controller.getState().remainingMs).toBe(7000);
+
+    controller.resume();
+    wallMs += 2000;
+    expect(controller.pickCandidate(controller.getState().round.answerChar)).toBe(20);
+    vi.advanceTimersByTime(100);
+    expect(controller.getState().remainingMs).toBe(5000);
+    expect(controller.getState().score).toBe(20);
+
+    const scoreBeforeDeadline = controller.getState().score;
+    wallMs += 6000;
+    expect(controller.pickCandidate(controller.getState().round.answerChar)).toBe(0);
+    expect(controller.getState().status).toBe("finished");
+    expect(controller.getState().score).toBe(scoreBeforeDeadline);
+    expect(events.some((e) => e.kind === "finish")).toBe(true);
+    controller.destroy();
+
+    const events2: GameEvent[] = [];
+    const ctrl2 = new IdiomChainController({
+      durationSec: 10,
+      rng: () => 0.3,
+      now: () => wallMs,
+      onEmit: (ev) => events2.push(ev),
+    });
+    ctrl2.start();
+    wallMs += 1000;
+    vi.advanceTimersByTime(100);
+    ctrl2.pause();
+    ctrl2.destroy();
+    const countAfterDestroy = events2.length;
+    ctrl2.resume();
+    wallMs += 20_000;
+    vi.advanceTimersByTime(2000);
+    expect(ctrl2.pickCandidate(ctrl2.getState().round.answerChar)).toBe(0);
+    expect(events2.length).toBe(countAfterDestroy);
+  });
 });
 
 describe("createIdiomChainView resilience and keyboard safety", () => {

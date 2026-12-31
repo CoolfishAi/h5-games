@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import type { Merge2048State, SlideDirection } from "./controller.js";
 import type { Merge2048SkinConfig } from "./manifest.js";
 
@@ -114,9 +115,13 @@ export interface Merge2048View {
 
 function isEditableTarget(target: unknown): boolean {
   if (!target || typeof target !== "object") return false;
-  const el = target as { tagName?: string; isContentEditable?: boolean };
-  if (el.isContentEditable) return true;
-  const tag = (el.tagName ?? "").toUpperCase();
+  if ("isContentEditable" in target && target.isContentEditable === true) {
+    return true;
+  }
+  const tag =
+    "tagName" in target && typeof target.tagName === "string"
+      ? target.tagName.toUpperCase()
+      : "";
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 }
 
@@ -237,6 +242,12 @@ export function createMerge2048View(options: {
   options.container.appendChild(stage);
 
   const paint = (): void => {
+    bindSkinCssVars(stage, {
+      themePrimary: skin.themePrimary,
+      accentColor: skin.accentColor,
+      themeBgTop: skin.themeBgTop,
+      themeBgBottom: skin.themeBgBottom,
+    });
     const hasBg = skin.bgImage.trim().length > 0;
     stage.style.background = hasBg
       ? "transparent"

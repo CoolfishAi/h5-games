@@ -1,3 +1,8 @@
+import {
+  createScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
+
 export type SlidingPuzzleStatus = "idle" | "running" | "paused" | "finished";
 export type SlideDirection = "up" | "down" | "left" | "right";
 
@@ -38,6 +43,7 @@ export interface SlidingPuzzleControllerInput {
   readonly initialBoard?: readonly number[];
   readonly boardFactory?: () => readonly number[];
   readonly rng?: () => number;
+  readonly now?: () => number;
   readonly onEvent: (ev: SlidingPuzzleEvent) => void;
 }
 
@@ -55,8 +61,17 @@ export interface SlidingPuzzleController {
 
 const SOLVED_BOARD: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 0];
 const MAX_SCORE = 2000;
+const MIN_DURATION_MS = 5000;
 const HOME_PROGRESS_POINTS = 5;
 const TICK_INTERVAL_MS = 100;
+const CLEAR_FLASH_TTL_MS = 420;
+
+function mapTimerPhaseToStatus(phase: ScoreTimerPhase): SlidingPuzzleStatus {
+  if (phase === "idle") return "idle";
+  if (phase === "paused") return "paused";
+  if (phase === "ended") return "finished";
+  return "running";
+}
 
 export function isSolved3x3(tiles: readonly number[]): boolean {
   if (tiles.length !== 9) return false;
@@ -142,22 +157,16 @@ export function createSlidingPuzzleController(
   input: SlidingPuzzleControllerInput,
 ): SlidingPuzzleController {
   const rng = input.rng ?? Math.random;
-  const durationMs = Math.max(5, input.durationSec) * 1000;
 
-  let status: SlidingPuzzleStatus = "idle";
   let tiles: number[] = [];
   let awardedHomeTiles = new Set<number>();
-  let score = 0;
   let clears = 0;
   let moves = 0;
   let homePlacements = 0;
-  let elapsedMs = 0;
   let peeking = false;
   let lastMovedTile: number | null = null;
   let clearFlash = false;
-  let tickTimer: ReturnType<typeof setInterval> | null = null;
-  let flashTimer: ReturnType<typeof setTimeout> | null = null;
-  let destroyed = false;
+  let clearFlashTtlMs = 0;
 
   const dealBoard = (useInitial: boolean): void => {
     const source =
@@ -174,42 +183,47 @@ export function createSlidingPuzzleController(
     lastMovedTile = null;
   };
 
-  const clearTimers = (): void => {
-    if (tickTimer !== null) {
-      clearInterval(tickTimer);
-      tickTimer = null;
-    }
-    if (flashTimer !== null) {
-      clearTimeout(flashTimer);
-      flashTimer = null;
-    }
-  };
-
-  const startTicker = (): void => {
-    if (tickTimer !== null || destroyed) return;
-    tickTimer = setInterval(() => {
-      if (destroyed || status !== "running") return;
-      elapsedMs += TICK_INTERVAL_MS;
-      const remainingMs = Math.max(0, durationMs - elapsedMs);
-      input.onEvent({ kind: "tick", remainingMs });
-      if (elapsedMs >= durationMs) {
-        status = "finished";
+  const timer = createScoreTimer({
+    durationSec: Math.max(5, input.durationSec),
+    minDurationMs: MIN_DURATION_MS,
+    tickIntervalMs: TICK_INTERVAL_MS,
+    progressEmitIntervalMs: TICK_INTERVAL_MS,
+    maxScore: MAX_SCORE,
+    ...(input.now ? { now: input.now } : {}),
+    onEmit: (event) => {
+      if (event.kind === "progress" && event.elapsedMs > 0) {
+        input.onEvent({ kind: "tick", remainingMs: event.remainingMs });
+      } else if (event.kind === "finish") {
         peeking = false;
-        clearTimers();
+        clearFlash = false;
+        clearFlashTtlMs = 0;
         input.onEvent({
           kind: "finish",
-          score,
-          durationMs: elapsedMs,
+          score: event.score,
+          durationMs: event.durationMs,
           metrics: { clears, moves, homePlacements },
         });
       }
-    }, TICK_INTERVAL_MS);
-  };
+    },
+    onTick: (snap, deltaMs) => {
+      if (deltaMs > 0 && clearFlashTtlMs > 0) {
+        clearFlashTtlMs -= deltaMs;
+        if (clearFlashTtlMs <= 0) {
+          clearFlashTtlMs = 0;
+          clearFlash = false;
+          if (snap.phase === "playing") {
+            input.onEvent({ kind: "state" });
+          }
+        }
+      }
+    },
+    getFinishMetrics: () => ({ clears, moves, homePlacements }),
+  });
 
   dealBoard(true);
 
   const slideTile = (index: number): boolean => {
-    if (destroyed || status !== "running") return false;
+    if (!timer.syncClock()) return false;
     if (index < 0 || index >= 9) return false;
     const tileVal = tiles[index]!;
     if (tileVal === 0) return false;
@@ -227,81 +241,78 @@ export function createSlidingPuzzleController(
     lastMovedTile = tileVal;
     peeking = false;
 
-    let appliedDelta = 0;
+    let rawGain = 0;
     let homeBonus = false;
     if (blankIdx === tileVal - 1 && !awardedHomeTiles.has(tileVal)) {
       awardedHomeTiles.add(tileVal);
       homePlacements += 1;
       homeBonus = true;
-      const prev = score;
-      score = Math.min(MAX_SCORE, score + HOME_PROGRESS_POINTS);
-      appliedDelta += score - prev;
+      rawGain += HOME_PROGRESS_POINTS;
     }
 
     if (isSolved3x3(tiles)) {
       clears += 1;
-      const prev = score;
-      score = Math.min(MAX_SCORE, score + input.clearPoints);
-      const clearDelta = score - prev;
-      appliedDelta += clearDelta;
+      rawGain += input.clearPoints;
+      const appliedDelta =
+        rawGain > 0 ? timer.addScore(rawGain, clears, { syncClock: false }) : 0;
+      const nextScore = timer.getSnapshot().score;
       clearFlash = true;
-      if (flashTimer !== null) clearTimeout(flashTimer);
-      flashTimer = setTimeout(() => {
-        flashTimer = null;
-        clearFlash = false;
-        if (!destroyed) input.onEvent({ kind: "state" });
-      }, 420);
+      clearFlashTtlMs = CLEAR_FLASH_TTL_MS;
       dealBoard(false);
       input.onEvent({
         kind: "clear",
         clears,
         delta: appliedDelta,
-        score,
+        score: nextScore,
       });
       return true;
     }
 
+    const appliedDelta =
+      rawGain > 0 ? timer.addScore(rawGain, clears, { syncClock: false }) : 0;
+    const nextScore = timer.getSnapshot().score;
     input.onEvent({
       kind: "slide",
       tile: tileVal,
       homeBonus,
       delta: appliedDelta,
-      score,
+      score: nextScore,
     });
     return true;
   };
 
   return {
     start(): void {
-      if (destroyed) return;
-      clearTimers();
-      status = "running";
-      score = 0;
+      if (timer.isDestroyed) return;
       clears = 0;
       moves = 0;
       homePlacements = 0;
-      elapsedMs = 0;
       peeking = false;
       clearFlash = false;
+      clearFlashTtlMs = 0;
       dealBoard(true);
+      timer.start();
       input.onEvent({ kind: "state" });
-      startTicker();
     },
     pause(): void {
-      if (status !== "running") return;
-      status = "paused";
-      clearTimers();
-      input.onEvent({ kind: "state" });
+      if (timer.isDestroyed) return;
+      const before = timer.getSnapshot().phase;
+      timer.pause();
+      if (timer.getSnapshot().phase !== before) {
+        input.onEvent({ kind: "state" });
+      }
     },
     resume(): void {
-      if (status !== "paused" || destroyed) return;
-      status = "running";
-      input.onEvent({ kind: "state" });
-      startTicker();
+      if (timer.isDestroyed) return;
+      const before = timer.getSnapshot().phase;
+      timer.resume();
+      if (timer.getSnapshot().phase !== before) {
+        input.onEvent({ kind: "state" });
+      }
     },
     slideTile,
     slideDirection(dir: SlideDirection): boolean {
-      if (destroyed || status !== "running") return false;
+      if (!timer.syncClock()) return false;
       const blankIdx = tiles.indexOf(0);
       const br = Math.floor(blankIdx / 3);
       const bc = blankIdx % 3;
@@ -315,42 +326,43 @@ export function createSlidingPuzzleController(
       return slideTile(tr * 3 + tc);
     },
     setPeek(active: boolean): void {
-      if (destroyed || status === "finished") return;
+      if (timer.isDestroyed || timer.getSnapshot().phase === "ended") return;
       if (peeking === active) return;
       peeking = active;
       input.onEvent({ kind: "state" });
     },
     reset(): void {
-      clearTimers();
-      status = "idle";
-      score = 0;
+      if (timer.isDestroyed) return;
       clears = 0;
       moves = 0;
       homePlacements = 0;
-      elapsedMs = 0;
       peeking = false;
       clearFlash = false;
+      clearFlashTtlMs = 0;
       dealBoard(true);
+      timer.reset();
       input.onEvent({ kind: "state" });
     },
     getSnapshot(): SlidingPuzzleSnapshot {
+      const snap = timer.getSnapshot();
       return {
-        status,
+        status: mapTimerPhaseToStatus(snap.phase),
         tiles: [...tiles],
-        score,
+        score: snap.score,
         clears,
         moves,
         homeCount: countHomeTiles(tiles),
-        remainingMs: Math.max(0, durationMs - elapsedMs),
-        durationMs,
+        remainingMs: snap.remainingMs,
+        durationMs: snap.totalMs,
         peeking,
         lastMovedTile,
         clearFlash,
       };
     },
     destroy(): void {
-      destroyed = true;
-      clearTimers();
+      clearFlash = false;
+      clearFlashTtlMs = 0;
+      timer.destroy();
     },
   };
 }

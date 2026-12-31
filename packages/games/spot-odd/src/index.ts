@@ -20,26 +20,39 @@ const EDITABLE_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 export function shouldAcceptSpotOddKey(
   status: SpotOddStatus,
   paused: boolean,
-  target?: {
-    tagName?: string;
-    isContentEditable?: boolean;
-    dataset?: Record<string, string | undefined>;
-    getAttribute?: (name: string) => string | null;
-    closest?: (selector: string) => unknown;
-  } | null,
+  target?: unknown,
 ): boolean {
   if (paused || status !== "running") return false;
-  if (target) {
-    if (target.isContentEditable) return false;
-    const tag = (target.tagName ?? "").toUpperCase();
+  if (target && typeof target === "object") {
+    if ("isContentEditable" in target && target.isContentEditable === true) {
+      return false;
+    }
+    const tag =
+      "tagName" in target && typeof target.tagName === "string"
+        ? target.tagName.toUpperCase()
+        : "";
     if (EDITABLE_TAGS.has(tag)) return false;
-    const isGridTile = target.dataset?.soIndex !== undefined;
+    const isGridTile =
+      "dataset" in target &&
+      typeof target.dataset === "object" &&
+      target.dataset !== null &&
+      "soIndex" in target.dataset &&
+      target.dataset.soIndex !== undefined;
     if (!isGridTile) {
       if (tag === "BUTTON" || tag === "A") return false;
-      if (target.getAttribute?.("role")?.toLowerCase() === "button") return false;
       if (
+        "getAttribute" in target &&
+        typeof target.getAttribute === "function" &&
+        String(target.getAttribute("role") ?? "").toLowerCase() === "button"
+      ) {
+        return false;
+      }
+      if (
+        "closest" in target &&
         typeof target.closest === "function" &&
-        target.closest("button:not([data-so-index]),a,[role='button'],input,textarea,select,[contenteditable]")
+        target.closest(
+          "button:not([data-so-index]),a,[role='button'],input,textarea,select,[contenteditable]",
+        )
       ) {
         return false;
       }
@@ -129,13 +142,7 @@ export const spotOddModule: GameModule = {
       keyListener = (ev: KeyboardEvent) => {
         if (destroyed) return;
         const snap = controller.getSnapshot();
-        if (
-          !shouldAcceptSpotOddKey(
-            snap.status,
-            paused,
-            ev.target as HTMLElement | null,
-          )
-        ) {
+        if (!shouldAcceptSpotOddKey(snap.status, paused, ev.target)) {
           return;
         }
         const n = snap.gridSize;

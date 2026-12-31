@@ -1,4 +1,9 @@
 import type { GameEvent } from "@h5-games/contract";
+import {
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
 
 export const IDIOM_BANK: readonly string[] = [
   "一帆风顺",
@@ -66,8 +71,22 @@ export interface IdiomChainControllerOptions {
   readonly correctPoints?: number;
   readonly wrongPenalty?: number;
   readonly rng?: () => number;
+  readonly now?: () => number;
   readonly onEmit: (event: GameEvent) => void;
   readonly onStateChange?: (state: IdiomChainState) => void;
+}
+
+function mapPhaseToStatus(phase: ScoreTimerPhase): IdiomChainState["status"] {
+  switch (phase) {
+    case "idle":
+      return "idle";
+    case "playing":
+      return "running";
+    case "paused":
+      return "paused";
+    case "ended":
+      return "finished";
+  }
 }
 
 function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
@@ -106,50 +125,72 @@ export function buildIdiomRound(
 }
 
 export class IdiomChainController {
-  private readonly totalDurationMs: number;
   private readonly correctPoints: number;
   private readonly wrongPenalty: number;
   private readonly rng: () => number;
-  private readonly onEmit: (event: GameEvent) => void;
   private readonly onStateChange: ((state: IdiomChainState) => void) | undefined;
+  private readonly timer: DomScoreTimer;
 
-  private status: IdiomChainState["status"] = "idle";
-  private score = 0;
-  private combo = 0;
   private maxCombo = 0;
   private solvedCount = 0;
   private wrongCount = 0;
-  private elapsedMs = 0;
   private deck: string[] = [];
   private lastIdiom = "";
   private round: IdiomRound;
   private feedback: IdiomChainState["feedback"] = null;
   private feedbackTtlMs = 0;
   private shakeTtlMs = 0;
-  private tickTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(options: IdiomChainControllerOptions) {
-    this.totalDurationMs = Math.max(
-      5000,
-      Math.round((options.durationSec ?? 30) * 1000),
-    );
     this.correctPoints = options.correctPoints ?? 20;
     this.wrongPenalty = options.wrongPenalty ?? 5;
     this.rng = options.rng ?? Math.random;
-    this.onEmit = options.onEmit;
     this.onStateChange = options.onStateChange;
     this.round = this.dealNextRound();
+    this.timer = createScoreTimer({
+      durationSec: options.durationSec ?? 30,
+      minDurationMs: 5000,
+      tickIntervalMs: TICK_MS,
+      progressEmitIntervalMs: TICK_MS,
+      maxScore: MAX_SCORE,
+      ...(options.now ? { now: options.now } : {}),
+      onEmit: options.onEmit,
+      getFinishMetrics: () => ({
+        solvedCount: this.solvedCount,
+        wrongCount: this.wrongCount,
+        maxCombo: this.maxCombo,
+      }),
+      onTick: (snap, deltaMs) => {
+        if (deltaMs > 0) {
+          if (this.feedbackTtlMs > 0) {
+            this.feedbackTtlMs -= deltaMs;
+            if (this.feedbackTtlMs <= 0) {
+              this.feedback = null;
+              this.feedbackTtlMs = 0;
+            }
+          }
+          if (this.shakeTtlMs > 0) {
+            this.shakeTtlMs = Math.max(0, this.shakeTtlMs - deltaMs);
+          }
+        }
+        if (snap.phase === "ended") {
+          this.shakeTtlMs = 0;
+        }
+        this.notify();
+      },
+    });
   }
 
   getState(): IdiomChainState {
+    const snap = this.timer.getSnapshot();
     return {
-      status: this.status,
-      score: this.score,
-      combo: this.combo,
+      status: mapPhaseToStatus(snap.phase),
+      score: snap.score,
+      combo: snap.combo,
       maxCombo: this.maxCombo,
       solvedCount: this.solvedCount,
       wrongCount: this.wrongCount,
-      remainingMs: Math.max(0, this.totalDurationMs - this.elapsedMs),
+      remainingMs: snap.remainingMs,
       round: {
         idiom: this.round.idiom,
         chars: [...this.round.chars],
@@ -163,75 +204,68 @@ export class IdiomChainController {
   }
 
   start(): void {
-    this.clearTimer();
-    this.status = "running";
-    this.score = 0;
-    this.combo = 0;
+    if (this.timer.isDestroyed) {
+      return;
+    }
     this.maxCombo = 0;
     this.solvedCount = 0;
     this.wrongCount = 0;
-    this.elapsedMs = 0;
     this.deck = [];
     this.feedback = null;
     this.feedbackTtlMs = 0;
     this.shakeTtlMs = 0;
     this.round = this.dealNextRound();
-    this.emitProgress();
-    this.notify();
-    this.tickTimer = setInterval(() => this.step(TICK_MS), TICK_MS);
+    this.timer.start();
   }
 
   pause(): void {
-    if (this.status === "running") {
-      this.status = "paused";
+    if (this.timer.isDestroyed || this.timer.getSnapshot().phase !== "playing") {
+      return;
+    }
+    this.timer.pause();
+    if (this.timer.getSnapshot().phase === "paused") {
       this.notify();
     }
   }
 
   resume(): void {
-    if (this.status === "paused") {
-      this.status = "running";
-      this.notify();
+    if (this.timer.isDestroyed || this.timer.getSnapshot().phase !== "paused") {
+      return;
     }
+    this.timer.resume();
+    this.notify();
   }
 
   reset(): void {
-    this.clearTimer();
-    this.status = "idle";
-    this.score = 0;
-    this.combo = 0;
+    if (this.timer.isDestroyed) {
+      return;
+    }
     this.maxCombo = 0;
     this.solvedCount = 0;
     this.wrongCount = 0;
-    this.elapsedMs = 0;
     this.deck = [];
     this.feedback = null;
     this.feedbackTtlMs = 0;
     this.shakeTtlMs = 0;
     this.round = this.dealNextRound();
-    this.notify();
+    this.timer.reset();
   }
 
   destroy(): void {
-    this.clearTimer();
+    this.timer.destroy();
   }
 
   pickCandidate(char: string): number {
-    if (this.status !== "running") {
+    if (!this.timer.syncClock()) {
       return 0;
     }
 
-    const prevScore = this.score;
-    let rawDelta = 0;
-
     if (char === this.round.answerChar) {
-      this.combo += 1;
+      const nextCombo = this.timer.getSnapshot().combo + 1;
       this.solvedCount += 1;
-      this.maxCombo = Math.max(this.maxCombo, this.combo);
-      const streakBonus = this.combo % 3 === 0 ? 5 : 0;
-      rawDelta = this.correctPoints + streakBonus;
-      this.score = Math.max(0, Math.min(MAX_SCORE, prevScore + rawDelta));
-      const appliedDelta = this.score - prevScore;
+      this.maxCombo = Math.max(this.maxCombo, nextCombo);
+      const streakBonus = nextCombo % 3 === 0 ? 5 : 0;
+      const rawDelta = this.correctPoints + streakBonus;
       this.feedback = {
         kind: "correct",
         text:
@@ -242,21 +276,13 @@ export class IdiomChainController {
       this.feedbackTtlMs = FEEDBACK_TTL_MS;
       this.shakeTtlMs = 0;
       this.round = this.dealNextRound();
-      this.onEmit({
-        kind: "score",
-        score: this.score,
-        delta: appliedDelta,
-        combo: this.combo,
-      });
+      this.timer.addScore(rawDelta, nextCombo, { syncClock: false });
       this.notify();
       return rawDelta;
     }
 
-    this.combo = 0;
     this.wrongCount += 1;
-    rawDelta = -this.wrongPenalty;
-    this.score = Math.max(0, Math.min(MAX_SCORE, prevScore + rawDelta));
-    const appliedDelta = this.score - prevScore;
+    const rawDelta = -this.wrongPenalty;
     this.feedback = {
       kind: "wrong",
       text: this.wrongPenalty > 0 ? `再试试 -${this.wrongPenalty}` : "再试试",
@@ -264,17 +290,15 @@ export class IdiomChainController {
     };
     this.feedbackTtlMs = FEEDBACK_TTL_MS;
     this.shakeTtlMs = SHAKE_TTL_MS;
-    this.onEmit({
-      kind: "score",
-      score: this.score,
-      delta: appliedDelta,
-      combo: this.combo,
-    });
+    this.timer.addScore(rawDelta, 0, { syncClock: false });
     this.notify();
     return rawDelta;
   }
 
   pickCandidateByIndex(index: number): number {
+    if (!this.timer.syncClock()) {
+      return 0;
+    }
     const ch = this.round.candidates[index];
     if (!ch) {
       return 0;
@@ -294,63 +318,6 @@ export class IdiomChainController {
     const idiom = this.deck.pop() ?? IDIOM_BANK[0]!;
     this.lastIdiom = idiom;
     return buildIdiomRound(idiom, this.rng);
-  }
-
-  private step(dtMs: number): void {
-    if (this.status !== "running") {
-      return;
-    }
-    this.elapsedMs = Math.min(this.totalDurationMs, this.elapsedMs + dtMs);
-
-    if (this.feedbackTtlMs > 0) {
-      this.feedbackTtlMs -= dtMs;
-      if (this.feedbackTtlMs <= 0) {
-        this.feedback = null;
-        this.feedbackTtlMs = 0;
-      }
-    }
-    if (this.shakeTtlMs > 0) {
-      this.shakeTtlMs = Math.max(0, this.shakeTtlMs - dtMs);
-    }
-
-    this.emitProgress();
-
-    if (this.elapsedMs >= this.totalDurationMs) {
-      this.clearTimer();
-      this.status = "finished";
-      this.shakeTtlMs = 0;
-      this.notify();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: this.elapsedMs,
-        metrics: {
-          solvedCount: this.solvedCount,
-          wrongCount: this.wrongCount,
-          maxCombo: this.maxCombo,
-        },
-      });
-      return;
-    }
-
-    this.notify();
-  }
-
-  private emitProgress(): void {
-    const remainingMs = Math.max(0, this.totalDurationMs - this.elapsedMs);
-    this.onEmit({
-      kind: "progress",
-      remainingMs,
-      elapsedMs: this.elapsedMs,
-      progress: Math.min(1, this.elapsedMs / this.totalDurationMs),
-    });
-  }
-
-  private clearTimer(): void {
-    if (this.tickTimer !== null) {
-      clearInterval(this.tickTimer);
-      this.tickTimer = null;
-    }
   }
 
   private notify(): void {

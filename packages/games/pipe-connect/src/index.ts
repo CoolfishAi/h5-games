@@ -6,6 +6,12 @@ import type {
   ShellCommand,
 } from "@h5-games/contract";
 import {
+  bindSkinCssVars,
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
+import {
   DEFAULT_PIPE_CONNECT_SKIN,
   engineParamsSchema,
   pipeConnectEngineParamsSchema,
@@ -198,24 +204,62 @@ export function computeEnergizedTiles(
   return energized;
 }
 
+function nextPipeRotation(rotation: PipeRotation): PipeRotation {
+  if (rotation === 0) return 1;
+  if (rotation === 1) return 2;
+  if (rotation === 2) return 3;
+  return 0;
+}
+
 export class PipeConnectController {
-  score = 0;
-  combo = 0;
-  elapsedMs = 0;
   levelIndex = 0;
   solvedCount = 0;
   tiles: PipeTileState[] = [];
   energized = new Set<number>();
-  phase: "idle" | "playing" | "ended" = "idle";
 
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private readonly timer: DomScoreTimer;
 
   constructor(
-    private readonly durSec: number,
-    private readonly onEmit: (e: GameEvent) => void,
+    durSec: number,
+    onEmit: (e: GameEvent) => void,
     private readonly onUi?: () => void,
+    now: () => number = () => Date.now(),
   ) {
+    this.timer = createScoreTimer({
+      durationSec: durSec,
+      tickIntervalMs: 100,
+      progressEmitIntervalMs: 100,
+      maxScore: MAX_PIPE_SCORE,
+      now,
+      onEmit,
+      getFinishMetrics: () => ({ circuitsCompleted: this.solvedCount }),
+      onFinish: () => this.onUi?.(),
+    });
     this.loadLevel(0);
+  }
+
+  get phase(): ScoreTimerPhase {
+    return this.timer.getSnapshot().phase;
+  }
+
+  get score(): number {
+    return this.timer.getSnapshot().score;
+  }
+
+  set score(value: number) {
+    this.timer.setScore(value);
+  }
+
+  get combo(): number {
+    return this.timer.getSnapshot().combo;
+  }
+
+  set combo(value: number) {
+    this.timer.setScore(this.score, value);
+  }
+
+  get elapsedMs(): number {
+    return this.timer.getSnapshot().elapsedMs;
   }
 
   currentLevel(): PipeCircuitLevel {
@@ -233,42 +277,27 @@ export class PipeConnectController {
   }
 
   start(): void {
-    this.stop();
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.solvedCount = 0;
     this.loadLevel(0);
-    this.phase = "playing";
-    const totalMs = Math.max(1, this.durSec * 1000);
-    this.onEmit({ kind: "progress", remainingMs: totalMs, elapsedMs: 0, progress: 0 });
-    this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.timer = setInterval(() => this.tick(100), 100);
+    this.timer.start();
     this.onUi?.();
   }
 
   rotate(index: number): boolean {
-    if (this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     const tileState = this.tiles[index];
     if (!tileState) return false;
-    tileState.rotation = ((tileState.rotation + 1) % 4) as PipeRotation;
+    tileState.rotation = nextPipeRotation(tileState.rotation);
     this.energized = computeEnergizedTiles(this.tiles);
 
     if (this.energized.has(PIPE_TARGET_INDEX)) {
-      this.combo += 1;
+      const nextCombo = this.combo + 1;
       this.solvedCount += 1;
-      const comboBonus = Math.min(35, (this.combo - 1) * 10);
+      const comboBonus = Math.min(35, (nextCombo - 1) * 10);
       const award = PIPE_CIRCUIT_BASE_POINTS + comboBonus;
-      const nextScore = clampPipeScore(this.score + award);
-      const delta = nextScore - this.score;
-      this.score = nextScore;
       this.loadLevel(this.levelIndex + 1);
-      this.onEmit({
-        kind: "score",
-        score: this.score,
-        delta,
-        combo: this.combo,
-      });
+      this.timer.addScore(award, nextCombo, { syncClock: false });
       this.onUi?.();
       return true;
     }
@@ -278,54 +307,35 @@ export class PipeConnectController {
   }
 
   tick(ms: number): void {
-    if (this.phase !== "playing") return;
-    this.elapsedMs += ms;
-    const totalMs = Math.max(1, this.durSec * 1000);
-    this.onEmit({
-      kind: "progress",
-      remainingMs: Math.max(0, totalMs - this.elapsedMs),
-      elapsedMs: Math.min(totalMs, this.elapsedMs),
-      progress: Math.min(1, this.elapsedMs / totalMs),
-    });
-    if (this.elapsedMs >= totalMs) {
-      this.phase = "ended";
-      this.stop();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: this.elapsedMs,
-        metrics: { circuitsCompleted: this.solvedCount },
-      });
-      this.onUi?.();
-    }
+    this.timer.tick(ms);
   }
 
   pause(): void {
-    this.stop();
+    if (this.timer.isDestroyed || this.phase !== "playing") return;
+    this.timer.pause();
+    this.onUi?.();
   }
 
   resume(): void {
-    if (this.phase === "playing" && !this.timer) {
-      this.timer = setInterval(() => this.tick(100), 100);
-    }
+    if (this.timer.isDestroyed || this.phase !== "paused") return;
+    this.timer.resume();
+    this.onUi?.();
   }
 
   reset(): void {
-    this.stop();
-    this.phase = "idle";
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.solvedCount = 0;
     this.loadLevel(0);
+    this.timer.reset();
     this.onUi?.();
   }
 
   stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+    this.timer.stop();
+  }
+
+  destroy(): void {
+    this.timer.destroy();
   }
 }
 
@@ -411,6 +421,13 @@ export const pipeConnectModule: GameModule = {
     hintLine.textContent = "点击管道顺时针旋转 90°，将⚡电源接通至★核心";
 
     const sync = () => {
+      if (destroyed) return;
+      bindSkinCssVars(root, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
       const level = ctrl.currentLevel();
       levelPill.textContent = `电路 #${ctrl.solvedCount + 1} · ${level.label}`;
       levelPill.style.cssText = `padding:4px 10px;border-radius:999px;background:rgba(2,6,23,0.78);border:1px solid ${skin.themePrimary};color:#F8FAFC;`;
@@ -450,9 +467,13 @@ export const pipeConnectModule: GameModule = {
       }
     };
 
+    let destroyed = false;
+
     const ctrl = new PipeConnectController(
       ctx.snapshot.rules.gameDurationSec ?? 45,
-      (e) => ctx.emit(e),
+      (e) => {
+        if (!destroyed) ctx.emit(e);
+      },
       sync,
     );
 
@@ -464,18 +485,29 @@ export const pipeConnectModule: GameModule = {
     sync();
 
     return {
-      start: () => ctrl.start(),
-      pause: () => ctrl.pause(),
-      resume: () => ctrl.resume(),
-      reset: () => ctrl.reset(),
+      start: () => {
+        if (!destroyed) ctrl.start();
+      },
+      pause: () => {
+        if (!destroyed) ctrl.pause();
+      },
+      resume: () => {
+        if (!destroyed) ctrl.resume();
+      },
+      reset: () => {
+        if (!destroyed) ctrl.reset();
+      },
       setMuted: () => {},
       applySkin: (nextSkin) => {
+        if (destroyed) return;
         skin = resolvePipeConnectSkin(nextSkin);
         sync();
       },
       dispatch: (_command: ShellCommand) => {},
       destroy: () => {
-        ctrl.stop();
+        if (destroyed) return;
+        destroyed = true;
+        ctrl.destroy();
         root.remove();
       },
     };

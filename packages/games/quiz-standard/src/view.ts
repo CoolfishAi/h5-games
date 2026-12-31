@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import type { QuizState } from "./controller.js";
 import type { QuizSkinConfig } from "./manifest.js";
 import { QUIZ_OPTION_LABELS, type QuizOptionIndex } from "./schema.js";
@@ -107,6 +108,12 @@ export function createQuizView(options: {
   let lastQuestionIndex = -1;
 
   const applySkin = (skin: QuizSkinConfig): void => {
+    bindSkinCssVars(root, {
+      themePrimary: skin.themePrimary,
+      accentColor: skin.accentColor,
+      themeBgTop: skin.themeBgTop,
+      themeBgBottom: skin.themeBgBottom,
+    });
     root.className = resolveQuizRootClassName(skin);
     root.style.setProperty("--h5q-primary", skin.themePrimary);
     root.style.setProperty("--h5q-secondary", skin.accentColor);

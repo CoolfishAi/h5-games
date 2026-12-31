@@ -1,3 +1,8 @@
+import {
+  createScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
+
 export type SpotOddStatus = "idle" | "running" | "paused" | "finished";
 
 export type SpotOddEvent =
@@ -49,6 +54,7 @@ export interface SpotOddControllerInput {
   readonly roundPoints: number;
   readonly wrongPenalty: number;
   readonly rng?: () => number;
+  readonly now?: () => number;
   readonly onEvent: (ev: SpotOddEvent) => void;
 }
 
@@ -64,8 +70,18 @@ export interface SpotOddController {
 
 const TILE_TYPES = 6;
 const MAX_SCORE = 2000;
+const MIN_DURATION_MS = 5000;
 const STREAK_BONUS = 5;
 const TICK_INTERVAL_MS = 100;
+const HIT_FLASH_TTL_MS = 200;
+const WRONG_FLASH_TTL_MS = 280;
+
+function mapTimerPhaseToStatus(phase: ScoreTimerPhase): SpotOddStatus {
+  if (phase === "idle") return "idle";
+  if (phase === "paused") return "paused";
+  if (phase === "ended") return "finished";
+  return "running";
+}
 
 export function gridSizeForRound(round: number): number {
   if (round <= 2) return 3;
@@ -77,26 +93,20 @@ export function createSpotOddController(
   input: SpotOddControllerInput,
 ): SpotOddController {
   const rng = input.rng ?? Math.random;
-  const durationMs = Math.max(5, input.durationSec) * 1000;
 
-  let status: SpotOddStatus = "idle";
   let round = 1;
   let gridSize = 3;
   let majorityType = 0;
   let oddType = 1;
   let oddIndex = 4;
   let cells: number[] = [];
-  let score = 0;
-  let combo = 0;
   let maxCombo = 0;
   let roundsCleared = 0;
   let wrongTaps = 0;
-  let elapsedMs = 0;
   let lastWrongIndex: number | null = null;
   let hitFlash = false;
-  let tickTimer: ReturnType<typeof setInterval> | null = null;
-  let fxTimer: ReturnType<typeof setTimeout> | null = null;
-  let destroyed = false;
+  let hitFlashTtlMs = 0;
+  let wrongFlashTtlMs = 0;
 
   const dealRound = (nextRound: number): void => {
     round = nextRound;
@@ -110,156 +120,170 @@ export function createSpotOddController(
       idx === oddIndex ? oddType : majorityType,
     );
     lastWrongIndex = null;
+    wrongFlashTtlMs = 0;
   };
 
-  const clearTimers = (): void => {
-    if (tickTimer !== null) {
-      clearInterval(tickTimer);
-      tickTimer = null;
-    }
-    if (fxTimer !== null) {
-      clearTimeout(fxTimer);
-      fxTimer = null;
-    }
-  };
-
-  const startTicker = (): void => {
-    if (tickTimer !== null || destroyed) return;
-    tickTimer = setInterval(() => {
-      if (destroyed || status !== "running") return;
-      elapsedMs += TICK_INTERVAL_MS;
-      const remainingMs = Math.max(0, durationMs - elapsedMs);
-      input.onEvent({ kind: "tick", remainingMs });
-      if (elapsedMs >= durationMs) {
-        status = "finished";
+  const timer = createScoreTimer({
+    durationSec: Math.max(5, input.durationSec),
+    minDurationMs: MIN_DURATION_MS,
+    tickIntervalMs: TICK_INTERVAL_MS,
+    progressEmitIntervalMs: TICK_INTERVAL_MS,
+    maxScore: MAX_SCORE,
+    ...(input.now ? { now: input.now } : {}),
+    onEmit: (event) => {
+      if (event.kind === "progress" && event.elapsedMs > 0) {
+        input.onEvent({ kind: "tick", remainingMs: event.remainingMs });
+      } else if (event.kind === "finish") {
         hitFlash = false;
+        hitFlashTtlMs = 0;
         lastWrongIndex = null;
-        clearTimers();
+        wrongFlashTtlMs = 0;
         input.onEvent({
           kind: "finish",
-          score,
-          durationMs: elapsedMs,
+          score: event.score,
+          durationMs: event.durationMs,
           metrics: { roundsCleared, wrongTaps, maxCombo },
         });
       }
-    }, TICK_INTERVAL_MS);
-  };
+    },
+    onTick: (snap, deltaMs) => {
+      if (deltaMs <= 0) return;
+      let changed = false;
+      if (hitFlashTtlMs > 0) {
+        hitFlashTtlMs -= deltaMs;
+        if (hitFlashTtlMs <= 0) {
+          hitFlashTtlMs = 0;
+          hitFlash = false;
+          changed = true;
+        }
+      }
+      if (wrongFlashTtlMs > 0) {
+        wrongFlashTtlMs -= deltaMs;
+        if (wrongFlashTtlMs <= 0) {
+          wrongFlashTtlMs = 0;
+          lastWrongIndex = null;
+          changed = true;
+        }
+      }
+      if (changed && snap.phase === "playing") {
+        input.onEvent({ kind: "state" });
+      }
+    },
+    getFinishMetrics: () => ({ roundsCleared, wrongTaps, maxCombo }),
+  });
 
   dealRound(1);
 
   return {
     start(): void {
-      if (destroyed) return;
-      clearTimers();
-      status = "running";
-      score = 0;
-      combo = 0;
+      if (timer.isDestroyed) return;
       maxCombo = 0;
       roundsCleared = 0;
       wrongTaps = 0;
-      elapsedMs = 0;
       hitFlash = false;
+      hitFlashTtlMs = 0;
+      wrongFlashTtlMs = 0;
       dealRound(1);
+      timer.start();
       input.onEvent({ kind: "state" });
-      startTicker();
     },
     pause(): void {
-      if (status !== "running") return;
-      status = "paused";
-      clearTimers();
-      input.onEvent({ kind: "state" });
+      if (timer.isDestroyed) return;
+      const before = timer.getSnapshot().phase;
+      timer.pause();
+      if (timer.getSnapshot().phase !== before) {
+        input.onEvent({ kind: "state" });
+      }
     },
     resume(): void {
-      if (status !== "paused" || destroyed) return;
-      status = "running";
-      input.onEvent({ kind: "state" });
-      startTicker();
+      if (timer.isDestroyed) return;
+      const before = timer.getSnapshot().phase;
+      timer.resume();
+      if (timer.getSnapshot().phase !== before) {
+        input.onEvent({ kind: "state" });
+      }
     },
     pickCell(index: number): boolean {
-      if (destroyed || status !== "running") return false;
+      if (!timer.syncClock()) return false;
       if (index < 0 || index >= cells.length) return false;
 
       if (index === oddIndex) {
         roundsCleared += 1;
-        combo += 1;
-        if (combo > maxCombo) maxCombo = combo;
-        const streakBonus = combo > 0 && combo % 3 === 0 ? STREAK_BONUS : 0;
+        const nextCombo = timer.getSnapshot().combo + 1;
+        if (nextCombo > maxCombo) maxCombo = nextCombo;
+        const streakBonus = nextCombo > 0 && nextCombo % 3 === 0 ? STREAK_BONUS : 0;
         const rawGain = input.roundPoints + streakBonus;
-        const prev = score;
-        score = Math.min(MAX_SCORE, score + rawGain);
-        const appliedDelta = score - prev;
+        const appliedDelta = timer.addScore(rawGain, nextCombo, {
+          syncClock: false,
+        });
+        const nextScore = timer.getSnapshot().score;
         hitFlash = true;
-        if (fxTimer !== null) clearTimeout(fxTimer);
-        fxTimer = setTimeout(() => {
-          fxTimer = null;
-          hitFlash = false;
-          if (!destroyed) input.onEvent({ kind: "state" });
-        }, 200);
+        hitFlashTtlMs = HIT_FLASH_TTL_MS;
         dealRound(round + 1);
         input.onEvent({
           kind: "hit",
           round,
           delta: appliedDelta,
-          score,
-          combo,
+          score: nextScore,
+          combo: nextCombo,
         });
         return true;
       }
 
       wrongTaps += 1;
-      combo = 0;
-      const prev = score;
-      score = Math.max(0, score - input.wrongPenalty);
-      const appliedDelta = score - prev;
+      const appliedDelta = timer.addScore(-input.wrongPenalty, 0, {
+        syncClock: false,
+      });
+      const nextScore = timer.getSnapshot().score;
+      hitFlash = false;
+      hitFlashTtlMs = 0;
       lastWrongIndex = index;
-      if (fxTimer !== null) clearTimeout(fxTimer);
-      fxTimer = setTimeout(() => {
-        fxTimer = null;
-        lastWrongIndex = null;
-        if (!destroyed) input.onEvent({ kind: "state" });
-      }, 280);
+      wrongFlashTtlMs = WRONG_FLASH_TTL_MS;
       input.onEvent({
         kind: "wrong",
         wrongIndex: index,
         delta: appliedDelta,
-        score,
+        score: nextScore,
       });
       return true;
     },
     reset(): void {
-      clearTimers();
-      status = "idle";
-      score = 0;
-      combo = 0;
+      if (timer.isDestroyed) return;
       maxCombo = 0;
       roundsCleared = 0;
       wrongTaps = 0;
-      elapsedMs = 0;
       hitFlash = false;
+      hitFlashTtlMs = 0;
+      wrongFlashTtlMs = 0;
       dealRound(1);
+      timer.reset();
       input.onEvent({ kind: "state" });
     },
     getSnapshot(): SpotOddSnapshot {
+      const snap = timer.getSnapshot();
       return {
-        status,
+        status: mapTimerPhaseToStatus(snap.phase),
         round,
         gridSize,
         cells: [...cells],
         majorityType,
         oddType,
         oddIndex,
-        score,
-        combo,
+        score: snap.score,
+        combo: snap.combo,
         maxCombo,
         lastWrongIndex,
         hitFlash,
-        remainingMs: Math.max(0, durationMs - elapsedMs),
-        durationMs,
+        remainingMs: snap.remainingMs,
+        durationMs: snap.totalMs,
       };
     },
     destroy(): void {
-      destroyed = true;
-      clearTimers();
+      hitFlash = false;
+      hitFlashTtlMs = 0;
+      lastWrongIndex = null;
+      wrongFlashTtlMs = 0;
+      timer.destroy();
     },
   };
 }

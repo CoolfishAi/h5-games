@@ -171,10 +171,12 @@ describe("@h5-games/game-merge-2048", () => {
       textContent: string;
       style: Record<string, string> & { setProperty(k: string, v: string): void };
       dataset: Record<string, string>;
+      attributes: Record<string, string>;
       children: MiniEl[];
       parentElement: MiniEl | null;
       ownerDocument?: unknown;
       listeners: Map<string, Set<AnyListener>>;
+      setAttribute(k: string, v: string): void;
       appendChild(c: MiniEl): MiniEl;
       append(...n: MiniEl[]): void;
       removeChild(c: MiniEl): MiniEl;
@@ -194,9 +196,11 @@ describe("@h5-games/game-merge-2048", () => {
         textContent: "",
         style,
         dataset: {},
+        attributes: {},
         children: [],
         parentElement: null,
         listeners,
+        setAttribute(k, v) { el.attributes[k] = v; },
         appendChild(c) { c.parentElement = el; el.children.push(c); return c; },
         append(...n) { for (const x of n) el.appendChild(x); },
         removeChild(c) { el.children = el.children.filter((x) => x !== c); c.parentElement = null; return c; },
@@ -240,6 +244,8 @@ describe("@h5-games/game-merge-2048", () => {
     expect(stage.style["--m2-primary"]).toBe("#10B981");
     expect(stage.style["--m2-accent"]).toBe("#FACC15");
     expect(stage.style["--m2-tile-accent"]).toBe("#059669");
+    expect(stage.style["--h5-theme-primary"]).toBe("#10B981");
+    expect(stage.attributes["data-skin-primary"]).toBe("#10B981");
 
     // KeyW while inactive MUST NOT preventDefault or move
     let prevented = false;
@@ -274,5 +280,76 @@ describe("@h5-games/game-merge-2048", () => {
     expect(moves).toEqual(["right"]);
 
     view.destroy();
+  });
+
+  it("enforces wall-clock deadline under delayed callbacks, excludes pause, rejects post-deadline inputs with 0 extra points, and blocks destroy-while-paused resurrection", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 10_000;
+      const events: GameEvent[] = [];
+      const controller = new Merge2048Controller({
+        durationSec: 10,
+        now: () => wallMs,
+        onEmit: (ev) => events.push(ev),
+      });
+
+      controller.start();
+      for (let i = 0; i < 4; i += 1) {
+        wallMs += 500;
+        vi.advanceTimersByTime(100);
+      }
+      expect(controller.getState().remainingMs).toBe(8000);
+
+      controller.pause();
+      controller.setGridForTest([
+        2, 2, 0, 0,
+        0, 0, 0, 0,
+        0, 0, 0, 0,
+        0, 0, 0, 0,
+      ]);
+      wallMs += 15_000;
+      vi.advanceTimersByTime(500);
+      expect(controller.move("left")).toBe(false);
+      expect(controller.getState().remainingMs).toBe(8000);
+
+      controller.resume();
+      expect(controller.move("left")).toBe(true);
+      const scoreBeforeDeadline = controller.getState().score;
+      expect(scoreBeforeDeadline).toBeGreaterThan(0);
+
+      // Post-deadline input must expire cleanly with 0 extra points
+      controller.setGridForTest([
+        4, 4, 0, 0,
+        0, 0, 0, 0,
+        0, 0, 0, 0,
+        0, 0, 0, 0,
+      ]);
+      wallMs += 8_500;
+      expect(controller.move("left")).toBe(false);
+      expect(controller.getState().kind).toBe("finished");
+      expect(controller.getState().score).toBe(scoreBeforeDeadline);
+      expect(events.filter((e) => e.kind === "finish")).toHaveLength(1);
+
+      // Destroy while paused prevents timer resurrection on resume()
+      const events2: GameEvent[] = [];
+      const ctrl2 = new Merge2048Controller({
+        durationSec: 10,
+        now: () => wallMs,
+        onEmit: (ev) => events2.push(ev),
+      });
+      ctrl2.start();
+      wallMs += 500;
+      vi.advanceTimersByTime(100);
+      ctrl2.pause();
+      ctrl2.destroy();
+      const eventCountAfterDestroy = events2.length;
+      ctrl2.resume();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(500);
+      expect(events2.length).toBe(eventCountAfterDestroy);
+      expect(ctrl2.move("left")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

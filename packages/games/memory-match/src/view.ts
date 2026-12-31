@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import type { MemoryMatchSnapshot } from "./controller.js";
 import type { MemoryMatchSkinConfig } from "./manifest.js";
 
@@ -243,6 +244,12 @@ export function createMemoryMatchView(
   container.appendChild(root);
 
   const syncVisuals = (): void => {
+    bindSkinCssVars(root, {
+      themePrimary: currentSkin.themePrimary,
+      accentColor: currentSkin.accentColor,
+      themeBgTop: currentSkin.themeBgTop,
+      themeBgBottom: currentSkin.themeBgBottom,
+    });
     root.style.setProperty("--mm-primary", currentSkin.themePrimary);
     root.style.setProperty("--mm-accent", currentSkin.accentColor);
     root.style.setProperty("--mm-bg-top", currentSkin.themeBgTop);

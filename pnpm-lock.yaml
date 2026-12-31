@@ -652,6 +652,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -697,6 +700,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -710,6 +716,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -723,6 +732,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1079,6 +1091,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1185,6 +1200,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1224,6 +1242,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1253,6 +1274,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1266,6 +1290,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1279,6 +1306,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1311,6 +1341,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1324,6 +1357,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1356,6 +1392,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1369,6 +1408,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1382,6 +1424,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1411,6 +1456,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1459,6 +1507,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1523,6 +1574,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1690,6 +1744,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1748,6 +1805,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1780,6 +1840,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2
@@ -1940,6 +2003,9 @@ importers:
       '@h5-games/contract':
         specifier: workspace:*
         version: link:../../contract
+      '@h5-games/dom-kit':
+        specifier: workspace:*
+        version: link:../../dom-kit
     devDependencies:
       typescript:
         specifier: ^5.8.2

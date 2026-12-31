@@ -127,4 +127,62 @@ describe("NumberSprintController progression, scoring, clamping, and lifecycle",
 
     controller.destroy();
   });
+
+  it("enforces wall-clock deadline under delayed callbacks, excludes pause, rejects post-deadline inputs with 0 extra points, and blocks destroy-while-paused resurrection", () => {
+    vi.useFakeTimers();
+    let wallMs = 30_000;
+    const events: GameEvent[] = [];
+    const controller = new NumberSprintController({
+      durationSec: 10,
+      tapPoints: 10,
+      rng: () => 0.4,
+      now: () => wallMs,
+      onEmit: (ev) => events.push(ev),
+    });
+
+    controller.start();
+    for (let i = 0; i < 4; i += 1) {
+      wallMs += 500;
+      vi.advanceTimersByTime(100);
+    }
+    expect(controller.getState().remainingMs).toBe(8000);
+
+    controller.pause();
+    wallMs += 15_000;
+    vi.advanceTimersByTime(500);
+    expect(controller.getState().status).toBe("paused");
+    expect(controller.tapNumber(1)).toBe(0);
+    expect(controller.getState().remainingMs).toBe(8000);
+
+    controller.resume();
+    expect(controller.tapNumber(1)).toBe(10);
+    const scoreBeforeDeadline = controller.getState().score;
+    expect(scoreBeforeDeadline).toBe(10);
+
+    // Post-deadline input must expire cleanly with 0 extra points
+    wallMs += 8_500;
+    expect(controller.tapNumber(2)).toBe(0);
+    expect(controller.getState().status).toBe("finished");
+    expect(controller.getState().score).toBe(scoreBeforeDeadline);
+    expect(events.filter((e) => e.kind === "finish")).toHaveLength(1);
+
+    // Destroy while paused prevents timer resurrection on resume()
+    const events2: GameEvent[] = [];
+    const ctrl2 = new NumberSprintController({
+      durationSec: 10,
+      now: () => wallMs,
+      onEmit: (ev) => events2.push(ev),
+    });
+    ctrl2.start();
+    wallMs += 500;
+    vi.advanceTimersByTime(100);
+    ctrl2.pause();
+    ctrl2.destroy();
+    const eventCountAfterDestroy = events2.length;
+    ctrl2.resume();
+    wallMs += 20_000;
+    vi.advanceTimersByTime(500);
+    expect(events2.length).toBe(eventCountAfterDestroy);
+    expect(ctrl2.tapNumber(1)).toBe(0);
+  });
 });

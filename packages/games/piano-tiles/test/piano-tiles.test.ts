@@ -210,4 +210,73 @@ describe("@h5-games/game-piano-tiles", () => {
 
     view.destroy();
   });
+
+  it("enforces wall-clock deadline under delayed callbacks, excludes pause, rejects post-deadline inputs with 0 extra points, and blocks destroy-while-paused resurrection", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 40_000;
+      const events: GameEvent[] = [];
+      const controller = new PianoTilesController({
+        durationSec: 10,
+        pointsPerTile: 10,
+        now: () => wallMs,
+        onEmit: (ev) => events.push(ev),
+      });
+
+      controller.start();
+      for (let i = 0; i < 4; i += 1) {
+        wallMs += 500;
+        vi.advanceTimersByTime(100);
+      }
+      expect(controller.getState().remainingMs).toBe(8000);
+
+      controller.pause();
+      wallMs += 15_000;
+      vi.advanceTimersByTime(500);
+      expect(controller.tapLane(controller.getState().rows[4]!)).toBe("ignored");
+      expect(controller.getState().remainingMs).toBe(8000);
+
+      controller.resume();
+      expect(controller.tapLane(controller.getState().rows[4]!)).toBe("hit");
+      const scoreBeforeDeadline = controller.getState().score;
+      expect(scoreBeforeDeadline).toBe(10);
+
+      // Wrong tap feedback expires cleanly via onTick(deltaMs)
+      const wrongLane = (controller.getState().rows[4]! + 1) % 4;
+      expect(controller.tapLane(wrongLane)).toBe("wrong");
+      expect(controller.getState().lastFeedback?.kind).toBe("wrong");
+      wallMs += 300;
+      vi.advanceTimersByTime(100);
+      expect(controller.getState().lastFeedback).toBeNull();
+
+      // Post-deadline input expires immediately with 0 extra points
+      const scoreAtCheck = controller.getState().score;
+      wallMs += 8_500;
+      expect(controller.tapLane(controller.getState().rows[4]!)).toBe("ignored");
+      expect(controller.getState().kind).toBe("finished");
+      expect(controller.getState().score).toBe(scoreAtCheck);
+      expect(events.filter((e) => e.kind === "finish")).toHaveLength(1);
+
+      // Destroy while paused prevents timer resurrection on resume()
+      const events2: GameEvent[] = [];
+      const ctrl2 = new PianoTilesController({
+        durationSec: 10,
+        now: () => wallMs,
+        onEmit: (ev) => events2.push(ev),
+      });
+      ctrl2.start();
+      wallMs += 500;
+      vi.advanceTimersByTime(100);
+      ctrl2.pause();
+      ctrl2.destroy();
+      const eventCountAfterDestroy = events2.length;
+      ctrl2.resume();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(500);
+      expect(events2.length).toBe(eventCountAfterDestroy);
+      expect(ctrl2.tapLane(ctrl2.getState().rows[4]!)).toBe("ignored");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

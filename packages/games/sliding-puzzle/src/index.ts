@@ -21,12 +21,17 @@ const EDITABLE_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 export function shouldAcceptSlidingPuzzleKey(
   status: SlidingPuzzleStatus,
   paused: boolean,
-  target?: { tagName?: string; isContentEditable?: boolean } | null,
+  target?: unknown,
 ): boolean {
   if (paused || status !== "running") return false;
-  if (target) {
-    if (target.isContentEditable) return false;
-    const tag = (target.tagName ?? "").toUpperCase();
+  if (target && typeof target === "object") {
+    if ("isContentEditable" in target && target.isContentEditable === true) {
+      return false;
+    }
+    const tag =
+      "tagName" in target && typeof target.tagName === "string"
+        ? target.tagName.toUpperCase()
+        : "";
     if (EDITABLE_TAGS.has(tag)) return false;
   }
   return true;
@@ -120,13 +125,7 @@ export const slidingPuzzleModule: GameModule = {
       keyListener = (ev: KeyboardEvent) => {
         if (destroyed) return;
         const snap = controller.getSnapshot();
-        if (
-          !shouldAcceptSlidingPuzzleKey(
-            snap.status,
-            paused,
-            ev.target as HTMLElement | null,
-          )
-        ) {
+        if (!shouldAcceptSlidingPuzzleKey(snap.status, paused, ev.target)) {
           return;
         }
         const dir = KEY_TO_DIR[ev.key];

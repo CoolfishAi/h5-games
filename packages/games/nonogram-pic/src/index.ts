@@ -6,6 +6,12 @@ import type {
   ShellCommand,
 } from "@h5-games/contract";
 import {
+  bindSkinCssVars,
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
+import {
   DEFAULT_NONOGRAM_PIC_SKIN,
   engineParamsSchema,
   nonogramPicEngineParamsSchema,
@@ -191,22 +197,54 @@ export function isGridMatchingClues(
 }
 
 export class NonogramPicController {
-  score = 0;
-  combo = 0;
-  elapsedMs = 0;
   patternIndex = 0;
   solvedCount = 0;
   lastSolvedName: string | null = null;
   board: boolean[] = Array(NONOGRAM_CELL_COUNT).fill(false);
-  phase: "idle" | "playing" | "ended" = "idle";
 
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private readonly timer: DomScoreTimer;
 
   constructor(
-    private readonly durSec: number,
-    private readonly onEmit: (e: GameEvent) => void,
+    durSec: number,
+    onEmit: (e: GameEvent) => void,
     private readonly onUi?: () => void,
-  ) {}
+    now: () => number = () => Date.now(),
+  ) {
+    this.timer = createScoreTimer({
+      durationSec: durSec,
+      tickIntervalMs: 100,
+      progressEmitIntervalMs: 100,
+      maxScore: MAX_NONOGRAM_SCORE,
+      now,
+      onEmit,
+      getFinishMetrics: () => ({ solvedPictures: this.solvedCount }),
+      onFinish: () => this.onUi?.(),
+    });
+  }
+
+  get phase(): ScoreTimerPhase {
+    return this.timer.getSnapshot().phase;
+  }
+
+  get score(): number {
+    return this.timer.getSnapshot().score;
+  }
+
+  set score(value: number) {
+    this.timer.setScore(value);
+  }
+
+  get combo(): number {
+    return this.timer.getSnapshot().combo;
+  }
+
+  set combo(value: number) {
+    this.timer.setScore(this.score, value);
+  }
+
+  get elapsedMs(): number {
+    return this.timer.getSnapshot().elapsedMs;
+  }
 
   currentPattern(): NonogramPattern {
     return NONOGRAM_PATTERNS[this.patternIndex % NONOGRAM_PATTERNS.length]!;
@@ -234,52 +272,37 @@ export class NonogramPicController {
   }
 
   start(): void {
-    this.stop();
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.patternIndex = 0;
     this.solvedCount = 0;
     this.lastSolvedName = null;
     this.board = Array(NONOGRAM_CELL_COUNT).fill(false);
-    this.phase = "playing";
-    const totalMs = Math.max(1, this.durSec * 1000);
-    this.onEmit({ kind: "progress", remainingMs: totalMs, elapsedMs: 0, progress: 0 });
-    this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.timer = setInterval(() => this.tick(100), 100);
+    this.timer.start();
     this.onUi?.();
   }
 
   clearBoard(): void {
-    if (this.phase !== "playing") return;
+    if (!this.timer.syncClock()) return;
     this.board = Array(NONOGRAM_CELL_COUNT).fill(false);
     this.onUi?.();
   }
 
   toggleCell(index: number): boolean {
-    if (this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     if (index < 0 || index >= NONOGRAM_CELL_COUNT) return false;
     this.board[index] = !this.board[index];
 
     const clues = this.currentClues();
     if (isGridMatchingClues(this.board, clues)) {
       const completed = this.currentPattern();
-      this.combo += 1;
+      const nextCombo = this.combo + 1;
       this.solvedCount += 1;
       this.lastSolvedName = completed.name;
-      const comboBonus = Math.min(35, (this.combo - 1) * 10);
+      const comboBonus = Math.min(35, (nextCombo - 1) * 10);
       const award = NONOGRAM_CLEAR_BASE_POINTS + comboBonus;
-      const nextScore = clampNonogramScore(this.score + award);
-      const delta = nextScore - this.score;
-      this.score = nextScore;
       this.patternIndex = (this.patternIndex + 1) % NONOGRAM_PATTERNS.length;
       this.board = Array(NONOGRAM_CELL_COUNT).fill(false);
-      this.onEmit({
-        kind: "score",
-        score: this.score,
-        delta,
-        combo: this.combo,
-      });
+      this.timer.addScore(award, nextCombo, { syncClock: false });
       this.onUi?.();
       return true;
     }
@@ -289,56 +312,37 @@ export class NonogramPicController {
   }
 
   tick(ms: number): void {
-    if (this.phase !== "playing") return;
-    this.elapsedMs += ms;
-    const totalMs = Math.max(1, this.durSec * 1000);
-    this.onEmit({
-      kind: "progress",
-      remainingMs: Math.max(0, totalMs - this.elapsedMs),
-      elapsedMs: Math.min(totalMs, this.elapsedMs),
-      progress: Math.min(1, this.elapsedMs / totalMs),
-    });
-    if (this.elapsedMs >= totalMs) {
-      this.phase = "ended";
-      this.stop();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: this.elapsedMs,
-        metrics: { solvedPictures: this.solvedCount },
-      });
-      this.onUi?.();
-    }
+    this.timer.tick(ms);
   }
 
   pause(): void {
-    this.stop();
+    if (this.timer.isDestroyed || this.phase !== "playing") return;
+    this.timer.pause();
+    this.onUi?.();
   }
 
   resume(): void {
-    if (this.phase === "playing" && !this.timer) {
-      this.timer = setInterval(() => this.tick(100), 100);
-    }
+    if (this.timer.isDestroyed || this.phase !== "paused") return;
+    this.timer.resume();
+    this.onUi?.();
   }
 
   reset(): void {
-    this.stop();
-    this.phase = "idle";
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.patternIndex = 0;
     this.solvedCount = 0;
     this.lastSolvedName = null;
     this.board = Array(NONOGRAM_CELL_COUNT).fill(false);
+    this.timer.reset();
     this.onUi?.();
   }
 
   stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+    this.timer.stop();
+  }
+
+  destroy(): void {
+    this.timer.destroy();
   }
 }
 
@@ -367,6 +371,13 @@ export const nonogramPicModule: GameModule = {
       "display:grid;grid-template-columns:56px repeat(5,44px);grid-template-rows:52px repeat(5,44px);gap:4px;padding:10px;border-radius:18px;box-shadow:0 14px 32px rgba(0,0,0,0.45);";
 
     const sync = () => {
+      if (destroyed) return;
+      bindSkinCssVars(root, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
       const clues = ctrl.currentClues();
       const rowSat = ctrl.getRowSatisfaction();
       const colSat = ctrl.getColSatisfaction();
@@ -427,12 +438,18 @@ export const nonogramPicModule: GameModule = {
       }
     };
 
+    let destroyed = false;
+
     const ctrl = new NonogramPicController(
       ctx.snapshot.rules.gameDurationSec ?? 45,
-      (e) => ctx.emit(e),
+      (e) => {
+        if (!destroyed) ctx.emit(e);
+      },
       sync,
     );
-    clearBtn.addEventListener("click", () => ctrl.clearBoard());
+    clearBtn.addEventListener("click", () => {
+      if (!destroyed) ctrl.clearBoard();
+    });
 
     root.appendChild(topBar);
     root.appendChild(boardCard);
@@ -441,18 +458,29 @@ export const nonogramPicModule: GameModule = {
     sync();
 
     return {
-      start: () => ctrl.start(),
-      pause: () => ctrl.pause(),
-      resume: () => ctrl.resume(),
-      reset: () => ctrl.reset(),
+      start: () => {
+        if (!destroyed) ctrl.start();
+      },
+      pause: () => {
+        if (!destroyed) ctrl.pause();
+      },
+      resume: () => {
+        if (!destroyed) ctrl.resume();
+      },
+      reset: () => {
+        if (!destroyed) ctrl.reset();
+      },
       setMuted: () => {},
       applySkin: (nextSkin) => {
+        if (destroyed) return;
         skin = resolveNonogramPicSkin(nextSkin);
         sync();
       },
       dispatch: (_command: ShellCommand) => {},
       destroy: () => {
-        ctrl.stop();
+        if (destroyed) return;
+        destroyed = true;
+        ctrl.destroy();
         root.remove();
       },
     };

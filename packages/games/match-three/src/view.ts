@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import { areAdjacentCells, type MatchThreeState } from "./controller.js";
 import type { MatchThreeSkinConfig } from "./manifest.js";
 
@@ -255,6 +256,12 @@ export function createMatchThreeView(options: {
   options.container.appendChild(stage);
 
   const paint = (): void => {
+    bindSkinCssVars(stage, {
+      themePrimary: skin.themePrimary,
+      accentColor: skin.accentColor,
+      themeBgTop: skin.themeBgTop,
+      themeBgBottom: skin.themeBgBottom,
+    });
     const hasBg = skin.bgImage.trim().length > 0;
     stage.style.background = hasBg
       ? "transparent"

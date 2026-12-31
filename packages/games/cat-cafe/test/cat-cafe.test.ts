@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { GameEvent } from "@h5-games/contract";
 import {
   CatCafeController,
@@ -68,5 +68,66 @@ describe("cat-cafe DOM score engine", () => {
     expect(events.some((e) => e.kind === "progress")).toBe(true);
     expect(events.some((e) => e.kind === "finish" && e.score === 2000)).toBe(true);
     ctrl.stop();
+  });
+
+  it("enforces wall-clock deadline under throttled callbacks, avoids zero-delta double counting, excludes paused time, rejects post-deadline input, and stays terminal when destroyed while paused", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 20_000;
+      const events: GameEvent[] = [];
+      const ctrl = new CatCafeController(10, (e) => events.push(e), undefined, () => 0, () => wallMs);
+      ctrl.start();
+
+      // Delayed wall-clock tracking via input sync + zero-delta interval non-double-count
+      wallMs += 500;
+      ctrl.seats[0]!.treat = "fish";
+      expect(ctrl.serveTreat("fish")).toBe(true);
+      vi.advanceTimersByTime(100);
+      expect(ctrl.elapsedMs).toBe(500);
+      vi.advanceTimersByTime(100);
+      expect(ctrl.elapsedMs).toBe(500);
+
+      // Pause excludes wall-clock time and rejects gameplay input
+      ctrl.pause();
+      expect(ctrl.phase).toBe("paused");
+      wallMs += 25_000;
+      vi.advanceTimersByTime(500);
+      ctrl.seats[1]!.treat = "milk";
+      expect(ctrl.serveTreat("milk")).toBe(false);
+
+      ctrl.resume();
+      wallMs += 2500;
+      vi.advanceTimersByTime(100);
+      expect(ctrl.phase).toBe("playing");
+      expect(ctrl.elapsedMs).toBe(3000);
+      ctrl.destroy();
+
+      // Post-deadline input before interval fires rejects with 0 extra points
+      const ctrlLate = new CatCafeController(10, () => {}, undefined, () => 0, () => wallMs);
+      ctrlLate.start();
+      ctrlLate.seats[0]!.treat = "fish";
+      wallMs += 10_001;
+      expect(ctrlLate.serveTreat("fish")).toBe(false);
+      expect(ctrlLate.phase).toBe("ended");
+      expect(ctrlLate.score).toBe(0);
+      ctrlLate.destroy();
+
+      // Destroy while paused prevents resume() timer resurrection
+      const pausedEvents: GameEvent[] = [];
+      const ctrlPaused = new CatCafeController(10, (e) => pausedEvents.push(e), undefined, () => 0, () => wallMs);
+      ctrlPaused.start();
+      wallMs += 2000;
+      ctrlPaused.pause();
+      expect(ctrlPaused.phase).toBe("paused");
+      expect(ctrlPaused.elapsedMs).toBe(2000);
+      ctrlPaused.destroy();
+      const before = pausedEvents.length;
+      ctrlPaused.resume();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(500);
+      expect(pausedEvents.length).toBe(before);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

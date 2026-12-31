@@ -6,6 +6,12 @@ import type {
   ShellCommand,
 } from "@h5-games/contract";
 import {
+  bindSkinCssVars,
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
+import {
   DEFAULT_MAZE_RUNNER_SKIN,
   engineParamsSchema,
   mazeRunnerEngineParamsSchema,
@@ -208,25 +214,56 @@ export function findMazeShortestPath(
 }
 
 export class MazeRunnerController {
-  score = 0;
-  combo = 0;
-  elapsedMs = 0;
   floor = 1;
   playerPos = 0;
   collectedGems = new Set<number>();
   visitedTrail = new Set<number>([0]);
   maze: GeneratedMaze;
-  phase: "idle" | "playing" | "ended" = "idle";
 
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private readonly timer: DomScoreTimer;
 
   constructor(
-    private readonly durSec: number,
-    private readonly onEmit: (e: GameEvent) => void,
+    durSec: number,
+    onEmit: (e: GameEvent) => void,
     private readonly onUi?: () => void,
     private readonly baseSeed = 202607,
+    now: () => number = () => Date.now(),
   ) {
+    this.timer = createScoreTimer({
+      durationSec: durSec,
+      tickIntervalMs: 100,
+      progressEmitIntervalMs: 100,
+      maxScore: MAX_MAZE_SCORE,
+      now,
+      onEmit,
+      getFinishMetrics: () => ({ floorsCleared: this.floor - 1 }),
+      onFinish: () => this.onUi?.(),
+    });
     this.maze = generateMaze7x7(this.baseSeed);
+  }
+
+  get phase(): ScoreTimerPhase {
+    return this.timer.getSnapshot().phase;
+  }
+
+  get score(): number {
+    return this.timer.getSnapshot().score;
+  }
+
+  set score(value: number) {
+    this.timer.setScore(value);
+  }
+
+  get combo(): number {
+    return this.timer.getSnapshot().combo;
+  }
+
+  set combo(value: number) {
+    this.timer.setScore(this.score, value);
+  }
+
+  get elapsedMs(): number {
+    return this.timer.getSnapshot().elapsedMs;
   }
 
   private loadFloor(floorNum: number): void {
@@ -238,50 +275,36 @@ export class MazeRunnerController {
   }
 
   start(): void {
-    this.stop();
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.loadFloor(1);
-    this.phase = "playing";
-    const totalMs = Math.max(1, this.durSec * 1000);
-    this.onEmit({ kind: "progress", remainingMs: totalMs, elapsedMs: 0, progress: 0 });
-    this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.timer = setInterval(() => this.tick(100), 100);
+    this.timer.start();
     this.onUi?.();
   }
 
   move(direction: MazeDirection): boolean {
-    if (this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     const nextIdx = canStepInMaze(this.maze.cells, this.playerPos, direction);
     if (nextIdx === null) return false;
     this.playerPos = nextIdx;
     this.visitedTrail.add(nextIdx);
 
     let gained = 0;
+    let nextCombo = this.combo;
     if (this.maze.gems.includes(nextIdx) && !this.collectedGems.has(nextIdx)) {
       this.collectedGems.add(nextIdx);
-      this.combo += 1;
+      nextCombo += 1;
       gained += MAZE_GEM_POINTS;
     }
 
     if (nextIdx === this.maze.exit) {
-      this.combo += 1;
-      const comboBonus = Math.min(30, (this.combo - 1) * 5);
+      nextCombo += 1;
+      const comboBonus = Math.min(30, (nextCombo - 1) * 5);
       gained += MAZE_EXIT_BASE_POINTS + comboBonus;
       this.loadFloor(this.floor + 1);
     }
 
     if (gained > 0) {
-      const nextScore = clampMazeScore(this.score + gained);
-      const delta = nextScore - this.score;
-      this.score = nextScore;
-      this.onEmit({
-        kind: "score",
-        score: this.score,
-        delta,
-        combo: this.combo,
-      });
+      this.timer.addScore(gained, nextCombo, { syncClock: false });
     }
 
     this.onUi?.();
@@ -289,7 +312,7 @@ export class MazeRunnerController {
   }
 
   tapCell(targetIdx: number): boolean {
-    if (this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     const curr = mazeCoords(this.playerPos);
     const next = mazeCoords(targetIdx);
     const dr = next.row - curr.row;
@@ -302,53 +325,34 @@ export class MazeRunnerController {
   }
 
   tick(ms: number): void {
-    if (this.phase !== "playing") return;
-    this.elapsedMs += ms;
-    const totalMs = Math.max(1, this.durSec * 1000);
-    this.onEmit({
-      kind: "progress",
-      remainingMs: Math.max(0, totalMs - this.elapsedMs),
-      elapsedMs: Math.min(totalMs, this.elapsedMs),
-      progress: Math.min(1, this.elapsedMs / totalMs),
-    });
-    if (this.elapsedMs >= totalMs) {
-      this.phase = "ended";
-      this.stop();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: this.elapsedMs,
-        metrics: { floorsCleared: this.floor - 1 },
-      });
-      this.onUi?.();
-    }
+    this.timer.tick(ms);
   }
 
   pause(): void {
-    this.stop();
+    if (this.timer.isDestroyed || this.phase !== "playing") return;
+    this.timer.pause();
+    this.onUi?.();
   }
 
   resume(): void {
-    if (this.phase === "playing" && !this.timer) {
-      this.timer = setInterval(() => this.tick(100), 100);
-    }
+    if (this.timer.isDestroyed || this.phase !== "paused") return;
+    this.timer.resume();
+    this.onUi?.();
   }
 
   reset(): void {
-    this.stop();
-    this.phase = "idle";
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.loadFloor(1);
+    this.timer.reset();
     this.onUi?.();
   }
 
   stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+    this.timer.stop();
+  }
+
+  destroy(): void {
+    this.timer.destroy();
   }
 }
 
@@ -379,6 +383,13 @@ export const mazeRunnerModule: GameModule = {
       "display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,40px);gap:6px;margin-top:2px;";
 
     const sync = () => {
+      if (destroyed) return;
+      bindSkinCssVars(root, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
       floorPill.textContent = `霓虹迷宫 第 ${ctrl.floor} 层`;
       floorPill.style.cssText = `padding:4px 10px;border-radius:999px;background:rgba(2,6,23,0.78);border:1px solid ${skin.themePrimary};color:#F8FAFC;`;
       gemPill.textContent = `◆ 宝石 ${ctrl.collectedGems.size}/${ctrl.maze.gems.length}`;
@@ -448,14 +459,23 @@ export const mazeRunnerModule: GameModule = {
       dpad.appendChild(makeBtn("→", "right", "向右移动"));
     };
 
+    let destroyed = false;
+
     const ctrl = new MazeRunnerController(
       ctx.snapshot.rules.gameDurationSec ?? 40,
-      (e) => ctx.emit(e),
+      (e) => {
+        if (!destroyed) ctx.emit(e);
+      },
       sync,
     );
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (ctrl.phase !== "playing") return;
+      if (destroyed || ctrl.phase !== "playing") return;
+      const target = event.target;
+      if (target && typeof target === "object" && "tagName" in target) {
+        const tag = String(target.tagName).toUpperCase();
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      }
       const key = event.key.toLowerCase();
       if (key === "arrowup" || key === "w") {
         event.preventDefault();
@@ -481,18 +501,29 @@ export const mazeRunnerModule: GameModule = {
     sync();
 
     return {
-      start: () => ctrl.start(),
-      pause: () => ctrl.pause(),
-      resume: () => ctrl.resume(),
-      reset: () => ctrl.reset(),
+      start: () => {
+        if (!destroyed) ctrl.start();
+      },
+      pause: () => {
+        if (!destroyed) ctrl.pause();
+      },
+      resume: () => {
+        if (!destroyed) ctrl.resume();
+      },
+      reset: () => {
+        if (!destroyed) ctrl.reset();
+      },
       setMuted: () => {},
       applySkin: (nextSkin) => {
+        if (destroyed) return;
         skin = resolveMazeRunnerSkin(nextSkin);
         sync();
       },
       dispatch: (_command: ShellCommand) => {},
       destroy: () => {
-        ctrl.stop();
+        if (destroyed) return;
+        destroyed = true;
+        ctrl.destroy();
         doc.removeEventListener("keydown", onKeyDown);
         root.remove();
       },

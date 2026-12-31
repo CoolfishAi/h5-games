@@ -342,4 +342,65 @@ describe("@h5-games/game-money-count", () => {
 
     view.destroy();
   });
+
+  it("enforces wall-clock deadline under delayed callbacks, excludes pause, rejects post-deadline inputs with 0 extra points, and blocks destroy-while-paused resurrection", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 20_000;
+      const events: GameEvent[] = [];
+      const controller = new MoneyCountController({
+        durationSec: 10,
+        pointsPerNote: 10,
+        now: () => wallMs,
+        onEmit: (ev) => events.push(ev),
+      });
+
+      controller.start();
+      for (let i = 0; i < 4; i += 1) {
+        wallMs += 500;
+        vi.advanceTimersByTime(100);
+      }
+      expect(controller.getState().remainingMs).toBe(8000);
+
+      controller.pause();
+      wallMs += 15_000;
+      vi.advanceTimersByTime(500);
+      expect(controller.countNote()).toBe(false);
+      expect(controller.getState().remainingMs).toBe(8000);
+
+      controller.resume();
+      expect(controller.countNote()).toBe(true);
+      const scoreBeforeDeadline = controller.getState().score;
+      expect(scoreBeforeDeadline).toBe(10);
+
+      // Post-deadline input expires immediately with 0 extra points
+      wallMs += 8_500;
+      expect(controller.countNote()).toBe(false);
+      expect(controller.getState().kind).toBe("finished");
+      expect(controller.getState().score).toBe(scoreBeforeDeadline);
+      expect(events.filter((e) => e.kind === "finish")).toHaveLength(1);
+
+      // Destroy while paused prevents timer resurrection on resume()
+      const events2: GameEvent[] = [];
+      const ctrl2 = new MoneyCountController({
+        durationSec: 10,
+        pointsPerNote: 10,
+        now: () => wallMs,
+        onEmit: (ev) => events2.push(ev),
+      });
+      ctrl2.start();
+      wallMs += 500;
+      vi.advanceTimersByTime(100);
+      ctrl2.pause();
+      ctrl2.destroy();
+      const eventCountAfterDestroy = events2.length;
+      ctrl2.resume();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(500);
+      expect(events2.length).toBe(eventCountAfterDestroy);
+      expect(ctrl2.countNote()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { GameEvent } from "@h5-games/contract";
 import {
   clampMazeScore,
@@ -136,5 +136,71 @@ describe("maze-runner DOM strategy engine", () => {
       expect(finish.score).toBe(2000);
     }
     ctrl.stop();
+  });
+
+  it("enforces wall-clock deadline under throttled callbacks, avoids zero-delta double counting, excludes paused time, rejects post-deadline input, and stays terminal when destroyed while paused", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 35_000;
+      const events: GameEvent[] = [];
+      const ctrl = new MazeRunnerController(10, (e) => events.push(e), undefined, 4242, () => wallMs);
+      ctrl.start();
+
+      // Delayed wall-clock tracking + zero-delta interval non-double-count
+      const gem = ctrl.maze.gems[0]!;
+      const path = findMazeShortestPath(ctrl.maze.cells, ctrl.playerPos, gem)!;
+      wallMs += 500;
+      expect(ctrl.tapCell(path[1]!)).toBe(true);
+      vi.advanceTimersByTime(100);
+      expect(ctrl.elapsedMs).toBe(500);
+      vi.advanceTimersByTime(100);
+      expect(ctrl.elapsedMs).toBe(500);
+
+      // Pause excludes wall-clock time and rejects gameplay input
+      ctrl.pause();
+      expect(ctrl.phase).toBe("paused");
+      wallMs += 25_000;
+      vi.advanceTimersByTime(500);
+      expect(ctrl.tapCell(path[2] ?? path[0]!)).toBe(false);
+
+      ctrl.resume();
+      wallMs += 2500;
+      vi.advanceTimersByTime(100);
+      expect(ctrl.phase).toBe("playing");
+      expect(ctrl.elapsedMs).toBe(3000);
+      ctrl.destroy();
+
+      // Post-deadline input before interval fires rejects with 0 extra points
+      const ctrlLate = new MazeRunnerController(10, () => {}, undefined, 4242, () => wallMs);
+      ctrlLate.start();
+      const lateGem = ctrlLate.maze.gems[0]!;
+      const latePath = findMazeShortestPath(ctrlLate.maze.cells, ctrlLate.playerPos, lateGem)!;
+      for (let i = 1; i < latePath.length - 1; i += 1) {
+        ctrlLate.tapCell(latePath[i]!);
+      }
+      const scoreBeforeLate = ctrlLate.score;
+      wallMs += 10_001;
+      expect(ctrlLate.tapCell(lateGem)).toBe(false);
+      expect(ctrlLate.phase).toBe("ended");
+      expect(ctrlLate.score).toBe(scoreBeforeLate);
+      ctrlLate.destroy();
+
+      // Destroy while paused prevents resume() timer resurrection
+      const pausedEvents: GameEvent[] = [];
+      const ctrlPaused = new MazeRunnerController(10, (e) => pausedEvents.push(e), undefined, 4242, () => wallMs);
+      ctrlPaused.start();
+      wallMs += 2000;
+      ctrlPaused.pause();
+      expect(ctrlPaused.phase).toBe("paused");
+      expect(ctrlPaused.elapsedMs).toBe(2000);
+      ctrlPaused.destroy();
+      const before = pausedEvents.length;
+      ctrlPaused.resume();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(500);
+      expect(pausedEvents.length).toBe(before);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

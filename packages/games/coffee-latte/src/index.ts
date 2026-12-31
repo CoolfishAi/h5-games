@@ -1,4 +1,5 @@
 import type { GameModule, GameRuntime, GameRuntimeContext, ShellCommand } from "@h5-games/contract";
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import {
   CoffeeLatteController,
   GOLDEN_ZONE_MAX,
@@ -142,6 +143,12 @@ export const coffeeLatteModule: GameModule = {
     root.append(headerCard, cupStage, statusBar, controlsWrap);
 
     const applySkinToDom = (): void => {
+      bindSkinCssVars(root, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
       headerCard.style.borderColor = skin.accentColor;
       controlsWrap.style.borderColor = skin.accentColor;
       cupShell.style.border = `3px solid ${skin.accentColor}`;
@@ -243,8 +250,11 @@ export const coffeeLatteModule: GameModule = {
     };
     const onKeyDown = (e: KeyboardEvent): void => {
       if (destroyed || ctrl.phase !== "playing") return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const target = e.target;
+      if (target && typeof target === "object" && "tagName" in target) {
+        const tag = String(target.tagName).toUpperCase();
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      }
       if (e.code === "Space" && !e.repeat && ctrl.step === "froth") {
         e.preventDefault();
         ctrl.startPour();
@@ -285,6 +295,7 @@ export const coffeeLatteModule: GameModule = {
       },
       setMuted(_muted: boolean): void {},
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
         skin = resolveCoffeeLatteSkin(nextSkin);
         applySkinToDom();
         syncView();
@@ -293,7 +304,7 @@ export const coffeeLatteModule: GameModule = {
       destroy(): void {
         if (destroyed) return;
         destroyed = true;
-        ctrl.stop();
+        ctrl.destroy();
         pourBtn.removeEventListener("pointerdown", onPourPointerDown);
         pourBtn.removeEventListener("pointerup", onPourPointerUp);
         pourBtn.removeEventListener("pointercancel", onPourPointerUp);

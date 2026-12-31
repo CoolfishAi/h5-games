@@ -1,4 +1,9 @@
 import type { GameEvent } from "@h5-games/contract";
+import {
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
 
 export type MemoryMatchStatus = "idle" | "running" | "paused" | "finished";
 
@@ -28,6 +33,7 @@ export interface MemoryMatchControllerOptions {
   readonly pairPoints?: number;
   readonly clearBonus?: number;
   readonly peekMs?: number;
+  readonly now?: () => number;
   readonly onEmit: (event: GameEvent) => void;
   readonly onStateChange?: (snapshot: MemoryMatchSnapshot) => void;
 }
@@ -46,28 +52,36 @@ const MAX_SCORE = 2000;
 const MISMATCH_DELAY_MS = 550;
 const TICK_MS = 100;
 
+function mapPhaseToStatus(phase: ScoreTimerPhase): MemoryMatchStatus {
+  switch (phase) {
+    case "idle":
+      return "idle";
+    case "playing":
+      return "running";
+    case "paused":
+      return "paused";
+    case "ended":
+      return "finished";
+  }
+}
+
 export function createMemoryMatchController(
   options: MemoryMatchControllerOptions,
 ): MemoryMatchController {
-  const durationMs = Math.max(5, options.durationSec ?? 40) * 1000;
   const pairPoints = options.pairPoints ?? 20;
   const clearBonus = options.clearBonus ?? 40;
   const peekMs = Math.max(600, Math.min(3000, options.peekMs ?? 1600));
+  const now = options.now ?? (() => Date.now());
 
-  let status: MemoryMatchStatus = "idle";
   let peeking = false;
   let cards: MemoryCard[] = [];
   let openIndices: number[] = [];
   let mismatchPending = false;
-  let score = 0;
-  let combo = 0;
   let maxCombo = 0;
   let matchesTotal = 0;
   let clears = 0;
-  let elapsedMs = 0;
   let rngState = 0x243f6a88;
 
-  let tickTimer: ReturnType<typeof setInterval> | null = null;
   let peekTimer: ReturnType<typeof setTimeout> | null = null;
   let peekRemainingMs = 0;
   let peekStartedAt = 0;
@@ -80,11 +94,7 @@ export function createMemoryMatchController(
     return rngState / 4294967296;
   };
 
-  const clearTimers = (): void => {
-    if (tickTimer !== null) {
-      clearInterval(tickTimer);
-      tickTimer = null;
-    }
+  const clearSecondaryTimers = (): void => {
     if (peekTimer !== null) {
       clearTimeout(peekTimer);
       peekTimer = null;
@@ -95,44 +105,6 @@ export function createMemoryMatchController(
       mismatchTimer = null;
     }
     mismatchRemainingMs = 0;
-  };
-
-  const schedulePeek = (ms: number): void => {
-    if (peekTimer !== null) clearTimeout(peekTimer);
-    if (ms <= 0) {
-      peekTimer = null;
-      peekRemainingMs = 0;
-      peeking = false;
-      notify();
-      return;
-    }
-    peekRemainingMs = ms;
-    peekStartedAt = Date.now();
-    peekTimer = setTimeout(() => {
-      peekTimer = null;
-      peekRemainingMs = 0;
-      peeking = false;
-      notify();
-    }, ms);
-  };
-
-  const scheduleMismatch = (ms: number): void => {
-    if (mismatchTimer !== null) clearTimeout(mismatchTimer);
-    if (ms <= 0) {
-      mismatchTimer = null;
-      mismatchRemainingMs = 0;
-      resolvePendingMismatch();
-      notify();
-      return;
-    }
-    mismatchRemainingMs = ms;
-    mismatchStartedAt = Date.now();
-    mismatchTimer = setTimeout(() => {
-      mismatchTimer = null;
-      mismatchRemainingMs = 0;
-      resolvePendingMismatch();
-      notify();
-    }, ms);
   };
 
   const dealBoard = (): void => {
@@ -156,29 +128,12 @@ export function createMemoryMatchController(
     mismatchPending = false;
   };
 
-  const getSnapshot = (): MemoryMatchSnapshot => ({
-    status,
-    peeking,
-    mismatchPending,
-    cards,
-    score,
-    combo,
-    maxCombo,
-    clears,
-    remainingMs: Math.max(0, durationMs - elapsedMs),
-    elapsedMs,
-    durationMs,
-  });
-
-  const notify = (): void => {
-    options.onStateChange?.(getSnapshot());
-  };
-
   const resolvePendingMismatch = (): void => {
     if (mismatchTimer !== null) {
       clearTimeout(mismatchTimer);
       mismatchTimer = null;
     }
+    mismatchRemainingMs = 0;
     if (!mismatchPending) return;
     mismatchPending = false;
     const hideSet = new Set(openIndices);
@@ -186,75 +141,119 @@ export function createMemoryMatchController(
     openIndices = [];
   };
 
-  const startTickLoop = (): void => {
-    if (tickTimer !== null) clearInterval(tickTimer);
-    tickTimer = setInterval(() => {
-      if (status !== "running") return;
-      elapsedMs = Math.min(durationMs, elapsedMs + TICK_MS);
-      const remainingMs = Math.max(0, durationMs - elapsedMs);
-      options.onEmit({
-        kind: "progress",
-        remainingMs,
-        elapsedMs,
-        progress: Math.min(1, elapsedMs / durationMs),
-      });
-      if (remainingMs <= 0) {
-        status = "finished";
-        clearTimers();
-        notify();
-        options.onEmit({
-          kind: "finish",
-          score,
-          durationMs: elapsedMs,
-          metrics: { matchesTotal, clears, maxCombo },
-        });
-      } else {
-        notify();
+  const timer: DomScoreTimer = createScoreTimer({
+    durationSec: options.durationSec ?? 40,
+    minDurationMs: 5000,
+    tickIntervalMs: TICK_MS,
+    progressEmitIntervalMs: TICK_MS,
+    maxScore: MAX_SCORE,
+    now,
+    onEmit: options.onEmit,
+    getFinishMetrics: () => ({ matchesTotal, clears, maxCombo }),
+    onTick: (snap) => {
+      if (snap.phase === "ended") {
+        clearSecondaryTimers();
       }
-    }, TICK_MS);
+      notify();
+    },
+  });
+
+  const getSnapshot = (): MemoryMatchSnapshot => {
+    const snap = timer.getSnapshot();
+    return {
+      status: mapPhaseToStatus(snap.phase),
+      peeking,
+      mismatchPending,
+      cards,
+      score: snap.score,
+      combo: snap.combo,
+      maxCombo,
+      clears,
+      remainingMs: snap.remainingMs,
+      elapsedMs: snap.elapsedMs,
+      durationMs: snap.totalMs,
+    };
+  };
+
+  const notify = (): void => {
+    options.onStateChange?.(getSnapshot());
+  };
+
+  const schedulePeek = (ms: number): void => {
+    if (peekTimer !== null) {
+      clearTimeout(peekTimer);
+      peekTimer = null;
+    }
+    if (ms <= 0) {
+      peekRemainingMs = 0;
+      peeking = false;
+      notify();
+      return;
+    }
+    peekRemainingMs = ms;
+    peekStartedAt = now();
+    peekTimer = setTimeout(() => {
+      peekTimer = null;
+      peekRemainingMs = 0;
+      if (!timer.syncClock()) return;
+      peeking = false;
+      notify();
+    }, ms);
+  };
+
+  const scheduleMismatch = (ms: number): void => {
+    if (mismatchTimer !== null) {
+      clearTimeout(mismatchTimer);
+      mismatchTimer = null;
+    }
+    if (ms <= 0) {
+      mismatchRemainingMs = 0;
+      resolvePendingMismatch();
+      notify();
+      return;
+    }
+    mismatchRemainingMs = ms;
+    mismatchStartedAt = now();
+    mismatchTimer = setTimeout(() => {
+      mismatchTimer = null;
+      mismatchRemainingMs = 0;
+      if (!timer.syncClock()) return;
+      resolvePendingMismatch();
+      notify();
+    }, ms);
   };
 
   dealBoard();
 
   return {
     start(): void {
-      clearTimers();
-      score = 0;
-      combo = 0;
+      if (timer.isDestroyed) return;
+      clearSecondaryTimers();
       maxCombo = 0;
       matchesTotal = 0;
       clears = 0;
-      elapsedMs = 0;
-      status = "running";
       dealBoard();
       peeking = true;
-      notify();
-      options.onEmit({
-        kind: "progress",
-        remainingMs: durationMs,
-        elapsedMs: 0,
-        progress: 0,
-      });
-      startTickLoop();
+      timer.start();
       schedulePeek(peekMs);
     },
 
     pause(): void {
-      if (status !== "running") return;
-      status = "paused";
-      if (tickTimer !== null) {
-        clearInterval(tickTimer);
-        tickTimer = null;
-      }
+      if (timer.isDestroyed || timer.getSnapshot().phase !== "playing") return;
+      timer.pause();
+      if (timer.getSnapshot().phase !== "paused") return;
       if (peeking && peekTimer !== null) {
-        peekRemainingMs = Math.max(0, peekRemainingMs - (Date.now() - peekStartedAt));
+        peekRemainingMs = Math.max(
+          0,
+          peekRemainingMs - Math.max(0, now() - peekStartedAt),
+        );
         clearTimeout(peekTimer);
         peekTimer = null;
       }
       if (mismatchPending && mismatchTimer !== null) {
         mismatchRemainingMs = Math.max(
           0,
-          mismatchRemainingMs - (Date.now() - mismatchStartedAt),
+          mismatchRemainingMs - Math.max(0, now() - mismatchStartedAt),
         );
         clearTimeout(mismatchTimer);
         mismatchTimer = null;
@@ -263,9 +262,8 @@ export function createMemoryMatchController(
     },
 
     resume(): void {
-      if (status !== "paused") return;
-      status = "running";
-      startTickLoop();
+      if (timer.isDestroyed || timer.getSnapshot().phase !== "paused") return;
+      timer.resume();
       if (peeking) {
         schedulePeek(peekRemainingMs);
       }
@@ -276,21 +274,18 @@ export function createMemoryMatchController(
     },
 
     reset(): void {
-      clearTimers();
-      status = "idle";
+      if (timer.isDestroyed) return;
+      clearSecondaryTimers();
       peeking = false;
-      score = 0;
-      combo = 0;
       maxCombo = 0;
       matchesTotal = 0;
       clears = 0;
-      elapsedMs = 0;
       dealBoard();
-      notify();
+      timer.reset();
     },
 
     flipCard(index: number): boolean {
-      if (status !== "running" || peeking) return false;
+      if (!timer.syncClock() || peeking) return false;
       if (index < 0 || index >= cards.length) return false;
       if (mismatchPending) {
         resolvePendingMismatch();
@@ -312,9 +307,9 @@ export function createMemoryMatchController(
           );
           openIndices = [];
           matchesTotal += 1;
-          combo += 1;
-          if (combo > maxCombo) maxCombo = combo;
-          let rawGain = pairPoints + (combo >= 2 ? 5 : 0);
+          const nextCombo = timer.getSnapshot().combo + 1;
+          if (nextCombo > maxCombo) maxCombo = nextCombo;
+          let rawGain = pairPoints + (nextCombo >= 2 ? 5 : 0);
 
           const allMatched = cards.every((c) => c.matched);
           if (allMatched) {
@@ -323,12 +318,9 @@ export function createMemoryMatchController(
             dealBoard();
           }
 
-          const prev = score;
-          score = Math.min(MAX_SCORE, score + rawGain);
-          const delta = score - prev;
-          options.onEmit({ kind: "score", score, delta, combo });
+          timer.addScore(rawGain, nextCombo, { syncClock: false });
         } else {
-          combo = 0;
+          timer.resetCombo({ emit: false, syncClock: false });
           mismatchPending = true;
           scheduleMismatch(MISMATCH_DELAY_MS);
         }
@@ -341,7 +333,8 @@ export function createMemoryMatchController(
     getSnapshot,
 
     destroy(): void {
-      clearTimers();
+      timer.destroy();
+      clearSecondaryTimers();
     },
   };
 }

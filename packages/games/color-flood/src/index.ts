@@ -6,6 +6,12 @@ import type {
   ShellCommand,
 } from "@h5-games/contract";
 import {
+  bindSkinCssVars,
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
+import {
   colorFloodEngineParamsSchema,
   colorFloodManifest,
   DEFAULT_COLOR_FLOOD_SKIN,
@@ -168,26 +174,57 @@ export function generateFloodBoard(seed: number): number[] {
 }
 
 export class ColorFloodController {
-  score = 0;
-  combo = 0;
-  elapsedMs = 0;
   boardNumber = 1;
   clearedBoards = 0;
   movesLeft = FLOOD_MAX_MOVES;
   board: number[] = [];
   territory = new Set<number>();
   statusNote = "选择色块漫延征服全盘";
-  phase: "idle" | "playing" | "ended" = "idle";
 
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private readonly timer: DomScoreTimer;
 
   constructor(
-    private readonly durSec: number,
-    private readonly onEmit: (e: GameEvent) => void,
+    durSec: number,
+    onEmit: (e: GameEvent) => void,
     private readonly onUi?: () => void,
     private readonly baseSeed = 202616,
+    now: () => number = () => Date.now(),
   ) {
+    this.timer = createScoreTimer({
+      durationSec: durSec,
+      tickIntervalMs: 100,
+      progressEmitIntervalMs: 100,
+      maxScore: MAX_FLOOD_SCORE,
+      now,
+      onEmit,
+      getFinishMetrics: () => ({ clearedBoards: this.clearedBoards }),
+      onFinish: () => this.onUi?.(),
+    });
     this.loadBoard(1);
+  }
+
+  get phase(): ScoreTimerPhase {
+    return this.timer.getSnapshot().phase;
+  }
+
+  get score(): number {
+    return this.timer.getSnapshot().score;
+  }
+
+  set score(value: number) {
+    this.timer.setScore(value);
+  }
+
+  get combo(): number {
+    return this.timer.getSnapshot().combo;
+  }
+
+  set combo(value: number) {
+    this.timer.setScore(this.score, value);
+  }
+
+  get elapsedMs(): number {
+    return this.timer.getSnapshot().elapsedMs;
   }
 
   private loadBoard(boardNum: number): void {
@@ -202,23 +239,16 @@ export class ColorFloodController {
   }
 
   start(): void {
-    this.stop();
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.clearedBoards = 0;
     this.statusNote = "从左上角扩展，步数内统一 36 格";
     this.loadBoard(1);
-    this.phase = "playing";
-    const totalMs = Math.max(1, this.durSec * 1000);
-    this.onEmit({ kind: "progress", remainingMs: totalMs, elapsedMs: 0, progress: 0 });
-    this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.timer = setInterval(() => this.tick(100), 100);
+    this.timer.start();
     this.onUi?.();
   }
 
   pickColor(colorId: number): boolean {
-    if (this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     if (colorId < 0 || colorId >= FLOOD_COLOR_COUNT) return false;
     if (colorId === this.currentColor()) return false;
 
@@ -231,32 +261,28 @@ export class ColorFloodController {
     let gained = absorbed * FLOOD_TILE_POINTS;
 
     if (this.territory.size === FLOOD_CELL_COUNT) {
-      this.combo += 1;
+      const nextCombo = this.combo + 1;
       this.clearedBoards += 1;
       const moveBonus = this.movesLeft * FLOOD_REMAINING_MOVE_BONUS;
       const clearAward = FLOOD_CLEAR_BASE_POINTS + moveBonus;
       gained += clearAward;
       this.statusNote = `全盘统一！+${clearAward} 进入下一盘`;
       this.loadBoard(this.boardNumber + 1);
+      this.timer.addScore(gained, nextCombo, { syncClock: false });
     } else if (this.movesLeft === 0) {
-      this.combo = 0;
       this.statusNote = "步数耗尽，已刷新新棋盘继续冲分！";
       this.loadBoard(this.boardNumber + 1);
+      if (gained > 0) {
+        this.timer.addScore(gained, 0, { syncClock: false });
+      } else {
+        this.timer.resetCombo({ emit: true, syncClock: false });
+      }
     } else {
       this.statusNote =
         absorbed > 0 ? `扩张 +${absorbed} 格 (+${absorbed * FLOOD_TILE_POINTS})` : "换个相邻色块继续扩张";
-    }
-
-    if (gained > 0) {
-      const nextScore = clampFloodScore(this.score + gained);
-      const delta = nextScore - this.score;
-      this.score = nextScore;
-      this.onEmit({
-        kind: "score",
-        score: this.score,
-        delta,
-        combo: this.combo,
-      });
+      if (gained > 0) {
+        this.timer.addScore(gained, undefined, { syncClock: false });
+      }
     }
 
     this.onUi?.();
@@ -264,55 +290,36 @@ export class ColorFloodController {
   }
 
   tick(ms: number): void {
-    if (this.phase !== "playing") return;
-    this.elapsedMs += ms;
-    const totalMs = Math.max(1, this.durSec * 1000);
-    this.onEmit({
-      kind: "progress",
-      remainingMs: Math.max(0, totalMs - this.elapsedMs),
-      elapsedMs: Math.min(totalMs, this.elapsedMs),
-      progress: Math.min(1, this.elapsedMs / totalMs),
-    });
-    if (this.elapsedMs >= totalMs) {
-      this.phase = "ended";
-      this.stop();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: this.elapsedMs,
-        metrics: { clearedBoards: this.clearedBoards },
-      });
-      this.onUi?.();
-    }
+    this.timer.tick(ms);
   }
 
   pause(): void {
-    this.stop();
+    if (this.timer.isDestroyed || this.phase !== "playing") return;
+    this.timer.pause();
+    this.onUi?.();
   }
 
   resume(): void {
-    if (this.phase === "playing" && !this.timer) {
-      this.timer = setInterval(() => this.tick(100), 100);
-    }
+    if (this.timer.isDestroyed || this.phase !== "paused") return;
+    this.timer.resume();
+    this.onUi?.();
   }
 
   reset(): void {
-    this.stop();
-    this.phase = "idle";
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.clearedBoards = 0;
     this.statusNote = "选择色块漫延征服全盘";
     this.loadBoard(1);
+    this.timer.reset();
     this.onUi?.();
   }
 
   stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+    this.timer.stop();
+  }
+
+  destroy(): void {
+    this.timer.destroy();
   }
 }
 
@@ -346,6 +353,13 @@ export const colorFloodModule: GameModule = {
       "width:100%;max-width:280px;display:grid;grid-template-columns:repeat(5,1fr);gap:8px;";
 
     const sync = () => {
+      if (destroyed) return;
+      bindSkinCssVars(root, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
       const current = ctrl.currentColor();
       coveragePill.textContent = `领地 ${ctrl.territory.size}/${FLOOD_CELL_COUNT} · 第${ctrl.boardNumber}盘`;
       coveragePill.style.cssText = `padding:4px 10px;border-radius:999px;background:rgba(15,23,42,0.8);border:1px solid ${skin.themePrimary};color:#F8FAFC;`;
@@ -387,14 +401,23 @@ export const colorFloodModule: GameModule = {
       }
     };
 
+    let destroyed = false;
+
     const ctrl = new ColorFloodController(
       ctx.snapshot.rules.gameDurationSec ?? 45,
-      (e) => ctx.emit(e),
+      (e) => {
+        if (!destroyed) ctx.emit(e);
+      },
       sync,
     );
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (ctrl.phase !== "playing") return;
+      if (destroyed || ctrl.phase !== "playing") return;
+      const target = event.target;
+      if (target && typeof target === "object" && "tagName" in target) {
+        const tag = String(target.tagName).toUpperCase();
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      }
       if (event.key >= "1" && event.key <= "5") {
         event.preventDefault();
         ctrl.pickColor(Number(event.key) - 1);
@@ -411,18 +434,29 @@ export const colorFloodModule: GameModule = {
     sync();
 
     return {
-      start: () => ctrl.start(),
-      pause: () => ctrl.pause(),
-      resume: () => ctrl.resume(),
-      reset: () => ctrl.reset(),
+      start: () => {
+        if (!destroyed) ctrl.start();
+      },
+      pause: () => {
+        if (!destroyed) ctrl.pause();
+      },
+      resume: () => {
+        if (!destroyed) ctrl.resume();
+      },
+      reset: () => {
+        if (!destroyed) ctrl.reset();
+      },
       setMuted: () => {},
       applySkin: (nextSkin) => {
+        if (destroyed) return;
         skin = resolveColorFloodSkin(nextSkin);
         sync();
       },
       dispatch: (_command: ShellCommand) => {},
       destroy: () => {
-        ctrl.stop();
+        if (destroyed) return;
+        destroyed = true;
+        ctrl.destroy();
         doc.removeEventListener("keydown", onKeyDown);
         root.remove();
       },

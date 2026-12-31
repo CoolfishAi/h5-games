@@ -158,4 +158,81 @@ describe("@h5-games/game-spot-odd", () => {
       }),
     ).toBe(true);
   });
+
+  it("enforces wall-clock deadline under delayed callbacks, excludes pause, rejects post-deadline picks with 0 extra points, and blocks destroy-while-paused resurrection", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 80_000;
+      const events: { kind: string; score?: number }[] = [];
+      const controller = createSpotOddController({
+        durationSec: 10,
+        roundPoints: 15,
+        wrongPenalty: 5,
+        rng: seededRng(19),
+        now: () => wallMs,
+        onEvent: (ev) => {
+          events.push({
+            kind: ev.kind,
+            score: "score" in ev ? ev.score : undefined,
+          });
+        },
+      });
+
+      controller.start();
+      for (let i = 0; i < 4; i += 1) {
+        wallMs += 500;
+        vi.advanceTimersByTime(100);
+      }
+      expect(controller.getSnapshot().remainingMs).toBe(8000);
+
+      controller.pause();
+      wallMs += 15_000;
+      vi.advanceTimersByTime(500);
+      expect(controller.getSnapshot().status).toBe("paused");
+      expect(controller.pickCell(controller.getSnapshot().oddIndex)).toBe(false);
+      expect(controller.getSnapshot().remainingMs).toBe(8000);
+
+      controller.resume();
+      expect(controller.pickCell(controller.getSnapshot().oddIndex)).toBe(true);
+      const scoreBeforeDeadline = controller.getSnapshot().score;
+      expect(scoreBeforeDeadline).toBe(15);
+      expect(controller.getSnapshot().hitFlash).toBe(true);
+
+      // hitFlash TTL expires cleanly via onTick(deltaMs)
+      wallMs += 300;
+      vi.advanceTimersByTime(100);
+      expect(controller.getSnapshot().hitFlash).toBe(false);
+
+      // Post-deadline pick expires immediately with 0 extra points
+      wallMs += 8_000;
+      expect(controller.pickCell(controller.getSnapshot().oddIndex)).toBe(false);
+      expect(controller.getSnapshot().status).toBe("finished");
+      expect(controller.getSnapshot().score).toBe(scoreBeforeDeadline);
+      expect(events.filter((e) => e.kind === "finish")).toHaveLength(1);
+
+      // Destroy while paused prevents timer resurrection on resume()
+      const events2: string[] = [];
+      const ctrl2 = createSpotOddController({
+        durationSec: 10,
+        roundPoints: 15,
+        wrongPenalty: 5,
+        rng: seededRng(19),
+        now: () => wallMs,
+        onEvent: (ev) => events2.push(ev.kind),
+      });
+      ctrl2.start();
+      wallMs += 500;
+      vi.advanceTimersByTime(100);
+      ctrl2.pause();
+      ctrl2.destroy();
+      const eventCountAfterDestroy = events2.length;
+      ctrl2.resume();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(500);
+      expect(events2.length).toBe(eventCountAfterDestroy);
+      expect(ctrl2.pickCell(ctrl2.getSnapshot().oddIndex)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

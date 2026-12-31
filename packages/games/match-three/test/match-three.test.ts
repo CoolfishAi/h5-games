@@ -337,4 +337,76 @@ describe("@h5-games/game-match-three", () => {
 
     view.destroy();
   });
+
+  it("enforces wall-clock deadline under delayed callbacks, excludes paused time, rejects post-deadline swaps, and stays terminal when destroyed while paused", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 50_000;
+      const events: GameEvent[] = [];
+      const scriptedBoard = [
+        0, 1, 0, 0, 2, 3,
+        2, 3, 4, 1, 3, 4,
+        3, 4, 1, 2, 4, 0,
+        4, 0, 2, 3, 0, 1,
+        1, 2, 3, 4, 1, 2,
+        2, 3, 4, 0, 2, 3,
+      ];
+      const controller = new MatchThreeController({
+        durationSec: 10,
+        matchPoints: 15,
+        now: () => wallMs,
+        onEmit: (ev) => events.push(ev),
+      });
+
+      controller.start();
+      controller.setBoardForTest(scriptedBoard);
+      wallMs += 3000;
+      vi.advanceTimersByTime(100);
+      expect(controller.getState().remainingMs).toBe(7000);
+
+      controller.pause();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(1000);
+      expect(controller.swapCells(0, 1)).toBe("ignored");
+      expect(controller.getState().remainingMs).toBe(7000);
+
+      controller.resume();
+      wallMs += 2000;
+      expect(controller.swapCells(0, 1)).toBe("matched");
+      vi.advanceTimersByTime(100);
+      expect(controller.getState().remainingMs).toBe(5000);
+      expect(controller.getState().score).toBeGreaterThanOrEqual(15);
+
+      const scoreBeforeDeadline = controller.getState().score;
+      controller.setBoardForTest(scriptedBoard);
+      wallMs += 6000;
+      expect(controller.swapCells(0, 1)).toBe("ignored");
+      expect(controller.getState().kind).toBe("finished");
+      expect(controller.getState().score).toBe(scoreBeforeDeadline);
+      expect(events.some((e) => e.kind === "finish")).toBe(true);
+      controller.destroy();
+
+      const events2: GameEvent[] = [];
+      const ctrl2 = new MatchThreeController({
+        durationSec: 10,
+        matchPoints: 15,
+        now: () => wallMs,
+        onEmit: (ev) => events2.push(ev),
+      });
+      ctrl2.start();
+      ctrl2.setBoardForTest(scriptedBoard);
+      wallMs += 1000;
+      vi.advanceTimersByTime(100);
+      ctrl2.pause();
+      ctrl2.destroy();
+      const countAfterDestroy = events2.length;
+      ctrl2.resume();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(2000);
+      expect(ctrl2.swapCells(0, 1)).toBe("ignored");
+      expect(events2.length).toBe(countAfterDestroy);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -1,4 +1,9 @@
 import type { GameEvent } from "@h5-games/contract";
+import {
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
 
 export type MathOperator = "+" | "-" | "×";
 
@@ -38,8 +43,22 @@ export interface MathBlitzControllerOptions {
   readonly correctPoints?: number;
   readonly wrongPenalty?: number;
   readonly rng?: () => number;
+  readonly now?: () => number;
   readonly onEmit: (event: GameEvent) => void;
   readonly onStateChange?: (state: MathBlitzState) => void;
+}
+
+function mapPhaseToStatus(phase: ScoreTimerPhase): MathBlitzState["status"] {
+  switch (phase) {
+    case "idle":
+      return "idle";
+    case "playing":
+      return "running";
+    case "paused":
+      return "paused";
+    case "ended":
+      return "finished";
+  }
 }
 
 function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
@@ -119,49 +138,72 @@ export function buildMathRound(
 }
 
 export class MathBlitzController {
-  private readonly totalDurationMs: number;
   private readonly correctPoints: number;
   private readonly wrongPenalty: number;
   private readonly rng: () => number;
-  private readonly onEmit: (event: GameEvent) => void;
   private readonly onStateChange: ((state: MathBlitzState) => void) | undefined;
+  private readonly timer: DomScoreTimer;
 
-  private status: MathBlitzState["status"] = "idle";
-  private score = 0;
-  private combo = 0;
   private maxCombo = 0;
   private correctCount = 0;
   private wrongCount = 0;
-  private elapsedMs = 0;
   private roundNumber = 1;
   private round: MathRound;
   private feedback: MathBlitzState["feedback"] = null;
   private feedbackTtlMs = 0;
   private shakeTtlMs = 0;
-  private tickTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(options: MathBlitzControllerOptions) {
-    this.totalDurationMs = Math.max(
-      5000,
-      Math.round((options.durationSec ?? 25) * 1000),
-    );
     this.correctPoints = options.correctPoints ?? 15;
     this.wrongPenalty = options.wrongPenalty ?? 5;
     this.rng = options.rng ?? Math.random;
-    this.onEmit = options.onEmit;
     this.onStateChange = options.onStateChange;
     this.round = buildMathRound(1, this.rng);
+    this.timer = createScoreTimer({
+      durationSec: options.durationSec ?? 25,
+      minDurationMs: 5000,
+      tickIntervalMs: TICK_MS,
+      progressEmitIntervalMs: TICK_MS,
+      maxScore: MAX_SCORE,
+      ...(options.now ? { now: options.now } : {}),
+      onEmit: options.onEmit,
+      getFinishMetrics: () => ({
+        correctCount: this.correctCount,
+        wrongCount: this.wrongCount,
+        maxCombo: this.maxCombo,
+        roundsReached: this.roundNumber,
+      }),
+      onTick: (snap, deltaMs) => {
+        if (deltaMs > 0) {
+          if (this.feedbackTtlMs > 0) {
+            this.feedbackTtlMs -= deltaMs;
+            if (this.feedbackTtlMs <= 0) {
+              this.feedback = null;
+              this.feedbackTtlMs = 0;
+            }
+          }
+          if (this.shakeTtlMs > 0) {
+            this.shakeTtlMs = Math.max(0, this.shakeTtlMs - deltaMs);
+          }
+        }
+        if (snap.phase === "ended") {
+          this.shakeTtlMs = 0;
+        }
+        this.notify();
+      },
+    });
   }
 
   getState(): MathBlitzState {
+    const snap = this.timer.getSnapshot();
     return {
-      status: this.status,
-      score: this.score,
-      combo: this.combo,
+      status: mapPhaseToStatus(snap.phase),
+      score: snap.score,
+      combo: snap.combo,
       maxCombo: this.maxCombo,
       correctCount: this.correctCount,
       wrongCount: this.wrongCount,
-      remainingMs: Math.max(0, this.totalDurationMs - this.elapsedMs),
+      remainingMs: snap.remainingMs,
       round: {
         ...this.round,
         choices: [...this.round.choices],
@@ -172,73 +214,68 @@ export class MathBlitzController {
   }
 
   start(): void {
-    this.clearTimer();
-    this.status = "running";
-    this.score = 0;
-    this.combo = 0;
+    if (this.timer.isDestroyed) {
+      return;
+    }
     this.maxCombo = 0;
     this.correctCount = 0;
     this.wrongCount = 0;
-    this.elapsedMs = 0;
     this.roundNumber = 1;
     this.feedback = null;
     this.feedbackTtlMs = 0;
     this.shakeTtlMs = 0;
     this.round = buildMathRound(this.roundNumber, this.rng);
-    this.emitProgress();
-    this.notify();
-    this.tickTimer = setInterval(() => this.step(TICK_MS), TICK_MS);
+    this.timer.start();
   }
 
   pause(): void {
-    if (this.status === "running") {
-      this.status = "paused";
+    if (this.timer.isDestroyed || this.timer.getSnapshot().phase !== "playing") {
+      return;
+    }
+    this.timer.pause();
+    if (this.timer.getSnapshot().phase === "paused") {
       this.notify();
     }
   }
 
   resume(): void {
-    if (this.status === "paused") {
-      this.status = "running";
-      this.notify();
+    if (this.timer.isDestroyed || this.timer.getSnapshot().phase !== "paused") {
+      return;
     }
+    this.timer.resume();
+    this.notify();
   }
 
   reset(): void {
-    this.clearTimer();
-    this.status = "idle";
-    this.score = 0;
-    this.combo = 0;
+    if (this.timer.isDestroyed) {
+      return;
+    }
     this.maxCombo = 0;
     this.correctCount = 0;
     this.wrongCount = 0;
-    this.elapsedMs = 0;
     this.roundNumber = 1;
     this.feedback = null;
     this.feedbackTtlMs = 0;
     this.shakeTtlMs = 0;
     this.round = buildMathRound(1, this.rng);
-    this.notify();
+    this.timer.reset();
   }
 
   destroy(): void {
-    this.clearTimer();
+    this.timer.destroy();
   }
 
   submitAnswer(choice: number): number {
-    if (this.status !== "running") {
+    if (!this.timer.syncClock()) {
       return 0;
     }
 
-    const prevScore = this.score;
     if (choice === this.round.answer) {
-      this.combo += 1;
+      const nextCombo = this.timer.getSnapshot().combo + 1;
       this.correctCount += 1;
-      this.maxCombo = Math.max(this.maxCombo, this.combo);
-      const streakBonus = this.combo % 3 === 0 ? 5 : 0;
+      this.maxCombo = Math.max(this.maxCombo, nextCombo);
+      const streakBonus = nextCombo % 3 === 0 ? 5 : 0;
       const rawDelta = this.correctPoints + streakBonus;
-      this.score = Math.max(0, Math.min(MAX_SCORE, prevScore + rawDelta));
-      const appliedDelta = this.score - prevScore;
       this.feedback = {
         kind: "correct",
         text: streakBonus > 0 ? `+${rawDelta} 连击!` : `+${rawDelta}`,
@@ -247,101 +284,33 @@ export class MathBlitzController {
       this.shakeTtlMs = 0;
       this.roundNumber += 1;
       this.round = buildMathRound(this.roundNumber, this.rng);
-      this.onEmit({
-        kind: "score",
-        score: this.score,
-        delta: appliedDelta,
-        combo: this.combo,
-      });
+      this.timer.addScore(rawDelta, nextCombo, { syncClock: false });
       this.notify();
       return rawDelta;
     }
 
-    this.combo = 0;
     this.wrongCount += 1;
     const rawDelta = -this.wrongPenalty;
-    this.score = Math.max(0, Math.min(MAX_SCORE, prevScore + rawDelta));
-    const appliedDelta = this.score - prevScore;
     this.feedback = {
       kind: "wrong",
       text: this.wrongPenalty > 0 ? `答错了 -${this.wrongPenalty}` : "答错了",
     };
     this.feedbackTtlMs = FEEDBACK_TTL_MS;
     this.shakeTtlMs = SHAKE_TTL_MS;
-    this.onEmit({
-      kind: "score",
-      score: this.score,
-      delta: appliedDelta,
-      combo: this.combo,
-    });
+    this.timer.addScore(rawDelta, 0, { syncClock: false });
     this.notify();
     return rawDelta;
   }
 
   submitChoiceByIndex(index: number): number {
+    if (!this.timer.syncClock()) {
+      return 0;
+    }
     const choice = this.round.choices[index];
     if (choice === undefined) {
       return 0;
     }
     return this.submitAnswer(choice);
-  }
-
-  private step(dtMs: number): void {
-    if (this.status !== "running") {
-      return;
-    }
-    this.elapsedMs = Math.min(this.totalDurationMs, this.elapsedMs + dtMs);
-
-    if (this.feedbackTtlMs > 0) {
-      this.feedbackTtlMs -= dtMs;
-      if (this.feedbackTtlMs <= 0) {
-        this.feedback = null;
-        this.feedbackTtlMs = 0;
-      }
-    }
-    if (this.shakeTtlMs > 0) {
-      this.shakeTtlMs = Math.max(0, this.shakeTtlMs - dtMs);
-    }
-
-    this.emitProgress();
-
-    if (this.elapsedMs >= this.totalDurationMs) {
-      this.clearTimer();
-      this.status = "finished";
-      this.shakeTtlMs = 0;
-      this.notify();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: this.elapsedMs,
-        metrics: {
-          correctCount: this.correctCount,
-          wrongCount: this.wrongCount,
-          maxCombo: this.maxCombo,
-          roundsReached: this.roundNumber,
-        },
-      });
-      return;
-    }
-
-    this.notify();
-  }
-
-  private emitProgress(): void {
-    const remainingMs = Math.max(0, this.totalDurationMs - this.elapsedMs);
-    this.onEmit({
-      kind: "progress",
-      remainingMs,
-      elapsedMs: this.elapsedMs,
-      progress: Math.min(1, this.elapsedMs / this.totalDurationMs),
-    });
-  }
-
-  private clearTimer(): void {
-    if (this.tickTimer !== null) {
-      clearInterval(this.tickTimer);
-      this.tickTimer = null;
-    }
   }
 
   private notify(): void {

@@ -1,4 +1,5 @@
 import type { GameModule, GameRuntime, GameRuntimeContext, ShellCommand } from "@h5-games/contract";
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import {
   CAT_TREAT_MAP,
   CAT_TREATS,
@@ -147,6 +148,12 @@ export const catCafeModule: GameModule = {
     root.append(counterHeader, seatGrid, statusLine, trayRow);
 
     const applySkinToDom = (): void => {
+      bindSkinCssVars(root, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
       counterHeader.style.borderColor = skin.accentColor;
       comboText.style.color = skin.accentColor;
 
@@ -243,8 +250,11 @@ export const catCafeModule: GameModule = {
 
     const onKeyDown = (e: KeyboardEvent): void => {
       if (destroyed || ctrl.phase !== "playing" || e.repeat) return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const target = e.target;
+      if (target && typeof target === "object" && "tagName" in target) {
+        const tag = String(target.tagName).toUpperCase();
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      }
       const treat = keyMap[e.code];
       if (treat) {
         e.preventDefault();
@@ -273,6 +283,7 @@ export const catCafeModule: GameModule = {
       },
       setMuted(_muted: boolean): void {},
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
         skin = resolveCatCafeSkin(nextSkin);
         applySkinToDom();
         syncView();
@@ -281,7 +292,7 @@ export const catCafeModule: GameModule = {
       destroy(): void {
         if (destroyed) return;
         destroyed = true;
-        ctrl.stop();
+        ctrl.destroy();
         win?.removeEventListener("keydown", onKeyDown);
         root.remove();
       },

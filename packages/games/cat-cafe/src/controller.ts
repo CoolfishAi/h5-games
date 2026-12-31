@@ -1,4 +1,9 @@
 import type { GameEvent } from "@h5-games/contract";
+import {
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
 
 export type CatTreatId = "fish" | "milk" | "cake" | "matcha";
 export type CatSeatMood = "waiting" | "happy" | "angry";
@@ -24,7 +29,7 @@ export const CAT_TREAT_MAP: Readonly<Record<CatTreatId, CatTreatMeta>> = {
   matcha: CAT_TREATS[3]!,
 };
 
-const CAT_NAMES = ["布偶喵", "橘猫团", "三花酱", "奶牛喵"] as const;
+const CAT_NAMES: readonly string[] = ["布偶喵", "橘猫团", "三花酱", "奶牛喵"];
 const MAX_SCORE = 2000;
 const TICK_INTERVAL_MS = 100;
 
@@ -39,30 +44,87 @@ export interface CatCounterSeat {
   lastGain: number;
 }
 
-function clampScore(value: number): number {
-  return Math.max(0, Math.min(MAX_SCORE, Math.round(value)));
-}
-
 export class CatCafeController {
-  phase: "idle" | "playing" | "ended" = "idle";
-  score = 0;
-  combo = 0;
   servedCount = 0;
-  elapsedMs = 0;
   seats: CatCounterSeat[] = [];
   statusText = "点击下方甜品餐盘，优先送给最着急的萌猫！";
   statusTone: "neutral" | "good" | "bad" = "neutral";
 
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private lastProgressBucket = -1;
+  private readonly timer: DomScoreTimer;
 
   constructor(
-    private readonly durationSec: number,
-    private readonly onEmit: (event: GameEvent) => void,
+    durationSec: number,
+    onEmit: (event: GameEvent) => void,
     private readonly onUi?: () => void,
     private readonly rng: () => number = Math.random,
+    now: () => number = () => Date.now(),
   ) {
+    this.timer = createScoreTimer({
+      durationSec,
+      tickIntervalMs: TICK_INTERVAL_MS,
+      progressEmitIntervalMs: 100,
+      maxScore: MAX_SCORE,
+      now,
+      onEmit,
+      onTick: (snap, deltaMs) => {
+        if (deltaMs > 0 && snap.phase === "playing") {
+          let angryOccurred = false;
+          for (let i = 0; i < this.seats.length; i += 1) {
+            const seat = this.seats[i];
+            if (!seat) continue;
+
+            if (seat.mood === "waiting") {
+              seat.patienceMs = Math.max(0, seat.patienceMs - deltaMs);
+              if (seat.patienceMs <= 0) {
+                seat.mood = "angry";
+                seat.feedbackTimerMs = 520;
+                angryOccurred = true;
+                this.statusText = `${seat.catName}等急了跑掉啦，连击清零！`;
+                this.statusTone = "bad";
+              }
+            } else {
+              seat.feedbackTimerMs -= deltaMs;
+              if (seat.feedbackTimerMs <= 0) {
+                this.seats[i] = this.createSeat(
+                  seat.seatIndex,
+                  Math.round(this.rng() * 1400),
+                  seat.treat,
+                );
+              }
+            }
+          }
+          if (angryOccurred) {
+            this.timer.resetCombo({ emit: true, syncClock: false });
+          }
+        }
+        this.onUi?.();
+      },
+    });
     this.seats = this.createInitialSeats();
+  }
+
+  get phase(): ScoreTimerPhase {
+    return this.timer.getSnapshot().phase;
+  }
+
+  get score(): number {
+    return this.timer.getSnapshot().score;
+  }
+
+  set score(value: number) {
+    this.timer.setScore(value);
+  }
+
+  get combo(): number {
+    return this.timer.getSnapshot().combo;
+  }
+
+  set combo(value: number) {
+    this.timer.setScore(this.score, value);
+  }
+
+  get elapsedMs(): number {
+    return this.timer.getSnapshot().elapsedMs;
   }
 
   private pickTreat(avoid?: CatTreatId): CatTreatId {
@@ -94,24 +156,16 @@ export class CatCafeController {
   }
 
   start(): void {
-    this.stop();
-    this.phase = "playing";
-    this.score = 0;
-    this.combo = 0;
+    if (this.timer.isDestroyed) return;
     this.servedCount = 0;
-    this.elapsedMs = 0;
     this.seats = this.createInitialSeats();
     this.statusText = "萌猫已就座！快按点单气泡上餐";
     this.statusTone = "neutral";
-    this.lastProgressBucket = -1;
-    this.emitProgress();
-    this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.timer = setInterval(() => this.tick(TICK_INTERVAL_MS), TICK_INTERVAL_MS);
-    this.onUi?.();
+    this.timer.start();
   }
 
   serveTreat(treat: CatTreatId): boolean {
-    if (this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
 
     let mostUrgent: CatCounterSeat | null = null;
     for (const seat of this.seats) {
@@ -122,20 +176,18 @@ export class CatCafeController {
     }
 
     if (!mostUrgent) {
-      this.combo = 0;
       const meta = CAT_TREAT_MAP[treat];
       this.statusText = `目前没有猫咪点${meta.label}，连击清零！`;
       this.statusTone = "bad";
+      this.timer.resetCombo({ emit: true, syncClock: false });
       this.onUi?.();
       return false;
     }
 
-    this.combo += 1;
+    const nextCombo = this.combo + 1;
     this.servedCount += 1;
-    const points = 15 + Math.min(20, (this.combo - 1) * 3);
-    const nextScore = clampScore(this.score + points);
-    const delta = nextScore - this.score;
-    this.score = nextScore;
+    const points = 15 + Math.min(20, (nextCombo - 1) * 3);
+    const delta = this.timer.addScore(points, nextCombo, { syncClock: false });
 
     mostUrgent.mood = "happy";
     mostUrgent.feedbackTimerMs = 420;
@@ -145,94 +197,40 @@ export class CatCafeController {
     this.statusText = `${mostUrgent.catName}收到${meta.icon}${meta.label}！呼噜 +${delta}`;
     this.statusTone = "good";
 
-    if (delta !== 0) {
-      this.onEmit({ kind: "score", score: this.score, delta, combo: this.combo });
-    }
     this.onUi?.();
     return true;
   }
 
   tick(ms: number): void {
-    if (this.phase !== "playing") return;
-    this.elapsedMs += ms;
-
-    for (let i = 0; i < this.seats.length; i += 1) {
-      const seat = this.seats[i];
-      if (!seat) continue;
-
-      if (seat.mood === "waiting") {
-        seat.patienceMs = Math.max(0, seat.patienceMs - ms);
-        if (seat.patienceMs <= 0) {
-          seat.mood = "angry";
-          seat.feedbackTimerMs = 520;
-          this.combo = 0;
-          this.statusText = `${seat.catName}等急了跑掉啦，连击清零！`;
-          this.statusTone = "bad";
-        }
-      } else {
-        seat.feedbackTimerMs -= ms;
-        if (seat.feedbackTimerMs <= 0) {
-          this.seats[i] = this.createSeat(seat.seatIndex, Math.round(this.rng() * 1400), seat.treat);
-        }
-      }
-    }
-
-    this.emitProgress();
-
-    const totalMs = Math.max(1, Math.round(this.durationSec * 1000));
-    if (this.elapsedMs >= totalMs) {
-      this.phase = "ended";
-      this.stop();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: Math.min(totalMs, Math.round(this.elapsedMs)),
-      });
-    }
-    this.onUi?.();
+    this.timer.tick(ms);
   }
 
   pause(): void {
-    this.stop();
-  }
-
-  resume(): void {
-    if (this.phase === "playing" && !this.timer) {
-      this.timer = setInterval(() => this.tick(TICK_INTERVAL_MS), TICK_INTERVAL_MS);
-    }
-  }
-
-  reset(): void {
-    this.stop();
-    this.phase = "idle";
-    this.score = 0;
-    this.combo = 0;
-    this.servedCount = 0;
-    this.elapsedMs = 0;
-    this.seats = this.createInitialSeats();
-    this.statusText = "点击下方甜品餐盘，优先送给最着急的萌猫！";
-    this.statusTone = "neutral";
+    if (this.timer.isDestroyed || this.phase !== "playing") return;
+    this.timer.pause();
     this.onUi?.();
   }
 
-  stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+  resume(): void {
+    if (this.timer.isDestroyed || this.phase !== "paused") return;
+    this.timer.resume();
+    this.onUi?.();
   }
 
-  private emitProgress(): void {
-    const totalMs = Math.max(1, Math.round(this.durationSec * 1000));
-    const clampedElapsed = Math.min(totalMs, Math.round(this.elapsedMs));
-    const bucket = Math.floor(clampedElapsed / 100);
-    if (bucket === this.lastProgressBucket && clampedElapsed < totalMs) return;
-    this.lastProgressBucket = bucket;
-    this.onEmit({
-      kind: "progress",
-      remainingMs: Math.max(0, totalMs - clampedElapsed),
-      elapsedMs: clampedElapsed,
-      progress: Math.min(1, clampedElapsed / totalMs),
-    });
+  reset(): void {
+    if (this.timer.isDestroyed) return;
+    this.servedCount = 0;
+    this.seats = this.createInitialSeats();
+    this.statusText = "点击下方甜品餐盘，优先送给最着急的萌猫！";
+    this.statusTone = "neutral";
+    this.timer.reset();
+  }
+
+  stop(): void {
+    this.timer.stop();
+  }
+
+  destroy(): void {
+    this.timer.destroy();
   }
 }

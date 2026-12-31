@@ -1,4 +1,9 @@
 import type { GameEvent } from "@h5-games/contract";
+import {
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
 
 export type LatteArtPatternId = "heart" | "tulip" | "rosetta";
 export type CoffeeLatteStep = "froth" | "art";
@@ -50,17 +55,9 @@ export const GOLDEN_ZONE_MAX = 85;
 const MAX_SCORE = 2000;
 const TICK_INTERVAL_MS = 40;
 
-function clampScore(value: number): number {
-  return Math.max(0, Math.min(MAX_SCORE, Math.round(value)));
-}
-
 export class CoffeeLatteController {
-  phase: "idle" | "playing" | "ended" = "idle";
   step: CoffeeLatteStep = "froth";
-  score = 0;
-  combo = 0;
   cupsServed = 0;
-  elapsedMs = 0;
   gauge = 18;
   gaugeDir = 1;
   pouring = false;
@@ -69,27 +66,74 @@ export class CoffeeLatteController {
   statusText = "按住或轻点“注入奶泡”，停在 65%–85% 黄金区";
   statusTone: "neutral" | "good" | "bad" = "neutral";
 
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private lastProgressBucket = -1;
+  private readonly timer: DomScoreTimer;
 
   constructor(
-    private readonly durationSec: number,
-    private readonly onEmit: (event: GameEvent) => void,
+    durationSec: number,
+    onEmit: (event: GameEvent) => void,
     private readonly onUi?: () => void,
-  ) {}
+    now: () => number = () => Date.now(),
+  ) {
+    this.timer = createScoreTimer({
+      durationSec,
+      tickIntervalMs: TICK_INTERVAL_MS,
+      progressEmitIntervalMs: 100,
+      maxScore: MAX_SCORE,
+      now,
+      onEmit,
+      onTick: (snap, deltaMs) => {
+        if (snap.phase === "ended") {
+          this.pouring = false;
+        } else if (deltaMs > 0 && this.step === "froth") {
+          const dtSec = deltaMs / 1000;
+          const baseSpeed = 86 + Math.min(44, this.cupsServed * 7);
+          const speed = this.pouring ? baseSpeed * 1.18 : baseSpeed * 0.72;
+          this.gauge += this.gaugeDir * speed * dtSec;
+          if (this.gauge >= 100) {
+            this.gauge = 100;
+            this.gaugeDir = -1;
+          } else if (this.gauge <= 8) {
+            this.gauge = 8;
+            this.gaugeDir = 1;
+          }
+        }
+        this.onUi?.();
+      },
+    });
+  }
+
+  get phase(): ScoreTimerPhase {
+    return this.timer.getSnapshot().phase;
+  }
+
+  get score(): number {
+    return this.timer.getSnapshot().score;
+  }
+
+  set score(value: number) {
+    this.timer.setScore(value);
+  }
+
+  get combo(): number {
+    return this.timer.getSnapshot().combo;
+  }
+
+  set combo(value: number) {
+    this.timer.setScore(this.score, value);
+  }
+
+  get elapsedMs(): number {
+    return this.timer.getSnapshot().elapsedMs;
+  }
 
   get currentPattern(): LatteArtPattern {
     return LATTE_ART_PATTERNS[this.patternIndex % LATTE_ART_PATTERNS.length] ?? LATTE_ART_PATTERNS[0]!;
   }
 
   start(): void {
-    this.stop();
-    this.phase = "playing";
+    if (this.timer.isDestroyed) return;
     this.step = "froth";
-    this.score = 0;
-    this.combo = 0;
     this.cupsServed = 0;
-    this.elapsedMs = 0;
     this.gauge = 18;
     this.gaugeDir = 1;
     this.pouring = false;
@@ -97,15 +141,11 @@ export class CoffeeLatteController {
     this.litPearls = [false, false, false];
     this.statusText = "按住或轻点“注入奶泡”，停在 65%–85% 黄金区";
     this.statusTone = "neutral";
-    this.lastProgressBucket = -1;
-    this.emitProgress();
-    this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.timer = setInterval(() => this.tick(TICK_INTERVAL_MS), TICK_INTERVAL_MS);
-    this.onUi?.();
+    this.timer.start();
   }
 
   startPour(): boolean {
-    if (this.phase !== "playing" || this.step !== "froth") return false;
+    if (!this.timer.expireIfPastDeadline() || this.step !== "froth") return false;
     this.pouring = true;
     this.statusText = "蒸汽打发中…在黄金区 (65%–85%) 松手！";
     this.statusTone = "neutral";
@@ -114,7 +154,7 @@ export class CoffeeLatteController {
   }
 
   releasePour(): boolean {
-    if (this.phase !== "playing" || this.step !== "froth") return false;
+    if (!this.timer.expireIfPastDeadline() || this.step !== "froth") return false;
     const wasPouring = this.pouring;
     this.pouring = false;
     if (!wasPouring) return false;
@@ -122,10 +162,10 @@ export class CoffeeLatteController {
   }
 
   evaluateFrothGauge(): boolean {
-    if (this.phase !== "playing" || this.step !== "froth") return false;
+    if (!this.timer.expireIfPastDeadline() || this.step !== "froth") return false;
     this.pouring = false;
     if (this.gauge >= GOLDEN_ZONE_MIN && this.gauge <= GOLDEN_ZONE_MAX) {
-      const gained = this.addScore(25);
+      const gained = this.timer.addScore(25, undefined, { syncClock: false });
       this.step = "art";
       this.litPearls = [false, false, false];
       this.statusText = `黄金奶泡 +${gained}！点击杯面 3 个拉花光点`;
@@ -134,7 +174,7 @@ export class CoffeeLatteController {
       return true;
     }
 
-    this.combo = 0;
+    this.timer.resetCombo({ emit: true, syncClock: false });
     this.statusText =
       this.gauge < GOLDEN_ZONE_MIN
         ? `奶泡偏薄 (${Math.round(this.gauge)}%)，再瞄准 65%–85%`
@@ -147,7 +187,7 @@ export class CoffeeLatteController {
   }
 
   tapPearl(index: number): boolean {
-    if (this.phase !== "playing" || this.step !== "art") return false;
+    if (!this.timer.expireIfPastDeadline() || this.step !== "art") return false;
     if (index < 0 || index > 2 || this.litPearls[index]) return false;
 
     this.litPearls[index] = true;
@@ -161,10 +201,10 @@ export class CoffeeLatteController {
     }
 
     // Completed all 3 pearls -> serve cup and advance order
-    this.combo += 1;
+    const nextCombo = this.combo + 1;
     this.cupsServed += 1;
-    const bonus = 30 + Math.min(25, this.combo * 5);
-    const gained = this.addScore(bonus);
+    const bonus = 30 + Math.min(25, nextCombo * 5);
+    const gained = this.timer.addScore(bonus, nextCombo, { syncClock: false });
     this.patternIndex = (this.patternIndex + 1) % LATTE_ART_PATTERNS.length;
     this.step = "froth";
     this.gauge = 18;
@@ -178,58 +218,26 @@ export class CoffeeLatteController {
   }
 
   tick(ms: number): void {
-    if (this.phase !== "playing") return;
-    this.elapsedMs += ms;
-    const dtSec = ms / 1000;
-
-    if (this.step === "froth") {
-      const baseSpeed = 86 + Math.min(44, this.cupsServed * 7);
-      const speed = this.pouring ? baseSpeed * 1.18 : baseSpeed * 0.72;
-      this.gauge += this.gaugeDir * speed * dtSec;
-      if (this.gauge >= 100) {
-        this.gauge = 100;
-        this.gaugeDir = -1;
-      } else if (this.gauge <= 8) {
-        this.gauge = 8;
-        this.gaugeDir = 1;
-      }
-    }
-
-    this.emitProgress();
-
-    const totalMs = Math.max(1, Math.round(this.durationSec * 1000));
-    if (this.elapsedMs >= totalMs) {
-      this.phase = "ended";
-      this.pouring = false;
-      this.stop();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: Math.min(totalMs, Math.round(this.elapsedMs)),
-      });
-    }
-    this.onUi?.();
+    this.timer.tick(ms);
   }
 
   pause(): void {
+    if (this.timer.isDestroyed || this.phase !== "playing") return;
     this.pouring = false;
-    this.stop();
+    this.timer.pause();
+    this.onUi?.();
   }
 
   resume(): void {
-    if (this.phase === "playing" && !this.timer) {
-      this.timer = setInterval(() => this.tick(TICK_INTERVAL_MS), TICK_INTERVAL_MS);
-    }
+    if (this.timer.isDestroyed || this.phase !== "paused") return;
+    this.timer.resume();
+    this.onUi?.();
   }
 
   reset(): void {
-    this.stop();
-    this.phase = "idle";
+    if (this.timer.isDestroyed) return;
     this.step = "froth";
-    this.score = 0;
-    this.combo = 0;
     this.cupsServed = 0;
-    this.elapsedMs = 0;
     this.gauge = 18;
     this.gaugeDir = 1;
     this.pouring = false;
@@ -237,37 +245,14 @@ export class CoffeeLatteController {
     this.litPearls = [false, false, false];
     this.statusText = "按住或轻点“注入奶泡”，停在 65%–85% 黄金区";
     this.statusTone = "neutral";
-    this.onUi?.();
+    this.timer.reset();
   }
 
   stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+    this.timer.stop();
   }
 
-  private addScore(points: number): number {
-    const next = clampScore(this.score + points);
-    const delta = next - this.score;
-    this.score = next;
-    if (delta !== 0) {
-      this.onEmit({ kind: "score", score: this.score, delta, combo: this.combo });
-    }
-    return delta;
-  }
-
-  private emitProgress(): void {
-    const totalMs = Math.max(1, Math.round(this.durationSec * 1000));
-    const clampedElapsed = Math.min(totalMs, Math.round(this.elapsedMs));
-    const bucket = Math.floor(clampedElapsed / 100);
-    if (bucket === this.lastProgressBucket && clampedElapsed < totalMs) return;
-    this.lastProgressBucket = bucket;
-    this.onEmit({
-      kind: "progress",
-      remainingMs: Math.max(0, totalMs - clampedElapsed),
-      elapsedMs: clampedElapsed,
-      progress: Math.min(1, clampedElapsed / totalMs),
-    });
+  destroy(): void {
+    this.timer.destroy();
   }
 }

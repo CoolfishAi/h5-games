@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import type { SlidingPuzzleSnapshot } from "./controller.js";
 import type { SlidingPuzzleSkin } from "./manifest.js";
 
@@ -270,9 +271,9 @@ export function createSlidingPuzzleView(
   peekOverlay.addEventListener("click", onPeekClick);
 
   const onGridClick = (ev: MouseEvent): void => {
-    const target = ev.target as HTMLElement | null;
-    const btn = target?.closest<HTMLButtonElement>("button[data-sp-index]");
-    if (!btn) return;
+    if (!(ev.target instanceof Element)) return;
+    const btn = ev.target.closest("button[data-sp-index]");
+    if (!(btn instanceof HTMLButtonElement)) return;
     const idx = Number(btn.dataset.spIndex);
     if (Number.isInteger(idx)) handlers.onSlide(idx);
   };
@@ -385,6 +386,12 @@ export function createSlidingPuzzleView(
   const applySkin = (skin: SlidingPuzzleSkin): void => {
     const prevImg = currentSkin.puzzleImage;
     currentSkin = skin;
+    bindSkinCssVars(root, {
+      themePrimary: skin.themePrimary,
+      accentColor: skin.accentColor,
+      themeBgTop: skin.themeBgTop,
+      themeBgBottom: skin.themeBgBottom,
+    });
     root.style.setProperty("--sp-primary", skin.themePrimary);
     root.style.setProperty("--sp-accent", skin.accentColor);
     root.style.setProperty("--sp-board-bg", skin.boardBg);

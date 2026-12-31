@@ -1,3 +1,9 @@
+import {
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
+
 export type LinkMatchStatus = "idle" | "running" | "paused" | "finished";
 
 export interface CellPos {
@@ -51,6 +57,7 @@ export interface LinkMatchControllerInput {
   readonly clearBonus: number;
   readonly initialGrid?: readonly (readonly (number | null)[])[];
   readonly rng?: () => number;
+  readonly now?: () => number;
   readonly onEvent: (ev: LinkMatchEvent) => void;
 }
 
@@ -293,38 +300,92 @@ function createFreshGrid(rng: () => number): (number | null)[][] {
   return grid;
 }
 
+function mapPhaseToStatus(phase: ScoreTimerPhase): LinkMatchStatus {
+  switch (phase) {
+    case "idle":
+      return "idle";
+    case "playing":
+      return "running";
+    case "paused":
+      return "paused";
+    case "ended":
+      return "finished";
+  }
+}
+
 export function createLinkMatchController(
   input: LinkMatchControllerInput,
 ): LinkMatchController {
   const rng = input.rng ?? Math.random;
-  const durationMs = Math.max(5, input.durationSec) * 1000;
+  const now = input.now ?? (() => Date.now());
 
-  let status: LinkMatchStatus = "idle";
   let grid: (number | null)[][] = input.initialGrid
     ? cloneGrid(input.initialGrid)
     : createFreshGrid(rng);
   let selected: CellPos | null = null;
   let activePath: readonly CellPos[] | null = null;
-  let score = 0;
-  let combo = 0;
   let maxCombo = 0;
   let matches = 0;
   let clears = 0;
   let reshuffles = 0;
-  let elapsedMs = 0;
-  let tickTimer: ReturnType<typeof setInterval> | null = null;
   let pathTimer: ReturnType<typeof setTimeout> | null = null;
-  let destroyed = false;
+  let pathRemainingMs = 0;
+  let pathStartedAt = 0;
 
-  const clearTimers = (): void => {
-    if (tickTimer !== null) {
-      clearInterval(tickTimer);
-      tickTimer = null;
-    }
+  const clearPathTimer = (): void => {
     if (pathTimer !== null) {
       clearTimeout(pathTimer);
       pathTimer = null;
     }
+    pathRemainingMs = 0;
+  };
+
+  const timer: DomScoreTimer = createScoreTimer({
+    durationSec: input.durationSec,
+    minDurationMs: 5000,
+    tickIntervalMs: TICK_INTERVAL_MS,
+    progressEmitIntervalMs: TICK_INTERVAL_MS,
+    maxScore: MAX_SCORE,
+    now,
+    onEmit: (ev) => {
+      if (ev.kind === "progress") {
+        if (ev.elapsedMs > 0) {
+          input.onEvent({ kind: "tick", remainingMs: ev.remainingMs });
+        }
+      } else if (ev.kind === "finish") {
+        selected = null;
+        activePath = null;
+        clearPathTimer();
+        input.onEvent({
+          kind: "finish",
+          score: ev.score,
+          durationMs: ev.durationMs,
+          metrics: { matches, clears, maxCombo, reshuffles },
+        });
+      }
+    },
+    getFinishMetrics: () => ({ matches, clears, maxCombo, reshuffles }),
+  });
+
+  const schedulePathClear = (ms: number): void => {
+    if (pathTimer !== null) {
+      clearTimeout(pathTimer);
+      pathTimer = null;
+    }
+    if (ms <= 0) {
+      pathRemainingMs = 0;
+      activePath = null;
+      return;
+    }
+    pathRemainingMs = ms;
+    pathStartedAt = now();
+    pathTimer = setTimeout(() => {
+      pathTimer = null;
+      pathRemainingMs = 0;
+      if (!timer.syncClock()) return;
+      activePath = null;
+      input.onEvent({ kind: "state" });
+    }, ms);
   };
 
   const ensurePlayableBoard = (): boolean => {
@@ -335,66 +396,50 @@ export function createLinkMatchController(
     return true;
   };
 
-  const startTicker = (): void => {
-    if (tickTimer !== null || destroyed) return;
-    tickTimer = setInterval(() => {
-      if (destroyed || status !== "running") return;
-      elapsedMs += TICK_INTERVAL_MS;
-      const remainingMs = Math.max(0, durationMs - elapsedMs);
-      input.onEvent({ kind: "tick", remainingMs });
-      if (elapsedMs >= durationMs) {
-        status = "finished";
-        selected = null;
-        activePath = null;
-        clearTimers();
-        input.onEvent({
-          kind: "finish",
-          score,
-          durationMs: elapsedMs,
-          metrics: { matches, clears, maxCombo, reshuffles },
-        });
-      }
-    }, TICK_INTERVAL_MS);
-  };
-
   return {
     start(): void {
-      if (destroyed) return;
-      clearTimers();
-      status = "running";
-      score = 0;
-      combo = 0;
+      if (timer.isDestroyed) return;
+      clearPathTimer();
       maxCombo = 0;
       matches = 0;
       clears = 0;
       reshuffles = 0;
-      elapsedMs = 0;
       selected = null;
       activePath = null;
       grid = input.initialGrid
         ? cloneGrid(input.initialGrid)
         : createFreshGrid(rng);
       const didReshuffle = ensurePlayableBoard();
+      timer.start();
       input.onEvent({ kind: "state" });
       if (didReshuffle) {
         input.onEvent({ kind: "reshuffle", reshuffles });
       }
-      startTicker();
     },
     pause(): void {
-      if (status !== "running") return;
-      status = "paused";
-      clearTimers();
+      if (timer.isDestroyed || timer.getSnapshot().phase !== "playing") return;
+      timer.pause();
+      if (timer.getSnapshot().phase !== "paused") return;
+      if (activePath !== null && pathTimer !== null) {
+        pathRemainingMs = Math.max(
+          0,
+          pathRemainingMs - Math.max(0, now() - pathStartedAt),
+        );
+        clearTimeout(pathTimer);
+        pathTimer = null;
+      }
       input.onEvent({ kind: "state" });
     },
     resume(): void {
-      if (status !== "paused" || destroyed) return;
-      status = "running";
+      if (timer.isDestroyed || timer.getSnapshot().phase !== "paused") return;
+      timer.resume();
+      if (activePath !== null) {
+        schedulePathClear(pathRemainingMs);
+      }
       input.onEvent({ kind: "state" });
-      startTicker();
     },
     selectCell(r: number, c: number): boolean {
-      if (destroyed || status !== "running") return false;
+      if (!timer.syncClock()) return false;
       if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) return false;
       if (grid[r]![c] === null) return false;
 
@@ -412,7 +457,7 @@ export function createLinkMatchController(
 
       const path = findLinkPath(grid, selected, { r, c });
       if (!path) {
-        combo = 0;
+        timer.resetCombo({ emit: false, syncClock: false });
         selected = { r, c };
         input.onEvent({ kind: "miss" });
         return true;
@@ -423,10 +468,10 @@ export function createLinkMatchController(
       grid[r]![c] = null;
       selected = null;
       matches += 1;
-      combo += 1;
-      if (combo > maxCombo) maxCombo = combo;
+      const nextCombo = timer.getSnapshot().combo + 1;
+      if (nextCombo > maxCombo) maxCombo = nextCombo;
 
-      const streakBonus = combo >= 2 ? STREAK_BONUS : 0;
+      const streakBonus = nextCombo >= 2 ? STREAK_BONUS : 0;
       let rawGain = input.matchPoints + streakBonus;
       let clearedBoard = false;
 
@@ -437,17 +482,13 @@ export function createLinkMatchController(
         grid = createFreshGrid(rng);
       }
 
-      const prevScore = score;
-      score = Math.min(MAX_SCORE, score + rawGain);
-      const appliedDelta = score - prevScore;
+      const appliedDelta = timer.addScore(rawGain, nextCombo, {
+        syncClock: false,
+      });
+      const snapAfter = timer.getSnapshot();
 
       activePath = path;
-      if (pathTimer !== null) clearTimeout(pathTimer);
-      pathTimer = setTimeout(() => {
-        pathTimer = null;
-        activePath = null;
-        if (!destroyed) input.onEvent({ kind: "state" });
-      }, PATH_FLASH_MS);
+      schedulePathClear(PATH_FLASH_MS);
 
       let didReshuffle = false;
       if (!clearedBoard) {
@@ -458,8 +499,8 @@ export function createLinkMatchController(
         kind: "match",
         path,
         delta: appliedDelta,
-        score,
-        combo,
+        score: snapAfter.score,
+        combo: snapAfter.combo,
         clearedBoard,
       });
       if (didReshuffle) {
@@ -468,41 +509,40 @@ export function createLinkMatchController(
       return true;
     },
     reset(): void {
-      clearTimers();
-      status = "idle";
-      score = 0;
-      combo = 0;
+      if (timer.isDestroyed) return;
+      clearPathTimer();
       maxCombo = 0;
       matches = 0;
       clears = 0;
       reshuffles = 0;
-      elapsedMs = 0;
       selected = null;
       activePath = null;
       grid = input.initialGrid
         ? cloneGrid(input.initialGrid)
         : createFreshGrid(rng);
+      timer.reset();
       input.onEvent({ kind: "state" });
     },
     getSnapshot(): LinkMatchSnapshot {
+      const snap = timer.getSnapshot();
       return {
-        status,
+        status: mapPhaseToStatus(snap.phase),
         grid: cloneGrid(grid),
         selected: selected ? { ...selected } : null,
         activePath: activePath ? [...activePath] : null,
-        score,
-        combo,
+        score: snap.score,
+        combo: snap.combo,
         maxCombo,
         clears,
         reshuffles,
         remainingTiles: countRemaining(grid),
-        remainingMs: Math.max(0, durationMs - elapsedMs),
-        durationMs,
+        remainingMs: snap.remainingMs,
+        durationMs: snap.totalMs,
       };
     },
     destroy(): void {
-      destroyed = true;
-      clearTimers();
+      timer.destroy();
+      clearPathTimer();
     },
   };
 }

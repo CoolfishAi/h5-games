@@ -175,4 +175,91 @@ describe("@h5-games/game-memory-match", () => {
       vi.useRealTimers();
     }
   });
+
+  it("enforces wall-clock deadline under delayed callbacks, excludes paused time, rejects post-deadline flips, and stays terminal when destroyed while paused", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 50_000;
+      const events: GameEvent[] = [];
+      const controller = createMemoryMatchController({
+        durationSec: 10,
+        pairPoints: 20,
+        clearBonus: 40,
+        peekMs: 600,
+        now: () => wallMs,
+        onEmit: (ev) => events.push(ev),
+      });
+
+      controller.start();
+      // Finish opening peek
+      wallMs += 600;
+      vi.advanceTimersByTime(600);
+      expect(controller.getSnapshot().peeking).toBe(false);
+
+      // Delayed callback: 2400ms wall time elapses before a single 100ms timer fires
+      wallMs += 2400;
+      vi.advanceTimersByTime(100);
+      expect(controller.getSnapshot().remainingMs).toBe(7000);
+
+      // Pause excludes paused wall time and rejects flips
+      controller.pause();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(1000);
+      expect(controller.flipCard(0)).toBe(false);
+      expect(controller.getSnapshot().remainingMs).toBe(7000);
+
+      // Resume and match one pair
+      controller.resume();
+      wallMs += 2000;
+      const cards = controller.getSnapshot().cards;
+      const pairIdx = cards.findIndex((c, i) => i !== 0 && c.pairId === cards[0]!.pairId);
+      expect(controller.flipCard(0)).toBe(true);
+      expect(controller.flipCard(pairIdx)).toBe(true);
+      vi.advanceTimersByTime(100);
+      expect(controller.getSnapshot().remainingMs).toBe(5000);
+      expect(controller.getSnapshot().score).toBe(20);
+
+      // Wall clock crosses deadline before interval ticks: flip expires round with 0 extra points
+      const scoreBeforeDeadline = controller.getSnapshot().score;
+      const nextCardIdx = controller
+        .getSnapshot()
+        .cards.findIndex((c) => !c.matched);
+      wallMs += 6000;
+      expect(controller.flipCard(nextCardIdx)).toBe(false);
+      expect(controller.getSnapshot().status).toBe("finished");
+      expect(controller.getSnapshot().score).toBe(scoreBeforeDeadline);
+      expect(events.some((e) => e.kind === "finish")).toBe(true);
+      controller.destroy();
+
+      // Destroy while paused with pending peekTimer prevents resurrection on resume()
+      const events2: GameEvent[] = [];
+      let stateCount2 = 0;
+      const ctrl2 = createMemoryMatchController({
+        durationSec: 10,
+        pairPoints: 20,
+        clearBonus: 40,
+        peekMs: 1200,
+        now: () => wallMs,
+        onEmit: (ev) => events2.push(ev),
+        onStateChange: () => {
+          stateCount2 += 1;
+        },
+      });
+      ctrl2.start();
+      wallMs += 300;
+      vi.advanceTimersByTime(300);
+      ctrl2.pause();
+      ctrl2.destroy();
+      const eventsAfterDestroy = events2.length;
+      const statesAfterDestroy = stateCount2;
+      ctrl2.resume();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(5000);
+      expect(ctrl2.flipCard(0)).toBe(false);
+      expect(events2.length).toBe(eventsAfterDestroy);
+      expect(stateCount2).toBe(statesAfterDestroy);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -1,4 +1,9 @@
 import type { GameEvent } from "@h5-games/contract";
+import {
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
 
 export interface NumberSprintState {
   readonly status: "idle" | "running" | "paused" | "finished";
@@ -21,8 +26,24 @@ export interface NumberSprintState {
 
 const MAX_SCORE = 2000;
 const TICK_MS = 100;
+const MIN_DURATION_MS = 5000;
 const WRONG_TTL_MS = 320;
 const FEEDBACK_TTL_MS = 550;
+
+function mapTimerPhaseToStatus(
+  phase: ScoreTimerPhase,
+): NumberSprintState["status"] {
+  if (phase === "idle") {
+    return "idle";
+  }
+  if (phase === "paused") {
+    return "paused";
+  }
+  if (phase === "ended") {
+    return "finished";
+  }
+  return "running";
+}
 
 export interface NumberSprintControllerOptions {
   readonly durationSec?: number;
@@ -30,6 +51,7 @@ export interface NumberSprintControllerOptions {
   readonly clearBonus?: number;
   readonly wrongPenalty?: number;
   readonly rng?: () => number;
+  readonly now?: () => number;
   readonly onEmit: (event: GameEvent) => void;
   readonly onStateChange?: (state: NumberSprintState) => void;
 }
@@ -57,19 +79,14 @@ function buildShuffledGrid(size: number, rng: () => number): number[] {
 }
 
 export class NumberSprintController {
-  private readonly totalDurationMs: number;
   private readonly tapPoints: number;
   private readonly clearBonus: number;
   private readonly wrongPenalty: number;
   private readonly rng: () => number;
-  private readonly onEmit: (event: GameEvent) => void;
   private readonly onStateChange: ((state: NumberSprintState) => void) | undefined;
+  private readonly timer: DomScoreTimer;
 
-  private status: NumberSprintState["status"] = "idle";
-  private score = 0;
-  private combo = 0;
   private maxCombo = 0;
-  private elapsedMs = 0;
   private boardNumber = 1;
   private gridSize = 3;
   private expectedNumber = 1;
@@ -80,29 +97,62 @@ export class NumberSprintController {
   private wrongTtlMs = 0;
   private feedback: NumberSprintState["feedback"] = null;
   private feedbackTtlMs = 0;
-  private tickTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(options: NumberSprintControllerOptions) {
-    this.totalDurationMs = Math.max(
-      5000,
-      Math.round((options.durationSec ?? 30) * 1000),
-    );
     this.tapPoints = options.tapPoints ?? 10;
     this.clearBonus = options.clearBonus ?? 35;
     this.wrongPenalty = options.wrongPenalty ?? 5;
     this.rng = options.rng ?? Math.random;
-    this.onEmit = options.onEmit;
     this.onStateChange = options.onStateChange;
+    this.timer = createScoreTimer({
+      durationSec: options.durationSec ?? 30,
+      minDurationMs: MIN_DURATION_MS,
+      tickIntervalMs: TICK_MS,
+      progressEmitIntervalMs: TICK_MS,
+      maxScore: MAX_SCORE,
+      ...(options.now ? { now: options.now } : {}),
+      onEmit: options.onEmit,
+      onTick: (snap, deltaMs) => {
+        if (deltaMs > 0) {
+          if (this.wrongTtlMs > 0) {
+            this.wrongTtlMs -= deltaMs;
+            if (this.wrongTtlMs <= 0) {
+              this.wrongCellValue = null;
+              this.wrongTtlMs = 0;
+            }
+          }
+          if (this.feedbackTtlMs > 0) {
+            this.feedbackTtlMs -= deltaMs;
+            if (this.feedbackTtlMs <= 0) {
+              this.feedback = null;
+              this.feedbackTtlMs = 0;
+            }
+          }
+        }
+        if (snap.phase === "ended") {
+          this.wrongCellValue = null;
+          this.wrongTtlMs = 0;
+        }
+        this.notify();
+      },
+      getFinishMetrics: () => ({
+        clearedBoards: this.clearedBoards,
+        wrongTaps: this.wrongTaps,
+        maxCombo: this.maxCombo,
+        finalGridSize: this.gridSize,
+      }),
+    });
     this.dealBoard(1);
   }
 
   getState(): NumberSprintState {
+    const snap = this.timer.getSnapshot();
     return {
-      status: this.status,
-      score: this.score,
-      combo: this.combo,
+      status: mapTimerPhaseToStatus(snap.phase),
+      score: snap.score,
+      combo: snap.combo,
       maxCombo: this.maxCombo,
-      remainingMs: Math.max(0, this.totalDurationMs - this.elapsedMs),
+      remainingMs: snap.remainingMs,
       boardNumber: this.boardNumber,
       gridSize: this.gridSize,
       expectedNumber: this.expectedNumber,
@@ -115,12 +165,10 @@ export class NumberSprintController {
   }
 
   start(): void {
-    this.clearTimer();
-    this.status = "running";
-    this.score = 0;
-    this.combo = 0;
+    if (this.timer.isDestroyed) {
+      return;
+    }
     this.maxCombo = 0;
-    this.elapsedMs = 0;
     this.clearedBoards = 0;
     this.wrongTaps = 0;
     this.wrongCellValue = null;
@@ -128,32 +176,36 @@ export class NumberSprintController {
     this.feedback = null;
     this.feedbackTtlMs = 0;
     this.dealBoard(1);
-    this.emitProgress();
-    this.notify();
-    this.tickTimer = setInterval(() => this.step(TICK_MS), TICK_MS);
+    this.timer.start();
   }
 
   pause(): void {
-    if (this.status === "running") {
-      this.status = "paused";
+    if (this.timer.isDestroyed) {
+      return;
+    }
+    const before = this.timer.getSnapshot().phase;
+    this.timer.pause();
+    if (this.timer.getSnapshot().phase !== before) {
       this.notify();
     }
   }
 
   resume(): void {
-    if (this.status === "paused") {
-      this.status = "running";
+    if (this.timer.isDestroyed) {
+      return;
+    }
+    const before = this.timer.getSnapshot().phase;
+    this.timer.resume();
+    if (this.timer.getSnapshot().phase !== before) {
       this.notify();
     }
   }
 
   reset(): void {
-    this.clearTimer();
-    this.status = "idle";
-    this.score = 0;
-    this.combo = 0;
+    if (this.timer.isDestroyed) {
+      return;
+    }
     this.maxCombo = 0;
-    this.elapsedMs = 0;
     this.clearedBoards = 0;
     this.wrongTaps = 0;
     this.wrongCellValue = null;
@@ -161,27 +213,26 @@ export class NumberSprintController {
     this.feedback = null;
     this.feedbackTtlMs = 0;
     this.dealBoard(1);
-    this.notify();
+    this.timer.reset();
   }
 
   destroy(): void {
-    this.clearTimer();
+    this.timer.destroy();
   }
 
   tapNumber(value: number): number {
-    if (this.status !== "running") {
+    if (!this.timer.syncClock()) {
       return 0;
     }
     if (value < this.expectedNumber) {
       return 0;
     }
 
-    const prevScore = this.score;
     const maxNumber = this.gridSize * this.gridSize;
 
     if (value === this.expectedNumber) {
-      this.combo += 1;
-      this.maxCombo = Math.max(this.maxCombo, this.combo);
+      const nextCombo = this.timer.getSnapshot().combo + 1;
+      this.maxCombo = Math.max(this.maxCombo, nextCombo);
       this.wrongCellValue = null;
       this.wrongTtlMs = 0;
 
@@ -189,8 +240,6 @@ export class NumberSprintController {
       const rawDelta = cleared
         ? this.tapPoints + this.clearBonus
         : this.tapPoints;
-      this.score = Math.max(0, Math.min(MAX_SCORE, prevScore + rawDelta));
-      const appliedDelta = this.score - prevScore;
 
       if (cleared) {
         this.clearedBoards += 1;
@@ -209,23 +258,15 @@ export class NumberSprintController {
         this.feedbackTtlMs = 300;
       }
 
-      this.onEmit({
-        kind: "score",
-        score: this.score,
-        delta: appliedDelta,
-        combo: this.combo,
-      });
+      this.timer.addScore(rawDelta, nextCombo, { syncClock: false });
       this.notify();
       return rawDelta;
     }
 
-    this.combo = 0;
     this.wrongTaps += 1;
     this.wrongCellValue = value;
     this.wrongTtlMs = WRONG_TTL_MS;
     const rawDelta = -this.wrongPenalty;
-    this.score = Math.max(0, Math.min(MAX_SCORE, prevScore + rawDelta));
-    const appliedDelta = this.score - prevScore;
     this.feedback = {
       kind: "wrong",
       text:
@@ -235,12 +276,7 @@ export class NumberSprintController {
     };
     this.feedbackTtlMs = FEEDBACK_TTL_MS;
 
-    this.onEmit({
-      kind: "score",
-      score: this.score,
-      delta: appliedDelta,
-      combo: this.combo,
-    });
+    this.timer.addScore(rawDelta, 0, { syncClock: false });
     this.notify();
     return rawDelta;
   }
@@ -250,68 +286,6 @@ export class NumberSprintController {
     this.gridSize = gridSizeForBoard(boardNumber);
     this.expectedNumber = 1;
     this.cells = buildShuffledGrid(this.gridSize, this.rng);
-  }
-
-  private step(dtMs: number): void {
-    if (this.status !== "running") {
-      return;
-    }
-    this.elapsedMs = Math.min(this.totalDurationMs, this.elapsedMs + dtMs);
-
-    if (this.wrongTtlMs > 0) {
-      this.wrongTtlMs -= dtMs;
-      if (this.wrongTtlMs <= 0) {
-        this.wrongCellValue = null;
-        this.wrongTtlMs = 0;
-      }
-    }
-    if (this.feedbackTtlMs > 0) {
-      this.feedbackTtlMs -= dtMs;
-      if (this.feedbackTtlMs <= 0) {
-        this.feedback = null;
-        this.feedbackTtlMs = 0;
-      }
-    }
-
-    this.emitProgress();
-
-    if (this.elapsedMs >= this.totalDurationMs) {
-      this.clearTimer();
-      this.status = "finished";
-      this.wrongCellValue = null;
-      this.notify();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: this.elapsedMs,
-        metrics: {
-          clearedBoards: this.clearedBoards,
-          wrongTaps: this.wrongTaps,
-          maxCombo: this.maxCombo,
-          finalGridSize: this.gridSize,
-        },
-      });
-      return;
-    }
-
-    this.notify();
-  }
-
-  private emitProgress(): void {
-    const remainingMs = Math.max(0, this.totalDurationMs - this.elapsedMs);
-    this.onEmit({
-      kind: "progress",
-      remainingMs,
-      elapsedMs: this.elapsedMs,
-      progress: Math.min(1, this.elapsedMs / this.totalDurationMs),
-    });
-  }
-
-  private clearTimer(): void {
-    if (this.tickTimer !== null) {
-      clearInterval(this.tickTimer);
-      this.tickTimer = null;
-    }
   }
 
   private notify(): void {

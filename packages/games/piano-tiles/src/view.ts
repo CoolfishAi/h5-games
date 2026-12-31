@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import type { PianoTilesState } from "./controller.js";
 import type { PianoTilesSkinConfig } from "./manifest.js";
 
@@ -108,9 +109,13 @@ export interface PianoTilesView {
 
 function isEditableTarget(target: unknown): boolean {
   if (!target || typeof target !== "object") return false;
-  const el = target as { tagName?: string; isContentEditable?: boolean };
-  if (el.isContentEditable) return true;
-  const tag = (el.tagName ?? "").toUpperCase();
+  if ("isContentEditable" in target && target.isContentEditable === true) {
+    return true;
+  }
+  const tag =
+    "tagName" in target && typeof target.tagName === "string"
+      ? target.tagName.toUpperCase()
+      : "";
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 }
 
@@ -125,9 +130,6 @@ export function createPianoTilesView(options: {
   const win = doc.defaultView;
   let skin = options.initialSkin;
   let state = options.initialState;
-  let wrongFlashLane: number | null = null;
-  let wrongFlashTimer: ReturnType<typeof setTimeout> | null = null;
-  let lastFeedbackSeq = 0;
 
   const stage = doc.createElement("div");
   stage.className = "pt-stage";
@@ -206,6 +208,12 @@ export function createPianoTilesView(options: {
   options.container.appendChild(stage);
 
   const paint = (): void => {
+    bindSkinCssVars(stage, {
+      themePrimary: skin.themePrimary,
+      accentColor: skin.accentColor,
+      themeBgTop: skin.themeBgTop,
+      themeBgBottom: skin.themeBgBottom,
+    });
     const hasBg = skin.bgImage.trim().length > 0;
     stage.style.background = hasBg
       ? "transparent"
@@ -215,25 +223,12 @@ export function createPianoTilesView(options: {
     stage.style.setProperty("--pt-tile", skin.tileColor);
     stage.style.setProperty("--pt-wrong", skin.wrongFlashColor);
 
-    if (
-      state.lastFeedback &&
-      state.lastFeedback.seq !== lastFeedbackSeq
-    ) {
-      lastFeedbackSeq = state.lastFeedback.seq;
-      if (state.lastFeedback.kind === "wrong") {
-        wrongFlashLane = state.lastFeedback.lane;
-        if (wrongFlashTimer !== null) clearTimeout(wrongFlashTimer);
-        wrongFlashTimer = setTimeout(() => {
-          wrongFlashLane = null;
-          wrongFlashTimer = null;
-          paintCells();
-        }, 220);
-      }
-    }
     paintCells();
   };
 
   const paintCells = (): void => {
+    const wrongFlashLane =
+      state.lastFeedback?.kind === "wrong" ? state.lastFeedback.lane : null;
     for (let r = 0; r < 5; r += 1) {
       const targetLane = state.rows[r];
       const rowCells = cellGrid[r]!;
@@ -275,10 +270,6 @@ export function createPianoTilesView(options: {
       paint();
     },
     destroy(): void {
-      if (wrongFlashTimer !== null) {
-        clearTimeout(wrongFlashTimer);
-        wrongFlashTimer = null;
-      }
       for (const off of cleanupListeners) {
         off();
       }

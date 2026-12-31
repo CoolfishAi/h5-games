@@ -258,4 +258,123 @@ describe("@h5-games/game-link-match", () => {
       }),
     ).toBe(true);
   });
+
+  it("enforces wall-clock deadline under delayed callbacks, excludes paused time, rejects post-deadline moves, and stays terminal when destroyed while paused", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 50_000;
+      const events: string[] = [];
+      const controller = createLinkMatchController({
+        durationSec: 10,
+        matchPoints: 15,
+        clearBonus: 60,
+        rng: seededRng(11),
+        now: () => wallMs,
+        onEvent: (ev) => {
+          events.push(ev.kind);
+        },
+      });
+
+      const findPair = () => {
+        const g = controller.getSnapshot().grid;
+        for (let r1 = 0; r1 < 6; r1 += 1) {
+          for (let c1 = 0; c1 < 6; c1 += 1) {
+            if (g[r1]![c1] === null) continue;
+            for (let r2 = r1; r2 < 6; r2 += 1) {
+              for (let c2 = r2 === r1 ? c1 + 1 : 0; c2 < 6; c2 += 1) {
+                if (g[r2]![c2] !== g[r1]![c1]) continue;
+                if (findLinkPath(g, { r: r1, c: c1 }, { r: r2, c: c2 })) {
+                  return [
+                    { r: r1, c: c1 },
+                    { r: r2, c: c2 },
+                  ] as const;
+                }
+              }
+            }
+          }
+        }
+        return null;
+      };
+
+      controller.start();
+      // Delayed callback: 3000ms wall time elapses before a single 100ms interval tick
+      wallMs += 3000;
+      vi.advanceTimersByTime(100);
+      expect(controller.getSnapshot().remainingMs).toBe(7000);
+
+      // Make one match so activePath + pathTimer are active, then pause immediately
+      const firstPair = findPair()!;
+      expect(controller.selectCell(firstPair[0].r, firstPair[0].c)).toBe(true);
+      expect(controller.selectCell(firstPair[1].r, firstPair[1].c)).toBe(true);
+      expect(controller.getSnapshot().score).toBe(15);
+      expect(controller.getSnapshot().activePath).not.toBeNull();
+
+      wallMs += 100;
+      controller.pause();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(1000);
+      // Paused time excluded, activePath preserved until resume, input rejected
+      expect(controller.getSnapshot().remainingMs).toBe(6900);
+      expect(controller.getSnapshot().activePath).not.toBeNull();
+      const pairWhilePaused = findPair()!;
+      expect(controller.selectCell(pairWhilePaused[0].r, pairWhilePaused[0].c)).toBe(false);
+
+      // Resume finishes remaining path flash and resumes countdown
+      controller.resume();
+      wallMs += 1900;
+      vi.advanceTimersByTime(200);
+      expect(controller.getSnapshot().activePath).toBeNull();
+      expect(controller.getSnapshot().remainingMs).toBe(5000);
+
+      // Wall clock crosses deadline before interval ticks: move expires round with 0 extra points
+      const scoreBeforeDeadline = controller.getSnapshot().score;
+      const latePair = findPair()!;
+      wallMs += 6000;
+      expect(controller.selectCell(latePair[0].r, latePair[0].c)).toBe(false);
+      expect(controller.getSnapshot().status).toBe("finished");
+      expect(controller.getSnapshot().score).toBe(scoreBeforeDeadline);
+      expect(events).toContain("finish");
+      controller.destroy();
+
+      // Destroy while paused prevents timer & pathTimer resurrection on resume()
+      const events2: string[] = [];
+      const ctrl2 = createLinkMatchController({
+        durationSec: 10,
+        matchPoints: 15,
+        clearBonus: 60,
+        rng: seededRng(11),
+        now: () => wallMs,
+        onEvent: (ev) => events2.push(ev.kind),
+      });
+      ctrl2.start();
+      const p2 = (() => {
+        const g = ctrl2.getSnapshot().grid;
+        for (let r1 = 0; r1 < 6; r1 += 1) {
+          for (let c1 = 0; c1 < 6; c1 += 1) {
+            if (g[r1]![c1] === null) continue;
+            for (let r2 = r1; r2 < 6; r2 += 1) {
+              for (let c2 = r2 === r1 ? c1 + 1 : 0; c2 < 6; c2 += 1) {
+                if (g[r2]![c2] === g[r1]![c1] && findLinkPath(g, { r: r1, c: c1 }, { r: r2, c: c2 })) {
+                  return [{ r: r1, c: c1 }, { r: r2, c: c2 }] as const;
+                }
+              }
+            }
+          }
+        }
+        return null;
+      })()!;
+      ctrl2.selectCell(p2[0].r, p2[0].c);
+      ctrl2.selectCell(p2[1].r, p2[1].c);
+      ctrl2.pause();
+      ctrl2.destroy();
+      const countAfterDestroy = events2.length;
+      ctrl2.resume();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(2000);
+      expect(ctrl2.selectCell(0, 0)).toBe(false);
+      expect(events2.length).toBe(countAfterDestroy);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

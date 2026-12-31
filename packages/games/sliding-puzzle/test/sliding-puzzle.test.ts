@@ -138,4 +138,81 @@ describe("@h5-games/game-sliding-puzzle", () => {
     controller.destroy();
     vi.useRealTimers();
   });
+
+  it("enforces wall-clock deadline under delayed callbacks, excludes pause, rejects post-deadline slides with 0 extra points, and blocks destroy-while-paused resurrection", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 70_000;
+      const events: { kind: string; score?: number }[] = [];
+      const controller = createSlidingPuzzleController({
+        durationSec: 10,
+        clearPoints: 80,
+        shuffleSteps: 8,
+        boardFactory: () => [1, 2, 3, 4, 5, 6, 7, 0, 8],
+        now: () => wallMs,
+        onEvent: (ev) => {
+          events.push({
+            kind: ev.kind,
+            score: "score" in ev ? ev.score : undefined,
+          });
+        },
+      });
+
+      controller.start();
+      for (let i = 0; i < 4; i += 1) {
+        wallMs += 500;
+        vi.advanceTimersByTime(100);
+      }
+      expect(controller.getSnapshot().remainingMs).toBe(8000);
+
+      controller.pause();
+      wallMs += 15_000;
+      vi.advanceTimersByTime(500);
+      expect(controller.getSnapshot().status).toBe("paused");
+      expect(controller.slideTile(8)).toBe(false);
+      expect(controller.getSnapshot().remainingMs).toBe(8000);
+
+      controller.resume();
+      expect(controller.slideTile(8)).toBe(true);
+      const scoreBeforeDeadline = controller.getSnapshot().score;
+      expect(scoreBeforeDeadline).toBe(85);
+      expect(controller.getSnapshot().clearFlash).toBe(true);
+
+      // clearFlash TTL expires cleanly via onTick(deltaMs)
+      wallMs += 500;
+      vi.advanceTimersByTime(100);
+      expect(controller.getSnapshot().clearFlash).toBe(false);
+
+      // Post-deadline slide expires immediately with 0 extra points
+      wallMs += 8_000;
+      expect(controller.slideTile(8)).toBe(false);
+      expect(controller.getSnapshot().status).toBe("finished");
+      expect(controller.getSnapshot().score).toBe(scoreBeforeDeadline);
+      expect(events.filter((e) => e.kind === "finish")).toHaveLength(1);
+
+      // Destroy while paused prevents timer resurrection on resume()
+      const events2: string[] = [];
+      const ctrl2 = createSlidingPuzzleController({
+        durationSec: 10,
+        clearPoints: 80,
+        shuffleSteps: 8,
+        boardFactory: () => [1, 2, 3, 4, 5, 6, 7, 0, 8],
+        now: () => wallMs,
+        onEvent: (ev) => events2.push(ev.kind),
+      });
+      ctrl2.start();
+      wallMs += 500;
+      vi.advanceTimersByTime(100);
+      ctrl2.pause();
+      ctrl2.destroy();
+      const eventCountAfterDestroy = events2.length;
+      ctrl2.resume();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(500);
+      expect(events2.length).toBe(eventCountAfterDestroy);
+      expect(ctrl2.slideTile(8)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -1,4 +1,9 @@
 import type { GameEvent } from "@h5-games/contract";
+import {
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
 
 export type CardSuit = "spade" | "heart" | "diamond" | "club";
 export type GuessDirection = "higher" | "lower";
@@ -53,8 +58,22 @@ export interface LuckyGuessControllerOptions {
   readonly tiePoints?: number;
   readonly missPenalty?: number;
   readonly rng?: () => number;
+  readonly now?: () => number;
   readonly onEmit: (event: GameEvent) => void;
   readonly onStateChange?: (state: LuckyGuessState) => void;
+}
+
+function mapPhaseToStatus(phase: ScoreTimerPhase): LuckyGuessState["status"] {
+  switch (phase) {
+    case "idle":
+      return "idle";
+    case "playing":
+      return "running";
+    case "paused":
+      return "paused";
+    case "ended":
+      return "finished";
+  }
 }
 
 export function drawCard(rng: () => number, forcedRank?: number): PlayingCard {
@@ -73,53 +92,75 @@ export function drawCard(rng: () => number, forcedRank?: number): PlayingCard {
 }
 
 export class LuckyGuessController {
-  private readonly totalDurationMs: number;
   private readonly winPoints: number;
   private readonly tiePoints: number;
   private readonly missPenalty: number;
   private readonly rng: () => number;
-  private readonly onEmit: (event: GameEvent) => void;
   private readonly onStateChange: ((state: LuckyGuessState) => void) | undefined;
+  private readonly timer: DomScoreTimer;
 
-  private status: LuckyGuessState["status"] = "idle";
-  private score = 0;
-  private combo = 0;
   private maxCombo = 0;
   private wins = 0;
   private ties = 0;
   private misses = 0;
-  private elapsedMs = 0;
   private currentCard: PlayingCard;
   private nextCardOverride: PlayingCard | null = null;
   private revealedCard: PlayingCard | null = null;
   private revealRemainingMs = 0;
   private feedback: LuckyGuessState["feedback"] = null;
-  private tickTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(options: LuckyGuessControllerOptions) {
-    this.totalDurationMs = Math.max(
-      5000,
-      Math.round((options.durationSec ?? 30) * 1000),
-    );
     this.winPoints = options.winPoints ?? 20;
     this.tiePoints = options.tiePoints ?? 10;
     this.missPenalty = options.missPenalty ?? 5;
     this.rng = options.rng ?? Math.random;
-    this.onEmit = options.onEmit;
     this.onStateChange = options.onStateChange;
     this.currentCard = drawCard(this.rng);
+    this.timer = createScoreTimer({
+      durationSec: options.durationSec ?? 30,
+      minDurationMs: 5000,
+      tickIntervalMs: TICK_MS,
+      progressEmitIntervalMs: TICK_MS,
+      maxScore: MAX_SCORE,
+      ...(options.now ? { now: options.now } : {}),
+      onEmit: options.onEmit,
+      getFinishMetrics: () => ({
+        wins: this.wins,
+        ties: this.ties,
+        misses: this.misses,
+        maxCombo: this.maxCombo,
+      }),
+      onTick: (snap, deltaMs) => {
+        if (deltaMs > 0 && this.revealRemainingMs > 0) {
+          this.revealRemainingMs -= deltaMs;
+          if (this.revealRemainingMs <= 0) {
+            this.revealRemainingMs = 0;
+            if (this.revealedCard) {
+              this.currentCard = this.revealedCard;
+              this.revealedCard = null;
+            }
+            this.feedback = null;
+          }
+        }
+        if (snap.phase === "ended") {
+          this.revealRemainingMs = 0;
+        }
+        this.notify();
+      },
+    });
   }
 
   getState(): LuckyGuessState {
+    const snap = this.timer.getSnapshot();
     return {
-      status: this.status,
-      score: this.score,
-      combo: this.combo,
+      status: mapPhaseToStatus(snap.phase),
+      score: snap.score,
+      combo: snap.combo,
       maxCombo: this.maxCombo,
       wins: this.wins,
       ties: this.ties,
       misses: this.misses,
-      remainingMs: Math.max(0, this.totalDurationMs - this.elapsedMs),
+      remainingMs: snap.remainingMs,
       currentCard: this.currentCard,
       revealedCard: this.revealedCard,
       isRevealing: this.revealRemainingMs > 0,
@@ -128,59 +169,57 @@ export class LuckyGuessController {
   }
 
   start(): void {
-    this.clearTimer();
-    this.status = "running";
-    this.score = 0;
-    this.combo = 0;
+    if (this.timer.isDestroyed) {
+      return;
+    }
     this.maxCombo = 0;
     this.wins = 0;
     this.ties = 0;
     this.misses = 0;
-    this.elapsedMs = 0;
     this.currentCard = drawCard(this.rng);
     this.nextCardOverride = null;
     this.revealedCard = null;
     this.revealRemainingMs = 0;
     this.feedback = null;
-    this.emitProgress();
-    this.notify();
-    this.tickTimer = setInterval(() => this.step(TICK_MS), TICK_MS);
+    this.timer.start();
   }
 
   pause(): void {
-    if (this.status === "running") {
-      this.status = "paused";
+    if (this.timer.isDestroyed || this.timer.getSnapshot().phase !== "playing") {
+      return;
+    }
+    this.timer.pause();
+    if (this.timer.getSnapshot().phase === "paused") {
       this.notify();
     }
   }
 
   resume(): void {
-    if (this.status === "paused") {
-      this.status = "running";
-      this.notify();
+    if (this.timer.isDestroyed || this.timer.getSnapshot().phase !== "paused") {
+      return;
     }
+    this.timer.resume();
+    this.notify();
   }
 
   reset(): void {
-    this.clearTimer();
-    this.status = "idle";
-    this.score = 0;
-    this.combo = 0;
+    if (this.timer.isDestroyed) {
+      return;
+    }
     this.maxCombo = 0;
     this.wins = 0;
     this.ties = 0;
     this.misses = 0;
-    this.elapsedMs = 0;
     this.currentCard = drawCard(this.rng);
     this.nextCardOverride = null;
     this.revealedCard = null;
     this.revealRemainingMs = 0;
     this.feedback = null;
-    this.notify();
+    this.timer.reset();
   }
 
   destroy(): void {
-    this.clearTimer();
+    this.timer.destroy();
   }
 
   forceCardsForTest(currentRank: number, nextRank: number): void {
@@ -192,7 +231,7 @@ export class LuckyGuessController {
   }
 
   guess(direction: GuessDirection): number {
-    if (this.status !== "running" || this.revealRemainingMs > 0) {
+    if (!this.timer.syncClock() || this.revealRemainingMs > 0) {
       return 0;
     }
 
@@ -201,7 +240,8 @@ export class LuckyGuessController {
     this.revealedCard = nextCard;
     this.revealRemainingMs = REVEAL_MS;
 
-    const prevScore = this.score;
+    const currentCombo = this.timer.getSnapshot().combo;
+    let nextCombo = currentCombo;
     let rawDelta = 0;
 
     if (nextCard.rank === this.currentCard.rank) {
@@ -216,10 +256,10 @@ export class LuckyGuessController {
         (direction === "higher" && nextCard.rank > this.currentCard.rank) ||
         (direction === "lower" && nextCard.rank < this.currentCard.rank);
       if (won) {
-        this.combo += 1;
+        nextCombo = currentCombo + 1;
         this.wins += 1;
-        this.maxCombo = Math.max(this.maxCombo, this.combo);
-        const streakBonus = this.combo % 3 === 0 ? 5 : 0;
+        this.maxCombo = Math.max(this.maxCombo, nextCombo);
+        const streakBonus = nextCombo % 3 === 0 ? 5 : 0;
         rawDelta = this.winPoints + streakBonus;
         this.feedback = {
           kind: "win",
@@ -229,7 +269,7 @@ export class LuckyGuessController {
               : `猜对了! +${rawDelta}`,
         };
       } else {
-        this.combo = 0;
+        nextCombo = 0;
         this.misses += 1;
         rawDelta = -this.missPenalty;
         this.feedback = {
@@ -242,75 +282,9 @@ export class LuckyGuessController {
       }
     }
 
-    this.score = Math.max(0, Math.min(MAX_SCORE, prevScore + rawDelta));
-    const appliedDelta = this.score - prevScore;
-    this.onEmit({
-      kind: "score",
-      score: this.score,
-      delta: appliedDelta,
-      combo: this.combo,
-    });
+    this.timer.addScore(rawDelta, nextCombo, { syncClock: false });
     this.notify();
     return rawDelta;
-  }
-
-  private step(dtMs: number): void {
-    if (this.status !== "running") {
-      return;
-    }
-    this.elapsedMs = Math.min(this.totalDurationMs, this.elapsedMs + dtMs);
-
-    if (this.revealRemainingMs > 0) {
-      this.revealRemainingMs -= dtMs;
-      if (this.revealRemainingMs <= 0) {
-        this.revealRemainingMs = 0;
-        if (this.revealedCard) {
-          this.currentCard = this.revealedCard;
-          this.revealedCard = null;
-        }
-        this.feedback = null;
-      }
-    }
-
-    this.emitProgress();
-
-    if (this.elapsedMs >= this.totalDurationMs) {
-      this.clearTimer();
-      this.status = "finished";
-      this.revealRemainingMs = 0;
-      this.notify();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: this.elapsedMs,
-        metrics: {
-          wins: this.wins,
-          ties: this.ties,
-          misses: this.misses,
-          maxCombo: this.maxCombo,
-        },
-      });
-      return;
-    }
-
-    this.notify();
-  }
-
-  private emitProgress(): void {
-    const remainingMs = Math.max(0, this.totalDurationMs - this.elapsedMs);
-    this.onEmit({
-      kind: "progress",
-      remainingMs,
-      elapsedMs: this.elapsedMs,
-      progress: Math.min(1, this.elapsedMs / this.totalDurationMs),
-    });
-  }
-
-  private clearTimer(): void {
-    if (this.tickTimer !== null) {
-      clearInterval(this.tickTimer);
-      this.tickTimer = null;
-    }
   }
 
   private notify(): void {

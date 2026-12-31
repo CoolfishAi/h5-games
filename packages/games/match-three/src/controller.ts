@@ -1,4 +1,9 @@
 import type { GameEvent } from "@h5-games/contract";
+import {
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
 
 const MAX_PLAUSIBLE_SCORE = 2000;
 const TICK_MS = 100;
@@ -126,122 +131,123 @@ export interface MatchThreeControllerOptions {
   readonly durationSec?: number;
   readonly gridSize?: number;
   readonly matchPoints?: number;
+  readonly now?: () => number;
   readonly onEmit: (event: GameEvent) => void;
   readonly onStateChange?: (state: MatchThreeState) => void;
 }
 
+function mapPhaseToKind(phase: ScoreTimerPhase): MatchThreeState["kind"] {
+  switch (phase) {
+    case "idle":
+      return "idle";
+    case "playing":
+    case "paused":
+      return "running";
+    case "ended":
+      return "finished";
+  }
+}
+
 export class MatchThreeController {
-  private readonly totalMs: number;
   private readonly gridSize: number;
   private readonly matchPoints: number;
-  private readonly onEmit: (event: GameEvent) => void;
   private readonly onStateChange: ((state: MatchThreeState) => void) | undefined;
+  private readonly timer: DomScoreTimer;
 
-  private state: MatchThreeState;
-  private paused = false;
-  private elapsedMs = 0;
+  private board: number[];
+  private maxCombo = 0;
+  private clears = 0;
+  private reshuffledCount = 0;
   private rng = 20260606;
-  private tickTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(options: MatchThreeControllerOptions) {
-    const durationSec = Math.max(5, options.durationSec ?? 40);
-    this.totalMs = Math.round(durationSec * 1000);
     this.gridSize = options.gridSize ?? 6;
     this.matchPoints = Math.max(10, Math.min(30, options.matchPoints ?? 15));
-    this.onEmit = options.onEmit;
     this.onStateChange = options.onStateChange;
-    this.state = {
-      kind: "idle",
-      gridSize: this.gridSize,
-      board: this.createPlayableBoard(),
-      score: 0,
-      combo: 0,
-      maxCombo: 0,
-      clears: 0,
-      remainingMs: this.totalMs,
-      totalMs: this.totalMs,
-      reshuffledCount: 0,
-    };
+    this.board = this.createPlayableBoard();
+    this.timer = createScoreTimer({
+      durationSec: options.durationSec ?? 40,
+      minDurationMs: 5000,
+      tickIntervalMs: TICK_MS,
+      progressEmitIntervalMs: TICK_MS,
+      maxScore: MAX_PLAUSIBLE_SCORE,
+      ...(options.now ? { now: options.now } : {}),
+      onEmit: options.onEmit,
+      getFinishMetrics: () => ({
+        clears: this.clears,
+        maxCombo: this.maxCombo,
+      }),
+      onTick: () => {
+        this.notify();
+      },
+    });
   }
 
   getState(): MatchThreeState {
-    return this.state;
+    const snap = this.timer.getSnapshot();
+    return {
+      kind: mapPhaseToKind(snap.phase),
+      gridSize: this.gridSize,
+      board: this.board,
+      score: snap.score,
+      combo: snap.combo,
+      maxCombo: this.maxCombo,
+      clears: this.clears,
+      remainingMs: snap.remainingMs,
+      totalMs: snap.totalMs,
+      reshuffledCount: this.reshuffledCount,
+    };
   }
 
   setBoardForTest(board: readonly number[]): void {
-    this.setState({ ...this.state, board: [...board] });
+    this.board = [...board];
+    this.notify();
   }
 
   setScoreForTest(score: number): void {
-    this.setState({
-      ...this.state,
-      score: Math.max(0, Math.min(MAX_PLAUSIBLE_SCORE, score)),
-    });
+    this.timer.setScore(score);
+    this.notify();
   }
 
   start(): void {
-    this.clearTimer();
-    this.paused = false;
-    this.elapsedMs = 0;
-    this.setState({
-      kind: "running",
-      gridSize: this.gridSize,
-      board: this.createPlayableBoard(),
-      score: 0,
-      combo: 0,
-      maxCombo: 0,
-      clears: 0,
-      remainingMs: this.totalMs,
-      totalMs: this.totalMs,
-      reshuffledCount: 0,
-    });
-    this.onEmit({
-      kind: "progress",
-      remainingMs: this.totalMs,
-      elapsedMs: 0,
-      progress: 0,
-    });
-    this.tickTimer = setInterval(() => {
-      this.stepTick();
-    }, TICK_MS);
+    if (this.timer.isDestroyed) {
+      return;
+    }
+    this.board = this.createPlayableBoard();
+    this.maxCombo = 0;
+    this.clears = 0;
+    this.reshuffledCount = 0;
+    this.timer.start();
   }
 
   pause(): void {
-    this.paused = true;
+    this.timer.pause();
   }
 
   resume(): void {
-    this.paused = false;
+    this.timer.resume();
   }
 
   reset(): void {
-    this.clearTimer();
-    this.paused = false;
-    this.elapsedMs = 0;
-    this.setState({
-      kind: "idle",
-      gridSize: this.gridSize,
-      board: this.createPlayableBoard(),
-      score: 0,
-      combo: 0,
-      maxCombo: 0,
-      clears: 0,
-      remainingMs: this.totalMs,
-      totalMs: this.totalMs,
-      reshuffledCount: 0,
-    });
+    if (this.timer.isDestroyed) {
+      return;
+    }
+    this.board = this.createPlayableBoard();
+    this.maxCombo = 0;
+    this.clears = 0;
+    this.reshuffledCount = 0;
+    this.timer.reset();
   }
 
   swapCells(a: number, b: number): "matched" | "invalid" | "ignored" {
     if (
-      this.state.kind !== "running" ||
-      this.paused ||
+      !this.timer.syncClock() ||
       !areAdjacentCells(a, b, this.gridSize)
     ) {
       return "ignored";
     }
 
-    const board = [...this.state.board];
+    const board = [...this.board];
     const tmp = board[a]!;
     board[a] = board[b]!;
     board[b] = tmp;
@@ -285,37 +291,23 @@ export class MatchThreeController {
       matched = findMatches(board, this.gridSize);
     }
 
-    let reshuffledCount = this.state.reshuffledCount;
     let finalBoard = board;
     if (!hasAnyValidSwap(finalBoard, this.gridSize)) {
       finalBoard = this.createPlayableBoard();
-      reshuffledCount += 1;
+      this.reshuffledCount += 1;
     }
 
-    const nextScore = Math.min(MAX_PLAUSIBLE_SCORE, this.state.score + totalGain);
-    const appliedDelta = nextScore - this.state.score;
-    const nextCombo = this.state.combo + cascadeLevel;
-
-    this.setState({
-      ...this.state,
-      board: finalBoard,
-      score: nextScore,
-      combo: nextCombo,
-      maxCombo: Math.max(this.state.maxCombo, nextCombo),
-      clears: this.state.clears + totalCleared,
-      reshuffledCount,
-    });
-    this.onEmit({
-      kind: "score",
-      score: nextScore,
-      delta: appliedDelta,
-      combo: nextCombo,
-    });
+    const nextCombo = this.timer.getSnapshot().combo + cascadeLevel;
+    this.board = finalBoard;
+    this.maxCombo = Math.max(this.maxCombo, nextCombo);
+    this.clears += totalCleared;
+    this.timer.addScore(totalGain, nextCombo, { syncClock: false });
+    this.notify();
     return "matched";
   }
 
   destroy(): void {
-    this.clearTimer();
+    this.timer.destroy();
   }
 
   private nextTileKind(): number {
@@ -360,60 +352,7 @@ export class MatchThreeController {
     ];
   }
 
-  private stepTick(): void {
-    if (this.state.kind !== "running" || this.paused) {
-      return;
-    }
-    this.elapsedMs = Math.min(this.totalMs, this.elapsedMs + TICK_MS);
-    const remainingMs = Math.max(0, this.totalMs - this.elapsedMs);
-    const progress = this.totalMs > 0 ? Math.min(1, this.elapsedMs / this.totalMs) : 1;
-
-    if (remainingMs <= 0) {
-      this.clearTimer();
-      this.setState({
-        ...this.state,
-        kind: "finished",
-        remainingMs: 0,
-      });
-      this.onEmit({
-        kind: "progress",
-        remainingMs: 0,
-        elapsedMs: this.elapsedMs,
-        progress: 1,
-      });
-      this.onEmit({
-        kind: "finish",
-        score: this.state.score,
-        durationMs: Math.max(1500, this.elapsedMs),
-        metrics: {
-          clears: this.state.clears,
-          maxCombo: this.state.maxCombo,
-        },
-      });
-      return;
-    }
-
-    this.setState({
-      ...this.state,
-      remainingMs,
-    });
-    this.onEmit({
-      kind: "progress",
-      remainingMs,
-      elapsedMs: this.elapsedMs,
-      progress,
-    });
-  }
-
-  private clearTimer(): void {
-    if (this.tickTimer !== null) {
-      clearInterval(this.tickTimer);
-      this.tickTimer = null;
-    }
-  }
-
-  private setState(next: MatchThreeState): void {
-    this.state = next;
-    this.onStateChange?.(next);
+  private notify(): void {
+    this.onStateChange?.(this.getState());
   }
 }

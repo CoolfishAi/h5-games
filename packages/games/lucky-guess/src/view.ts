@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import type { GuessDirection, LuckyGuessState, PlayingCard } from "./controller.js";
 import type { LuckyGuessSkinConfig } from "./manifest.js";
 
@@ -220,12 +221,14 @@ function isEditableTarget(target: EventTarget | null): boolean {
   if (!target || typeof target !== "object") {
     return false;
   }
-  const el = target as { tagName?: string; isContentEditable?: boolean };
-  if (el.isContentEditable) {
+  if ("isContentEditable" in target && Boolean(target.isContentEditable)) {
     return true;
   }
-  const tag = (el.tagName ?? "").toUpperCase();
-  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  if ("tagName" in target && typeof target.tagName === "string") {
+    const tag = target.tagName.toUpperCase();
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  }
+  return false;
 }
 
 function createCardFace(doc: Document): {
@@ -398,6 +401,12 @@ export function createLuckyGuessView(options: {
   win?.addEventListener?.("keydown", onKeyDown);
 
   const paint = (): void => {
+    bindSkinCssVars(stage, {
+      themePrimary: skin.themePrimary,
+      accentColor: skin.accentColor,
+      themeBgTop: skin.themeBgTop,
+      themeBgBottom: skin.themeBgBottom,
+    });
     const hasBg = skin.bgImage.trim().length > 0;
     stage.style.background = hasBg
       ? "transparent"

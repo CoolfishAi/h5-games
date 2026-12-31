@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import type { CellPos, LinkMatchSnapshot } from "./controller.js";
 import type { LinkMatchSkin } from "./manifest.js";
 
@@ -220,9 +221,10 @@ export function createLinkMatchView(
   container.appendChild(root);
 
   const onGridClick = (ev: MouseEvent): void => {
-    const target = ev.target as HTMLElement | null;
-    const btn = target?.closest<HTMLButtonElement>("button[data-lm-r]");
-    if (!btn) return;
+    const target = ev.target;
+    if (!(target instanceof Element)) return;
+    const btn = target.closest("button[data-lm-r]");
+    if (!(btn instanceof HTMLButtonElement)) return;
     const r = Number(btn.dataset.lmR);
     const c = Number(btn.dataset.lmC);
     if (Number.isInteger(r) && Number.isInteger(c)) {
@@ -352,6 +354,12 @@ export function createLinkMatchView(
   const applySkin = (skin: LinkMatchSkin): void => {
     currentSkin = skin;
     tileUrls = tileUrlsFromSkin(skin);
+    bindSkinCssVars(root, {
+      themePrimary: skin.themePrimary,
+      accentColor: skin.accentColor,
+      themeBgTop: skin.themeBgTop,
+      themeBgBottom: skin.themeBgBottom,
+    });
     root.style.setProperty("--lm-primary", skin.themePrimary);
     root.style.setProperty("--lm-accent", skin.accentColor);
     root.style.setProperty("--lm-board-bg", skin.boardBg);

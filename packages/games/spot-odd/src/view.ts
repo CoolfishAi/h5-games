@@ -1,3 +1,4 @@
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import type { SpotOddSnapshot } from "./controller.js";
 import type { SpotOddSkin } from "./manifest.js";
 
@@ -196,9 +197,9 @@ export function createSpotOddView(
   container.appendChild(root);
 
   const onGridClick = (ev: MouseEvent): void => {
-    const target = ev.target as HTMLElement | null;
-    const btn = target?.closest<HTMLButtonElement>("button[data-so-index]");
-    if (!btn) return;
+    if (!(ev.target instanceof Element)) return;
+    const btn = ev.target.closest("button[data-so-index]");
+    if (!(btn instanceof HTMLButtonElement)) return;
     const idx = Number(btn.dataset.soIndex);
     if (Number.isInteger(idx)) handlers.onPick(idx);
   };
@@ -302,6 +303,12 @@ export function createSpotOddView(
 
   const applySkin = (skin: SpotOddSkin): void => {
     tileUrls = tileUrlsFromSkin(skin);
+    bindSkinCssVars(root, {
+      themePrimary: skin.themePrimary,
+      accentColor: skin.accentColor,
+      themeBgTop: skin.themeBgTop,
+      themeBgBottom: skin.themeBgBottom,
+    });
     root.style.setProperty("--so-primary", skin.themePrimary);
     root.style.setProperty("--so-accent", skin.accentColor);
     root.style.setProperty("--so-board-bg", skin.boardBg);

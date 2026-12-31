@@ -6,6 +6,12 @@ import type {
   ShellCommand,
 } from "@h5-games/contract";
 import {
+  bindSkinCssVars,
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
+import {
   DEFAULT_SUDOKU_MINI_SKIN,
   engineParamsSchema,
   resolveSudokuMiniSkin,
@@ -246,25 +252,56 @@ export function countSudokuSolutions(
 }
 
 export class SudokuMiniController {
-  score = 0;
-  combo = 0;
-  elapsedMs = 0;
   puzzleIndex = 0;
   solvedCount = 0;
   board: number[] = [];
   selectedCell: number | null = null;
   statusMessage = "点选空格并填入 1-4";
-  phase: "idle" | "playing" | "ended" = "idle";
 
   private scoredCells = new Set<number>();
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private readonly timer: DomScoreTimer;
 
   constructor(
-    private readonly durSec: number,
-    private readonly onEmit: (e: GameEvent) => void,
+    durSec: number,
+    onEmit: (e: GameEvent) => void,
     private readonly onUi?: () => void,
+    now: () => number = () => Date.now(),
   ) {
+    this.timer = createScoreTimer({
+      durationSec: durSec,
+      tickIntervalMs: 100,
+      progressEmitIntervalMs: 100,
+      maxScore: MAX_SUDOKU_SCORE,
+      now,
+      onEmit,
+      getFinishMetrics: () => ({ solvedBoards: this.solvedCount }),
+      onFinish: () => this.onUi?.(),
+    });
     this.loadPuzzle(0);
+  }
+
+  get phase(): ScoreTimerPhase {
+    return this.timer.getSnapshot().phase;
+  }
+
+  get score(): number {
+    return this.timer.getSnapshot().score;
+  }
+
+  set score(value: number) {
+    this.timer.setScore(value);
+  }
+
+  get combo(): number {
+    return this.timer.getSnapshot().combo;
+  }
+
+  set combo(value: number) {
+    this.timer.setScore(this.score, value);
+  }
+
+  get elapsedMs(): number {
+    return this.timer.getSnapshot().elapsedMs;
   }
 
   currentPuzzle(): SudokuMiniPuzzle {
@@ -298,23 +335,16 @@ export class SudokuMiniController {
   }
 
   start(): void {
-    this.stop();
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.solvedCount = 0;
     this.statusMessage = "行列与2×2宫数字不重复";
     this.loadPuzzle(0);
-    this.phase = "playing";
-    const totalMs = Math.max(1, this.durSec * 1000);
-    this.onEmit({ kind: "progress", remainingMs: totalMs, elapsedMs: 0, progress: 0 });
-    this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.timer = setInterval(() => this.tick(100), 100);
+    this.timer.start();
     this.onUi?.();
   }
 
   selectCell(index: number): boolean {
-    if (this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     if (index < 0 || index >= SUDOKU_CELL_COUNT) return false;
     if (this.isGiven(index)) return false;
     this.selectedCell = index;
@@ -323,7 +353,8 @@ export class SudokuMiniController {
   }
 
   clearSelected(): boolean {
-    if (this.phase !== "playing" || this.selectedCell === null) return false;
+    if (!this.timer.syncClock()) return false;
+    if (this.selectedCell === null) return false;
     if (this.isGiven(this.selectedCell)) return false;
     if ((this.board[this.selectedCell] ?? 0) === 0) return false;
     this.board[this.selectedCell] = 0;
@@ -333,7 +364,7 @@ export class SudokuMiniController {
   }
 
   placeDigit(digit: number): boolean {
-    if (this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     if (digit < 1 || digit > 4) return false;
     if (this.selectedCell === null || this.isGiven(this.selectedCell)) {
       this.selectedCell = this.findNextEmptyCell(0);
@@ -347,27 +378,30 @@ export class SudokuMiniController {
     const hasConflict = conflicts.has(idx);
 
     if (hasConflict) {
-      this.combo = 0;
       this.statusMessage = "行列或2×2宫存在数字冲突";
+      this.timer.resetCombo({ emit: true, syncClock: false });
       this.onUi?.();
       return false;
     }
 
     let gained = 0;
+    let nextCombo = this.combo;
+    let resetComboNeeded = false;
     if (puzzle.solution[idx] === digit && !this.scoredCells.has(idx)) {
       this.scoredCells.add(idx);
-      this.combo += 1;
+      nextCombo += 1;
       gained += SUDOKU_CELL_POINTS;
       this.statusMessage = `精准填数 +${SUDOKU_CELL_POINTS}`;
     } else if (puzzle.solution[idx] !== digit) {
-      this.combo = 0;
+      nextCombo = 0;
+      resetComboNeeded = true;
       this.statusMessage = "数字无直接冲突，请继续推理";
     }
 
     const solved = isSudokuBoardSolved(this.board);
     if (solved) {
       this.solvedCount += 1;
-      this.combo += 1;
+      nextCombo += 1;
       gained += SUDOKU_BOARD_BONUS;
       this.statusMessage = `第 ${this.solvedCount} 盘通关 +${SUDOKU_BOARD_BONUS}!`;
       this.loadPuzzle(this.puzzleIndex + 1);
@@ -379,15 +413,9 @@ export class SudokuMiniController {
     }
 
     if (gained > 0) {
-      const clamped = clampSudokuScore(this.score + gained);
-      const delta = clamped - this.score;
-      this.score = clamped;
-      this.onEmit({
-        kind: "score",
-        score: this.score,
-        delta,
-        combo: this.combo,
-      });
+      this.timer.addScore(gained, nextCombo, { syncClock: false });
+    } else if (resetComboNeeded) {
+      this.timer.resetCombo({ emit: true, syncClock: false });
     }
 
     this.onUi?.();
@@ -395,55 +423,36 @@ export class SudokuMiniController {
   }
 
   tick(ms: number): void {
-    if (this.phase !== "playing") return;
-    this.elapsedMs += ms;
-    const totalMs = Math.max(1, this.durSec * 1000);
-    this.onEmit({
-      kind: "progress",
-      remainingMs: Math.max(0, totalMs - this.elapsedMs),
-      elapsedMs: Math.min(totalMs, this.elapsedMs),
-      progress: Math.min(1, this.elapsedMs / totalMs),
-    });
-    if (this.elapsedMs >= totalMs) {
-      this.phase = "ended";
-      this.stop();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: this.elapsedMs,
-        metrics: { solvedBoards: this.solvedCount },
-      });
-      this.onUi?.();
-    }
+    this.timer.tick(ms);
   }
 
   pause(): void {
-    this.stop();
+    if (this.timer.isDestroyed || this.phase !== "playing") return;
+    this.timer.pause();
+    this.onUi?.();
   }
 
   resume(): void {
-    if (this.phase === "playing" && !this.timer) {
-      this.timer = setInterval(() => this.tick(100), 100);
-    }
+    if (this.timer.isDestroyed || this.phase !== "paused") return;
+    this.timer.resume();
+    this.onUi?.();
   }
 
   reset(): void {
-    this.stop();
-    this.phase = "idle";
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.solvedCount = 0;
     this.statusMessage = "点选空格并填入 1-4";
     this.loadPuzzle(0);
+    this.timer.reset();
     this.onUi?.();
   }
 
   stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+    this.timer.stop();
+  }
+
+  destroy(): void {
+    this.timer.destroy();
   }
 }
 
@@ -475,6 +484,13 @@ export const sudokuMiniModule: GameModule = {
       "width:100%;max-width:296px;display:grid;grid-template-columns:repeat(4,1fr) 48px;gap:8px;";
 
     const sync = () => {
+      if (destroyed) return;
+      bindSkinCssVars(root, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
       levelTag.textContent = `第 ${ctrl.solvedCount + 1} 盘 · 已通关 ${ctrl.solvedCount}`;
       levelTag.style.cssText = `padding:4px 10px;border-radius:999px;background:rgba(15,23,42,0.72);border:1px solid ${skin.themePrimary};color:#f8fafc;`;
       statusTag.textContent = ctrl.statusMessage;
@@ -552,14 +568,23 @@ export const sudokuMiniModule: GameModule = {
       keypad.appendChild(clearBtn);
     };
 
+    let destroyed = false;
+
     const ctrl = new SudokuMiniController(
       ctx.snapshot.rules.gameDurationSec ?? 45,
-      (e) => ctx.emit(e),
+      (e) => {
+        if (!destroyed) ctx.emit(e);
+      },
       sync,
     );
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (ctrl.phase !== "playing") return;
+      if (destroyed || ctrl.phase !== "playing") return;
+      const target = event.target;
+      if (target && typeof target === "object" && "tagName" in target) {
+        const tag = String(target.tagName).toUpperCase();
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      }
       if (event.key >= "1" && event.key <= "4") {
         event.preventDefault();
         ctrl.placeDigit(Number(event.key));
@@ -578,18 +603,29 @@ export const sudokuMiniModule: GameModule = {
     sync();
 
     return {
-      start: () => ctrl.start(),
-      pause: () => ctrl.pause(),
-      resume: () => ctrl.resume(),
-      reset: () => ctrl.reset(),
+      start: () => {
+        if (!destroyed) ctrl.start();
+      },
+      pause: () => {
+        if (!destroyed) ctrl.pause();
+      },
+      resume: () => {
+        if (!destroyed) ctrl.resume();
+      },
+      reset: () => {
+        if (!destroyed) ctrl.reset();
+      },
       setMuted: () => {},
       applySkin: (nextSkin) => {
+        if (destroyed) return;
         skin = resolveSudokuMiniSkin(nextSkin);
         sync();
       },
       dispatch: (_command: ShellCommand) => {},
       destroy: () => {
-        ctrl.stop();
+        if (destroyed) return;
+        destroyed = true;
+        ctrl.destroy();
         doc.removeEventListener("keydown", onKeyDown);
         root.remove();
       },

@@ -1,4 +1,9 @@
 import type { GameEvent } from "@h5-games/contract";
+import {
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
 
 export type MoleKind = "normal" | "golden" | "hazard";
 
@@ -18,7 +23,23 @@ export interface WhackMoleState {
 
 const MAX_SCORE = 2000;
 const TICK_MS = 100;
+const MIN_DURATION_MS = 5000;
 const HOLE_COUNT = 9;
+
+function mapTimerPhaseToStatus(
+  phase: ScoreTimerPhase,
+): WhackMoleState["status"] {
+  if (phase === "idle") {
+    return "idle";
+  }
+  if (phase === "paused") {
+    return "paused";
+  }
+  if (phase === "ended") {
+    return "finished";
+  }
+  return "running";
+}
 
 export interface WhackMoleControllerOptions {
   readonly durationSec?: number;
@@ -27,6 +48,7 @@ export interface WhackMoleControllerOptions {
   readonly hazardPenalty?: number;
   readonly spawnIntervalMs?: number;
   readonly rng?: () => number;
+  readonly now?: () => number;
   readonly onEmit: (event: GameEvent) => void;
   readonly onStateChange?: (state: WhackMoleState) => void;
 }
@@ -39,23 +61,17 @@ interface InternalHole {
 }
 
 export class WhackMoleController {
-  private readonly totalDurationMs: number;
   private readonly molePoints: number;
   private readonly goldenPoints: number;
   private readonly hazardPenalty: number;
   private readonly spawnIntervalMs: number;
   private readonly rng: () => number;
-  private readonly onEmit: (event: GameEvent) => void;
   private readonly onStateChange: ((state: WhackMoleState) => void) | undefined;
+  private readonly timer: DomScoreTimer;
 
-  private status: WhackMoleState["status"] = "idle";
-  private score = 0;
-  private combo = 0;
   private maxCombo = 0;
   private hits = 0;
-  private elapsedMs = 0;
   private spawnAccumMs = 0;
-  private tickTimer: ReturnType<typeof setInterval> | null = null;
   private holes: InternalHole[] = Array.from({ length: HOLE_COUNT }, () => ({
     moleKind: null,
     ttlMs: 0,
@@ -64,22 +80,71 @@ export class WhackMoleController {
   }));
 
   constructor(options: WhackMoleControllerOptions) {
-    this.totalDurationMs = Math.max(5000, Math.round((options.durationSec ?? 20) * 1000));
     this.molePoints = options.molePoints ?? 10;
     this.goldenPoints = options.goldenPoints ?? 25;
     this.hazardPenalty = options.hazardPenalty ?? 15;
     this.spawnIntervalMs = options.spawnIntervalMs ?? 650;
     this.rng = options.rng ?? Math.random;
-    this.onEmit = options.onEmit;
     this.onStateChange = options.onStateChange;
+    this.timer = createScoreTimer({
+      durationSec: options.durationSec ?? 20,
+      minDurationMs: MIN_DURATION_MS,
+      tickIntervalMs: TICK_MS,
+      progressEmitIntervalMs: TICK_MS,
+      maxScore: MAX_SCORE,
+      ...(options.now ? { now: options.now } : {}),
+      onEmit: options.onEmit,
+      onTick: (snap, deltaMs) => {
+        if (snap.phase === "ended") {
+          for (const h of this.holes) {
+            h.moleKind = null;
+            h.ttlMs = 0;
+          }
+          this.notify();
+          return;
+        }
+        if (deltaMs > 0 && snap.phase === "playing") {
+          this.spawnAccumMs += deltaMs;
+          for (const hole of this.holes) {
+            if (hole.moleKind !== null) {
+              hole.ttlMs -= deltaMs;
+              if (hole.ttlMs <= 0) {
+                hole.moleKind = null;
+                hole.ttlMs = 0;
+              }
+            }
+            if (hole.feedbackTtlMs > 0) {
+              hole.feedbackTtlMs -= deltaMs;
+              if (hole.feedbackTtlMs <= 0) {
+                hole.hitFeedback = null;
+                hole.feedbackTtlMs = 0;
+              }
+            }
+          }
+          if (this.spawnAccumMs >= this.spawnIntervalMs) {
+            this.spawnAccumMs -= this.spawnIntervalMs;
+            if (this.spawnAccumMs >= this.spawnIntervalMs) {
+              this.spawnAccumMs = 0;
+            }
+            this.spawnRandomMole();
+          }
+        }
+        this.notify();
+      },
+      getFinishMetrics: () => ({
+        hits: this.hits,
+        maxCombo: this.maxCombo,
+      }),
+    });
   }
 
   getState(): WhackMoleState {
+    const snap = this.timer.getSnapshot();
     return {
-      status: this.status,
-      score: this.score,
-      combo: this.combo,
-      remainingMs: Math.max(0, this.totalDurationMs - this.elapsedMs),
+      status: mapTimerPhaseToStatus(snap.phase),
+      score: snap.score,
+      combo: snap.combo,
+      remainingMs: snap.remainingMs,
       holes: this.holes.map((h, index) => ({
         index,
         moleKind: h.moleKind,
@@ -89,13 +154,11 @@ export class WhackMoleController {
   }
 
   start(): void {
-    this.clearTimer();
-    this.status = "running";
-    this.score = 0;
-    this.combo = 0;
+    if (this.timer.isDestroyed) {
+      return;
+    }
     this.maxCombo = 0;
     this.hits = 0;
-    this.elapsedMs = 0;
     this.spawnAccumMs = 0;
     for (const h of this.holes) {
       h.moleKind = null;
@@ -104,31 +167,37 @@ export class WhackMoleController {
       h.feedbackTtlMs = 0;
     }
     this.spawnRandomMole();
-    this.emitProgress();
-    this.notify();
-    this.tickTimer = setInterval(() => this.step(TICK_MS), TICK_MS);
+    this.timer.start();
   }
 
   pause(): void {
-    if (this.status === "running") {
-      this.status = "paused";
+    if (this.timer.isDestroyed) {
+      return;
+    }
+    const before = this.timer.getSnapshot().phase;
+    this.timer.pause();
+    if (this.timer.getSnapshot().phase !== before) {
       this.notify();
     }
   }
 
   resume(): void {
-    if (this.status === "paused") {
-      this.status = "running";
+    if (this.timer.isDestroyed) {
+      return;
+    }
+    const before = this.timer.getSnapshot().phase;
+    this.timer.resume();
+    if (this.timer.getSnapshot().phase !== before) {
       this.notify();
     }
   }
 
   reset(): void {
-    this.clearTimer();
-    this.status = "idle";
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) {
+      return;
+    }
+    this.maxCombo = 0;
+    this.hits = 0;
     this.spawnAccumMs = 0;
     for (const h of this.holes) {
       h.moleKind = null;
@@ -136,11 +205,11 @@ export class WhackMoleController {
       h.hitFeedback = null;
       h.feedbackTtlMs = 0;
     }
-    this.notify();
+    this.timer.reset();
   }
 
   destroy(): void {
-    this.clearTimer();
+    this.timer.destroy();
   }
 
   forceSpawnForTest(holeIndex: number, kind: MoleKind): void {
@@ -156,7 +225,7 @@ export class WhackMoleController {
   }
 
   whackHole(holeIndex: number): number {
-    if (this.status !== "running") {
+    if (!this.timer.syncClock()) {
       return 0;
     }
     const hole = this.holes[holeIndex];
@@ -169,90 +238,28 @@ export class WhackMoleController {
     hole.ttlMs = 0;
 
     let rawDelta = 0;
+    let nextCombo = this.timer.getSnapshot().combo;
     if (kind === "normal") {
       rawDelta = this.molePoints;
-      this.combo += 1;
+      nextCombo += 1;
       this.hits += 1;
-      this.maxCombo = Math.max(this.maxCombo, this.combo);
+      this.maxCombo = Math.max(this.maxCombo, nextCombo);
     } else if (kind === "golden") {
       rawDelta = this.goldenPoints;
-      this.combo += 1;
+      nextCombo += 1;
       this.hits += 1;
-      this.maxCombo = Math.max(this.maxCombo, this.combo);
+      this.maxCombo = Math.max(this.maxCombo, nextCombo);
     } else {
       rawDelta = -this.hazardPenalty;
-      this.combo = 0;
+      nextCombo = 0;
     }
 
-    const prevScore = this.score;
-    this.score = Math.max(0, Math.min(MAX_SCORE, prevScore + rawDelta));
-    const appliedDelta = this.score - prevScore;
-    hole.hitFeedback =
-      rawDelta > 0 ? `+${rawDelta}` : `${rawDelta}`;
+    hole.hitFeedback = rawDelta > 0 ? `+${rawDelta}` : `${rawDelta}`;
     hole.feedbackTtlMs = 450;
 
-    this.onEmit({
-      kind: "score",
-      score: this.score,
-      delta: appliedDelta,
-      combo: this.combo,
-    });
+    this.timer.addScore(rawDelta, nextCombo, { syncClock: false });
     this.notify();
     return rawDelta;
-  }
-
-  private step(dtMs: number): void {
-    if (this.status !== "running") {
-      return;
-    }
-    this.elapsedMs = Math.min(this.totalDurationMs, this.elapsedMs + dtMs);
-    this.spawnAccumMs += dtMs;
-
-    for (const hole of this.holes) {
-      if (hole.moleKind !== null) {
-        hole.ttlMs -= dtMs;
-        if (hole.ttlMs <= 0) {
-          hole.moleKind = null;
-          hole.ttlMs = 0;
-        }
-      }
-      if (hole.feedbackTtlMs > 0) {
-        hole.feedbackTtlMs -= dtMs;
-        if (hole.feedbackTtlMs <= 0) {
-          hole.hitFeedback = null;
-          hole.feedbackTtlMs = 0;
-        }
-      }
-    }
-
-    if (this.spawnAccumMs >= this.spawnIntervalMs) {
-      this.spawnAccumMs -= this.spawnIntervalMs;
-      this.spawnRandomMole();
-    }
-
-    this.emitProgress();
-
-    if (this.elapsedMs >= this.totalDurationMs) {
-      this.clearTimer();
-      this.status = "finished";
-      for (const h of this.holes) {
-        h.moleKind = null;
-        h.ttlMs = 0;
-      }
-      this.notify();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: this.elapsedMs,
-        metrics: {
-          hits: this.hits,
-          maxCombo: this.maxCombo,
-        },
-      });
-      return;
-    }
-
-    this.notify();
   }
 
   private spawnRandomMole(): void {
@@ -273,23 +280,6 @@ export class WhackMoleController {
     const hole = this.holes[chosen]!;
     hole.moleKind = kind;
     hole.ttlMs = kind === "golden" ? 950 : 1250;
-  }
-
-  private emitProgress(): void {
-    const remainingMs = Math.max(0, this.totalDurationMs - this.elapsedMs);
-    this.onEmit({
-      kind: "progress",
-      remainingMs,
-      elapsedMs: this.elapsedMs,
-      progress: Math.min(1, this.elapsedMs / this.totalDurationMs),
-    });
-  }
-
-  private clearTimer(): void {
-    if (this.tickTimer !== null) {
-      clearInterval(this.tickTimer);
-      this.tickTimer = null;
-    }
   }
 
   private notify(): void {

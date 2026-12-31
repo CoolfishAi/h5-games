@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { GameEngineManifestSchema } from "@h5-games/contract";
+import { describe, expect, it, vi } from "vitest";
+import {
+  GameEngineManifestSchema,
+  parseActivityId,
+  parseEngineId,
+  parsePrizeId,
+  type ActivitySnapshot,
+  type GameEvent,
+} from "@h5-games/contract";
 import {
   DEFAULT_QUIZ_ENGINE_PARAMS,
   DEFAULT_QUIZ_QUESTIONS,
@@ -8,6 +15,7 @@ import {
   QuizEngineParamsSchema,
   QuizQuestionSchema,
   QuizSchemaError,
+  createQuizRuntime,
   quizStandardManifest,
   resolveQuizEngineParams,
   resolveQuizRootClassName,
@@ -433,5 +441,274 @@ describe("QuizController state machine", () => {
     expect(controller.getState().phase).toBe("answering");
     expect(controller.selectOption(1)).toBe(true);
     expect(controller.getState().score).toBe(25);
+  });
+});
+
+describe("quiz-standard runtime DomScoreTimer integration", () => {
+  interface StubEl {
+    tagName: string;
+    className: string;
+    textContent: string;
+    type: string;
+    disabled: boolean;
+    scrollTop: number;
+    style: Record<string, string> & { setProperty(k: string, v: string): void };
+    attributes: Record<string, string>;
+    children: StubEl[];
+    parentElement: StubEl | null;
+    ownerDocument: { createElement(tag: string): StubEl };
+    listeners: Record<string, Array<() => void>>;
+    setAttribute(k: string, v: string): void;
+    appendChild(c: StubEl): StubEl;
+    append(...nodes: StubEl[]): void;
+    removeChild(c: StubEl): StubEl;
+    addEventListener(type: string, fn: () => void): void;
+    removeEventListener(type: string, fn: () => void): void;
+    click(): void;
+  }
+
+  function createFakeDom(): {
+    container: StubEl;
+    findAll: (pred: (el: StubEl) => boolean) => StubEl[];
+  } {
+    const doc = {
+      createElement(tag: string): StubEl {
+        const styleMap: Record<string, string> = {};
+        const style = Object.assign(styleMap, {
+          setProperty(k: string, v: string) {
+            styleMap[k] = v;
+          },
+        });
+        const el: StubEl = {
+          tagName: tag.toUpperCase(),
+          className: "",
+          textContent: "",
+          type: "",
+          disabled: false,
+          scrollTop: 0,
+          style,
+          attributes: {},
+          children: [],
+          parentElement: null,
+          ownerDocument: doc,
+          listeners: {},
+          setAttribute(k, v) {
+            el.attributes[k] = v;
+          },
+          appendChild(c) {
+            c.parentElement = el;
+            el.children.push(c);
+            return c;
+          },
+          append(...nodes) {
+            for (const n of nodes) el.appendChild(n);
+          },
+          removeChild(c) {
+            el.children = el.children.filter((x) => x !== c);
+            c.parentElement = null;
+            return c;
+          },
+          addEventListener(type, fn) {
+            (el.listeners[type] ??= []).push(fn);
+          },
+          removeEventListener(type, fn) {
+            el.listeners[type] = (el.listeners[type] ?? []).filter((f) => f !== fn);
+          },
+          click() {
+            if (el.disabled) return;
+            for (const fn of el.listeners["click"] ?? []) fn();
+          },
+        };
+        return el;
+      },
+    };
+    const container = doc.createElement("div");
+    const findAll = (pred: (el: StubEl) => boolean): StubEl[] => {
+      const out: StubEl[] = [];
+      const visit = (node: StubEl) => {
+        if (pred(node)) out.push(node);
+        for (const c of node.children) visit(c);
+      };
+      visit(container);
+      return out;
+    };
+    return { container, findAll };
+  }
+
+  function makeSnapshot(
+    durationSec: number,
+    feedbackDelayMs = 400,
+    questions = CUSTOM_QUESTIONS,
+  ): ActivitySnapshot {
+    return {
+      activityId: parseActivityId("act-quiz-standard"),
+      engineId: parseEngineId("quiz-standard"),
+      title: "常规答题挑战",
+      subtitle: "测试",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: {
+        themePrimary: DEFAULT_QUIZ_SKIN.themePrimary,
+        accentColor: DEFAULT_QUIZ_SKIN.accentColor,
+        themeBgTop: DEFAULT_QUIZ_SKIN.themeBgTop,
+        themeBgBottom: DEFAULT_QUIZ_SKIN.themeBgBottom,
+        cardBg: DEFAULT_QUIZ_SKIN.cardBg,
+        badgeText: DEFAULT_QUIZ_SKIN.badgeText,
+        bgImage: "",
+      },
+      rules: {
+        maxPlaysPerDay: 5,
+        minScoreToDraw: 50,
+        gameDurationSec: durationSec,
+        rulesText: ["rule"],
+      },
+      share: {
+        title: "常规答题挑战",
+        description: "测试",
+        imageUrl: "/assets/cover.jpg",
+      },
+      prizes: [
+        {
+          prizeId: parsePrizeId("q-miss-1"),
+          kind: "none",
+          name: "再接再厉",
+          imageUrl: "/assets/miss.jpg",
+          weight: 100,
+        },
+      ],
+      engineParams: {
+        questions,
+        pointsPerCorrect: 25,
+        streakBonus: 5,
+        feedbackDelayMs,
+      },
+    };
+  }
+
+  it("enforces wall-clock deadline under delayed callbacks, pauses feedback delay cleanly, rejects post-deadline answers with 0 extra points, preserves MIN_REPORTED_DURATION_MS, applies skin CSS vars, and blocks destroy-while-paused resurrection", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 50_000;
+      const events: GameEvent[] = [];
+      const { container, findAll } = createFakeDom();
+      const runtime = createQuizRuntime(
+        {
+          container: container as unknown as HTMLElement,
+          snapshot: makeSnapshot(10, 400),
+          hostEnv: "browser",
+          muted: false,
+          emit: (ev) => events.push(ev),
+        },
+        { now: () => wallMs },
+      );
+
+      // Verify bindSkinCssVars applied on mount and applySkin
+      const root = container.children[0]!;
+      expect(root.style["--h5-theme-primary"]).toBe(DEFAULT_QUIZ_SKIN.themePrimary);
+      expect(root.attributes["data-skin-primary"]).toBe(DEFAULT_QUIZ_SKIN.themePrimary);
+      runtime.applySkin({ themePrimary: "#0EA5E9", accentColor: "#FACC15" });
+      expect(root.style["--h5-theme-primary"]).toBe("#0EA5E9");
+      expect(root.attributes["data-skin-primary"]).toBe("#0EA5E9");
+
+      runtime.start();
+
+      // Delayed callbacks: 4 ticks with 500ms wall-clock steps -> 2000ms elapsed
+      for (let i = 0; i < 4; i += 1) {
+        wallMs += 500;
+        vi.advanceTimersByTime(100);
+      }
+      const lastProgress = [...events].reverse().find((e) => e.kind === "progress");
+      expect(lastProgress?.kind === "progress" ? lastProgress.remainingMs : -1).toBe(8000);
+
+      // Answer Q1 correctly (correctIndex = 1) -> enters 400ms feedback phase
+      const getOptionButtons = () =>
+        findAll((el) => el.tagName === "BUTTON" && el.className.startsWith("h5q-option"));
+      getOptionButtons()[1]!.click();
+      const scoreAfterQ1 = [...events].reverse().find((e) => e.kind === "score");
+      expect(scoreAfterQ1?.kind === "score" ? scoreAfterQ1.score : -1).toBe(25);
+
+      // Advance 200ms into feedback, then pause for 15_000ms wall time -> still on Q1 feedback
+      wallMs += 200;
+      vi.advanceTimersByTime(100);
+      runtime.pause();
+      wallMs += 15_000;
+      vi.advanceTimersByTime(500);
+      // Clicking options while paused must not trigger score events
+      const scoreCountWhilePaused = events.filter((e) => e.kind === "score").length;
+      for (const fn of getOptionButtons()[2]!.listeners["click"] ?? []) fn();
+      expect(events.filter((e) => e.kind === "score")).toHaveLength(scoreCountWhilePaused);
+
+      // Resume -> finish remaining 200ms of feedback -> advances to Q2
+      runtime.resume();
+      wallMs += 250;
+      vi.advanceTimersByTime(100);
+      expect(getOptionButtons()[2]!.disabled).toBe(false);
+
+      // Post-deadline answer attempt must expire immediately with 0 extra points
+      const scoreEventsBeforeDeadline = events.filter((e) => e.kind === "score").length;
+      wallMs += 8_000;
+      for (const fn of getOptionButtons()[2]!.listeners["click"] ?? []) fn();
+      expect(events.filter((e) => e.kind === "score")).toHaveLength(scoreEventsBeforeDeadline);
+      const finishEv = events.find((e) => e.kind === "finish");
+      expect(finishEv).toBeDefined();
+      if (finishEv?.kind === "finish") {
+        expect(finishEv.score).toBe(25);
+        expect(finishEv.durationMs).toBe(10_000);
+      }
+      runtime.destroy();
+
+      // Early completion enforces MIN_REPORTED_DURATION_MS = 1600
+      const fastEvents: GameEvent[] = [];
+      const dom2 = createFakeDom();
+      const fastRuntime = createQuizRuntime(
+        {
+          container: dom2.container as unknown as HTMLElement,
+          snapshot: makeSnapshot(30, 0, [CUSTOM_QUESTIONS[0]]),
+          hostEnv: "browser",
+          muted: false,
+          emit: (ev) => fastEvents.push(ev),
+        },
+        { now: () => wallMs },
+      );
+      fastRuntime.start();
+      wallMs += 400;
+      vi.advanceTimersByTime(100);
+      const fastBtn = dom2.findAll((el) => el.tagName === "BUTTON")[1]!;
+      fastBtn.click();
+      const fastFinish = fastEvents.find((e) => e.kind === "finish");
+      expect(fastFinish).toBeDefined();
+      if (fastFinish?.kind === "finish") {
+        expect(fastFinish.score).toBe(25);
+        expect(fastFinish.durationMs).toBe(1600);
+      }
+      fastRuntime.destroy();
+
+      // Destroy while paused prevents timer resurrection on resume()
+      const events3: GameEvent[] = [];
+      const dom3 = createFakeDom();
+      const rt3 = createQuizRuntime(
+        {
+          container: dom3.container as unknown as HTMLElement,
+          snapshot: makeSnapshot(10, 400),
+          hostEnv: "browser",
+          muted: false,
+          emit: (ev) => events3.push(ev),
+        },
+        { now: () => wallMs },
+      );
+      rt3.start();
+      wallMs += 500;
+      vi.advanceTimersByTime(100);
+      rt3.pause();
+      rt3.destroy();
+      const countAfterDestroy = events3.length;
+      rt3.resume();
+      wallMs += 20_000;
+      vi.advanceTimersByTime(500);
+      expect(events3.length).toBe(countAfterDestroy);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
