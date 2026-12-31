@@ -3,9 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  ActivityAnalyticsFunnelResponseSchema,
   ActivityInitResponseSchema,
   ActivityListResponseSchema,
   ActivitySnapshotSchema,
+  AdminActivityResponseSchema,
+  AdminGetActivityResponseSchema,
   ApiErrorSchema,
   CreateSessionResponseSchema,
   DrawResponseSchema,
@@ -1732,6 +1735,787 @@ describe("@h5-games/api HTTP behavior", () => {
         payload: {},
       });
       expect(gAfterWindow.statusCode).toBe(200);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("enforces admin auth + rate limits on activity CRUD & analytics routes, validates invariants, and preserves consumed stock on edit", async () => {
+    const adminKey = "admin-crud-secret-key-2026";
+    const adminHeaders = { "x-admin-key": adminKey };
+    let currentNowMs = Date.parse("2026-06-05T10:00:00+08:00");
+    // Always roll first eligible prize ("crud-p1")
+    const store = new InMemoryGameStore({
+      activities: [],
+      now: () => currentNowMs,
+      rng: () => 0.01,
+    });
+    const app = await createApiServer({
+      store,
+      adminApiKey: adminKey,
+      now: () => currentNowMs,
+      rateLimits: {
+        adminRedeemByIp: { max: 50, windowMs: 60_000 },
+      },
+    });
+
+    const baseActivity = ActivitySnapshotSchema.parse({
+      activityId: "act-admin-crud-01",
+      title: "SaaS 后台创建测试活动",
+      subtitle: "初始版本",
+      engineId: "wheel-lottery",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: { themePrimary: "#e11d48", accentColor: "#f59e0b" },
+      rules: { maxPlaysPerDay: 5, rulesText: ["规则1"] },
+      share: {
+        title: "分享标题",
+        description: "分享描述",
+        imageUrl: "/assets/share.png",
+      },
+      prizes: [
+        {
+          prizeId: "crud-p1",
+          kind: "redeem_code",
+          name: "一等奖咖啡券",
+          imageUrl: "/assets/p1.png",
+          weight: 60,
+          totalStock: 5,
+          instructions: "到店核销",
+          expiresAt: "2028-12-31T23:59:59+08:00",
+        },
+        {
+          prizeId: "crud-p2",
+          kind: "lead_capture",
+          name: "二等奖礼盒",
+          imageUrl: "/assets/p2.png",
+          weight: 30,
+          totalStock: 3,
+          requiredFields: ["name", "phone"],
+        },
+        {
+          prizeId: "crud-miss",
+          kind: "none",
+          name: "谢谢参与",
+          imageUrl: "/assets/miss.png",
+          weight: 10,
+        },
+      ],
+      engineParams: { spinDurationMs: 3200 },
+    });
+
+    try {
+      // 1. All 4 new admin routes fail closed with 401 when missing key and 403 when wrong key
+      const protectedCalls: readonly {
+        readonly method: "GET" | "POST" | "PUT";
+        readonly url: string;
+        readonly payload?: Record<string, unknown>;
+      }[] = [
+        { method: "GET", url: "/api/admin/activities/act-admin-crud-01" },
+        {
+          method: "POST",
+          url: "/api/admin/activities",
+          payload: { activity: baseActivity },
+        },
+        {
+          method: "PUT",
+          url: "/api/admin/activities/act-admin-crud-01",
+          payload: { activity: baseActivity },
+        },
+        { method: "GET", url: "/api/admin/analytics/funnel" },
+      ];
+
+      for (const req of protectedCalls) {
+        const noAuth = await app.inject({
+          method: req.method,
+          url: req.url,
+          ...(req.payload !== undefined ? { payload: req.payload } : {}),
+        });
+        expect(noAuth.statusCode).toBe(401);
+        expect(ApiErrorSchema.parse(noAuth.json()).code).toBe("UNAUTHORIZED");
+
+        const badAuth = await app.inject({
+          method: req.method,
+          url: req.url,
+          headers: { "x-admin-key": "wrong-key" },
+          ...(req.payload !== undefined ? { payload: req.payload } : {}),
+        });
+        expect(badAuth.statusCode).toBe(403);
+        expect(ApiErrorSchema.parse(badAuth.json()).code).toBe("FORBIDDEN");
+      }
+
+      // 2. Validation failures on POST/PUT
+      const badDateRes = await app.inject({
+        method: "POST",
+        url: "/api/admin/activities",
+        headers: adminHeaders,
+        payload: {
+          activity: {
+            ...baseActivity,
+            startsAt: "2028-01-01T00:00:00+08:00",
+            endsAt: "2027-01-01T00:00:00+08:00",
+          },
+        },
+      });
+      expect(badDateRes.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(badDateRes.json()).code).toBe("BAD_REQUEST");
+
+      const dupPrizeRes = await app.inject({
+        method: "POST",
+        url: "/api/admin/activities",
+        headers: adminHeaders,
+        payload: {
+          activity: {
+            ...baseActivity,
+            prizes: [baseActivity.prizes[0], baseActivity.prizes[0]],
+          },
+        },
+      });
+      expect(dupPrizeRes.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(dupPrizeRes.json()).code).toBe("BAD_REQUEST");
+
+      const zeroWeightRes = await app.inject({
+        method: "POST",
+        url: "/api/admin/activities",
+        headers: adminHeaders,
+        payload: {
+          activity: {
+            ...baseActivity,
+            prizes: [
+              {
+                prizeId: "crud-zero",
+                kind: "none",
+                name: "零权重",
+                imageUrl: "/assets/miss.png",
+                weight: 0,
+              },
+            ],
+          },
+        },
+      });
+      expect(zeroWeightRes.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(zeroWeightRes.json()).code).toBe("BAD_REQUEST");
+
+      // PUT on non-existent activity -> 404 NOT_FOUND
+      const putMissingRes = await app.inject({
+        method: "PUT",
+        url: "/api/admin/activities/act-admin-crud-01",
+        headers: adminHeaders,
+        payload: { activity: baseActivity },
+      });
+      expect(putMissingRes.statusCode).toBe(404);
+      expect(ApiErrorSchema.parse(putMissingRes.json()).code).toBe("NOT_FOUND");
+
+      // 3. Create activity succeeds -> created: true
+      const createRes = await app.inject({
+        method: "POST",
+        url: "/api/admin/activities",
+        headers: adminHeaders,
+        payload: { activity: baseActivity },
+      });
+      expect(createRes.statusCode).toBe(200);
+      const created = AdminActivityResponseSchema.parse(createRes.json());
+      expect(created.created).toBe(true);
+      expect(created.activity.activityId).toBe("act-admin-crud-01");
+
+      // Duplicate POST -> 409 CONFLICT
+      const conflictRes = await app.inject({
+        method: "POST",
+        url: "/api/admin/activities",
+        headers: adminHeaders,
+        payload: { activity: baseActivity },
+      });
+      expect(conflictRes.statusCode).toBe(409);
+      expect(ApiErrorSchema.parse(conflictRes.json()).code).toBe("CONFLICT");
+
+      // PUT with mismatched path vs body activityId -> 400 BAD_REQUEST
+      const mismatchRes = await app.inject({
+        method: "PUT",
+        url: "/api/admin/activities/act-other-id",
+        headers: adminHeaders,
+        payload: { activity: baseActivity },
+      });
+      expect(mismatchRes.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(mismatchRes.json()).code).toBe("BAD_REQUEST");
+
+      // GET /api/admin/activities/:id returns activity + inventory without recording init event
+      const getAdmin1 = await app.inject({
+        method: "GET",
+        url: "/api/admin/activities/act-admin-crud-01",
+        headers: { authorization: `Bearer ${adminKey}` },
+      });
+      expect(getAdmin1.statusCode).toBe(200);
+      const fetched1 = AdminGetActivityResponseSchema.parse(getAdmin1.json());
+      expect(fetched1.prizeInventory).toEqual([
+        { prizeId: "crud-p1", remainingStock: 5 },
+        { prizeId: "crud-p2", remainingStock: 3 },
+        { prizeId: "crud-miss", remainingStock: null },
+      ]);
+
+      // Win crud-p1 twice (remaining drops 5 -> 3)
+      const playerHeaders = makeParticipantHeaders({ id: "crud_winner_1" });
+      for (let i = 1; i <= 2; i += 1) {
+        const s = CreateSessionResponseSchema.parse(
+          (
+            await app.inject({
+              method: "POST",
+              url: "/api/activities/act-admin-crud-01/sessions",
+              headers: playerHeaders,
+              payload: {},
+            })
+          ).json(),
+        );
+        const d = DrawResponseSchema.parse(
+          (
+            await app.inject({
+              method: "POST",
+              url: "/api/activities/act-admin-crud-01/draws",
+              headers: playerHeaders,
+              payload: {
+                idempotencyKey: `crud-idem-${i}`,
+                sessionId: s.sessionId,
+                playToken: s.playToken,
+              },
+            })
+          ).json(),
+        );
+        expect(d.outcome.kind).toBe("win");
+      }
+
+      // 4. Edit activity: increase crud-p1 stock 5 -> 8, remove crud-p2, add crud-p3 (stock 4)
+      const edited1 = ActivitySnapshotSchema.parse({
+        ...baseActivity,
+        title: "SaaS 后台更新版本",
+        prizes: [
+          {
+            ...baseActivity.prizes[0],
+            totalStock: 8,
+          },
+          {
+            prizeId: "crud-p3",
+            kind: "redeem_code",
+            name: "新增三等奖",
+            imageUrl: "/assets/p3.png",
+            weight: 30,
+            totalStock: 4,
+            instructions: "核销",
+            expiresAt: "2028-12-31T23:59:59+08:00",
+          },
+          baseActivity.prizes[2],
+        ],
+      });
+      const updateRes1 = await app.inject({
+        method: "PUT",
+        url: "/api/admin/activities/act-admin-crud-01",
+        headers: adminHeaders,
+        payload: { activity: edited1 },
+      });
+      expect(updateRes1.statusCode).toBe(200);
+      expect(AdminActivityResponseSchema.parse(updateRes1.json()).created).toBe(
+        false,
+      );
+
+      // Remaining stock for crud-p1 MUST be 8 - 2 = 6 (consumed 2 NOT resurrected!)
+      const getAfterEdit1 = AdminGetActivityResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/api/admin/activities/act-admin-crud-01",
+            headers: adminHeaders,
+          })
+        ).json(),
+      );
+      expect(getAfterEdit1.activity.title).toBe("SaaS 后台更新版本");
+      expect(getAfterEdit1.prizeInventory).toEqual([
+        { prizeId: "crud-p1", remainingStock: 6 },
+        { prizeId: "crud-p3", remainingStock: 4 },
+        { prizeId: "crud-miss", remainingStock: null },
+      ]);
+
+      // 5. Lower crud-p1 totalStock to 1 (< 2 already won) -> clamps to 0 (never negative)
+      const editedClamp = ActivitySnapshotSchema.parse({
+        ...edited1,
+        status: "paused",
+        prizes: [
+          {
+            ...baseActivity.prizes[0],
+            totalStock: 1,
+          },
+          edited1.prizes[1],
+          edited1.prizes[2],
+        ],
+      });
+      const updateRes2 = await app.inject({
+        method: "PUT",
+        url: "/api/admin/activities/act-admin-crud-01",
+        headers: adminHeaders,
+        payload: { activity: editedClamp },
+      });
+      expect(updateRes2.statusCode).toBe(200);
+
+      const getAfterClamp = AdminGetActivityResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/api/admin/activities/act-admin-crud-01",
+            headers: adminHeaders,
+          })
+        ).json(),
+      );
+      expect(getAfterClamp.activity.status).toBe("paused");
+      expect(getAfterClamp.prizeInventory[0]).toEqual({
+        prizeId: "crud-p1",
+        remainingStock: 0,
+      });
+
+      // Paused status takes effect immediately on C-end sessions
+      const pausedSession = await app.inject({
+        method: "POST",
+        url: "/api/activities/act-admin-crud-01/sessions",
+        headers: playerHeaders,
+        payload: {},
+      });
+      expect(pausedSession.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(pausedSession.json()).code).toBe(
+        "ACTIVITY_INACTIVE",
+      );
+    } finally {
+      await app.close();
+    }
+
+    // 6. Rate limiting on new admin endpoints (max 2 -> 3rd returns 429 RATE_LIMITED)
+    const rlApp = await createApiServer({
+      store: new InMemoryGameStore({ activities: [], now: () => currentNowMs }),
+      adminApiKey: adminKey,
+      now: () => currentNowMs,
+      rateLimits: {
+        adminRedeemByIp: { max: 2, windowMs: 60_000 },
+      },
+    });
+    try {
+      const r1 = await rlApp.inject({
+        method: "GET",
+        url: "/api/admin/analytics/funnel",
+        headers: adminHeaders,
+      });
+      const r2 = await rlApp.inject({
+        method: "GET",
+        url: "/api/admin/analytics/funnel",
+        headers: adminHeaders,
+      });
+      const r3 = await rlApp.inject({
+        method: "GET",
+        url: "/api/admin/analytics/funnel",
+        headers: adminHeaders,
+      });
+      expect(r1.statusCode).toBe(200);
+      expect(r2.statusCode).toBe(200);
+      expect(r3.statusCode).toBe(429);
+      expect(ApiErrorSchema.parse(r3.json()).code).toBe("RATE_LIMITED");
+    } finally {
+      await rlApp.close();
+    }
+  });
+
+  it("computes accurate 8-step conversion funnel metrics and per-prize breakdown for single and global scopes", async () => {
+    const adminKey = "funnel-admin-secret-2026";
+    const adminHeaders = { "x-admin-key": adminKey };
+    let currentNowMs = Date.parse("2026-06-10T10:00:00+08:00");
+    // Draw 1 hits code (0.1), Draw 2 hits lead (0.6), Draw 3 hits miss (0.95)
+    let drawSeq = 0;
+    const rolls = [0.1, 0.6, 0.95];
+
+    const scoreActivity = ActivitySnapshotSchema.parse({
+      activityId: "act-funnel-score",
+      title: "漏斗测试计分赛",
+      engineId: "falling-catch",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: { themePrimary: "#2563eb" },
+      rules: {
+        maxPlaysPerDay: 5,
+        minScoreToDraw: 100,
+        gameDurationSec: 20,
+        rulesText: ["达到100分可抽奖"],
+      },
+      share: {
+        title: "漏斗测试",
+        description: "漏斗统计",
+        imageUrl: "/assets/funnel.png",
+      },
+      prizes: [
+        {
+          prizeId: "fn-code",
+          kind: "redeem_code",
+          name: "核销咖啡券",
+          imageUrl: "/assets/coffee.png",
+          weight: 40,
+          totalStock: 10,
+          instructions: "到店核销",
+          expiresAt: "2028-12-31T23:59:59+08:00",
+        },
+        {
+          prizeId: "fn-lead",
+          kind: "lead_capture",
+          name: "留资礼盒",
+          imageUrl: "/assets/box.png",
+          weight: 40,
+          totalStock: 5,
+          requiredFields: ["name", "phone"],
+        },
+        {
+          prizeId: "fn-miss",
+          kind: "none",
+          name: "谢谢参与",
+          imageUrl: "/assets/miss.png",
+          weight: 20,
+        },
+      ],
+      engineParams: {},
+    });
+
+    const lotteryActivity = ActivitySnapshotSchema.parse({
+      activityId: "act-funnel-lottery",
+      title: "漏斗测试纯抽奖",
+      engineId: "wheel-lottery",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: { themePrimary: "#e11d48" },
+      rules: { maxPlaysPerDay: 5, rulesText: ["直接抽奖"] },
+      share: {
+        title: "抽奖",
+        description: "直接抽",
+        imageUrl: "/assets/wheel.png",
+      },
+      prizes: [
+        {
+          prizeId: "fn-lot-miss",
+          kind: "none",
+          name: "谢谢参与",
+          imageUrl: "/assets/miss.png",
+          weight: 100,
+        },
+      ],
+      engineParams: {},
+    });
+
+    const store = new InMemoryGameStore({
+      activities: [scoreActivity, lotteryActivity],
+      now: () => currentNowMs,
+      rng: () => {
+        const val = rolls[drawSeq] ?? 0.95;
+        drawSeq += 1;
+        return val;
+      },
+    });
+    const app = await createApiServer({ store, adminApiKey: adminKey });
+
+    try {
+      // Admin activity fetch must NOT increment init
+      await app.inject({
+        method: "GET",
+        url: "/api/admin/activities/act-funnel-score",
+        headers: adminHeaders,
+      });
+
+      const p1 = makeParticipantHeaders({ id: "fn_user_1", name: "用户1" });
+      const p2 = makeParticipantHeaders({ id: "fn_user_2", name: "用户2" });
+      const p3 = makeParticipantHeaders({ id: "fn_user_3", name: "用户3" });
+      const p4 = makeParticipantHeaders({ id: "fn_user_4", name: "用户4" });
+
+      // All 4 participants init scoreActivity
+      for (const hdr of [p1, p2, p3, p4]) {
+        const initRes = await app.inject({
+          method: "GET",
+          url: "/api/activities/act-funnel-score/init",
+          headers: hdr,
+        });
+        expect(initRes.statusCode).toBe(200);
+      }
+
+      // p1: session -> finish with low score (50 < 100, not eligible)
+      const s1 = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/activities/act-funnel-score/sessions",
+            headers: p1,
+            payload: {},
+          })
+        ).json(),
+      );
+      currentNowMs += 5000;
+      await app.inject({
+        method: "POST",
+        url: `/api/sessions/${s1.sessionId}/finish`,
+        headers: p1,
+        payload: { playToken: s1.playToken, score: 50, durationMs: 5000 },
+      });
+
+      // p2: session -> finish (150, eligible) -> draw (win fn-code) -> redeem
+      const s2 = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/activities/act-funnel-score/sessions",
+            headers: p2,
+            payload: {},
+          })
+        ).json(),
+      );
+      currentNowMs += 6000;
+      await app.inject({
+        method: "POST",
+        url: `/api/sessions/${s2.sessionId}/finish`,
+        headers: p2,
+        payload: { playToken: s2.playToken, score: 150, durationMs: 6000 },
+      });
+      const d2 = DrawResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/activities/act-funnel-score/draws",
+            headers: p2,
+            payload: {
+              idempotencyKey: "fn-idem-2",
+              sessionId: s2.sessionId,
+              playToken: s2.playToken,
+            },
+          })
+        ).json(),
+      );
+      if (d2.outcome.kind !== "win" || d2.outcome.record.status !== "issued") {
+        throw new Error("Expected redeem_code win for p2");
+      }
+      const verifyRes = await app.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        headers: adminHeaders,
+        payload: { code: d2.outcome.record.redeemCode, operatorId: "staff-1" },
+      });
+      expect(verifyRes.statusCode).toBe(200);
+
+      // p3: session -> finish (180, eligible) -> draw (win fn-lead) -> submit lead
+      const s3 = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/activities/act-funnel-score/sessions",
+            headers: p3,
+            payload: {},
+          })
+        ).json(),
+      );
+      currentNowMs += 6000;
+      await app.inject({
+        method: "POST",
+        url: `/api/sessions/${s3.sessionId}/finish`,
+        headers: p3,
+        payload: { playToken: s3.playToken, score: 180, durationMs: 6000 },
+      });
+      const d3 = DrawResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/activities/act-funnel-score/draws",
+            headers: p3,
+            payload: {
+              idempotencyKey: "fn-idem-3",
+              sessionId: s3.sessionId,
+              playToken: s3.playToken,
+            },
+          })
+        ).json(),
+      );
+      if (
+        d3.outcome.kind !== "win" ||
+        d3.outcome.record.status !== "pending_lead"
+      ) {
+        throw new Error("Expected lead_capture win for p3");
+      }
+      const leadRes = await app.inject({
+        method: "POST",
+        url: `/api/prizes/${d3.outcome.record.recordId}/lead`,
+        headers: p3,
+        payload: { lead: { name: "王小明", phone: "13800138000" } },
+      });
+      expect(leadRes.statusCode).toBe(200);
+
+      // p4: pure-lottery activity (init -> session -> direct draw miss)
+      await app.inject({
+        method: "GET",
+        url: "/api/activities/act-funnel-lottery/init",
+        headers: p4,
+      });
+      const s4 = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/activities/act-funnel-lottery/sessions",
+            headers: p4,
+            payload: {},
+          })
+        ).json(),
+      );
+      await app.inject({
+        method: "POST",
+        url: "/api/activities/act-funnel-lottery/draws",
+        headers: p4,
+        payload: {
+          idempotencyKey: "fn-idem-4",
+          sessionId: s4.sessionId,
+          playToken: s4.playToken,
+        },
+      });
+
+      // Single-activity funnel verification for act-funnel-score
+      const scopedRes = await app.inject({
+        method: "GET",
+        url: "/api/admin/analytics/funnel?activityId=act-funnel-score",
+        headers: adminHeaders,
+      });
+      expect(scopedRes.statusCode).toBe(200);
+      const scoped = ActivityAnalyticsFunnelResponseSchema.parse(
+        scopedRes.json(),
+      );
+      expect(scoped.activityId).toBe("act-funnel-score");
+      expect(scoped.title).toBe("漏斗测试计分赛");
+      expect(scoped.totalActivities).toBe(1);
+      expect(scoped.uniqueParticipants).toBe(4);
+      expect(scoped.steps).toEqual([
+        { key: "init", label: "浏览初始化", count: 4, rateFromInit: 1 },
+        { key: "session", label: "开始参与", count: 3, rateFromInit: 0.75 },
+        { key: "finished", label: "完成挑战", count: 3, rateFromInit: 0.75 },
+        { key: "eligible", label: "达标可抽", count: 2, rateFromInit: 0.5 },
+        { key: "drawn", label: "发起抽奖", count: 2, rateFromInit: 0.5 },
+        { key: "won", label: "成功中奖", count: 2, rateFromInit: 0.5 },
+        { key: "lead_submitted", label: "提交留资", count: 1, rateFromInit: 0.25 },
+        { key: "redeemed", label: "到店核销", count: 1, rateFromInit: 0.25 },
+      ]);
+      expect(scoped.prizeBreakdown).toEqual([
+        {
+          prizeId: "fn-code",
+          name: "核销咖啡券",
+          kind: "redeem_code",
+          weight: 40,
+          totalStock: 10,
+          remainingStock: 9,
+          wonCount: 1,
+          redeemedCount: 1,
+        },
+        {
+          prizeId: "fn-lead",
+          name: "留资礼盒",
+          kind: "lead_capture",
+          weight: 40,
+          totalStock: 5,
+          remainingStock: 4,
+          wonCount: 1,
+          redeemedCount: 0,
+        },
+        {
+          prizeId: "fn-miss",
+          name: "谢谢参与",
+          kind: "none",
+          weight: 20,
+          totalStock: null,
+          remainingStock: null,
+          wonCount: 0,
+          redeemedCount: 0,
+        },
+      ]);
+
+      // Global funnel verification (aggregates both activities)
+      const globalRes = await app.inject({
+        method: "GET",
+        url: "/api/admin/analytics/funnel",
+        headers: adminHeaders,
+      });
+      expect(globalRes.statusCode).toBe(200);
+      const globalFunnel = ActivityAnalyticsFunnelResponseSchema.parse(
+        globalRes.json(),
+      );
+      expect(globalFunnel.activityId).toBeNull();
+      expect(globalFunnel.totalActivities).toBe(2);
+      expect(globalFunnel.uniqueParticipants).toBe(4);
+      expect(globalFunnel.steps.map((s) => [s.key, s.count])).toEqual([
+        ["init", 5],
+        ["session", 4],
+        ["finished", 4],
+        ["eligible", 3],
+        ["drawn", 3],
+        ["won", 2],
+        ["lead_submitted", 1],
+        ["redeemed", 1],
+      ]);
+      expect(globalFunnel.prizeBreakdown.map((p) => p.prizeId)).toEqual([
+        "fn-code",
+        "fn-lead",
+      ]);
+
+      // Removing a previously-won prize keeps it in single-activity prizeBreakdown so sum(wonCount) === steps[won]
+      const withoutCodePrize = ActivitySnapshotSchema.parse({
+        ...scoreActivity,
+        prizes: [scoreActivity.prizes[1], scoreActivity.prizes[2]],
+      });
+      const removePrizeRes = await app.inject({
+        method: "PUT",
+        url: "/api/admin/activities/act-funnel-score",
+        headers: adminHeaders,
+        payload: { activity: withoutCodePrize },
+      });
+      expect(removePrizeRes.statusCode).toBe(200);
+
+      const scopedAfterRemove = ActivityAnalyticsFunnelResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/api/admin/analytics/funnel?activityId=act-funnel-score",
+            headers: adminHeaders,
+          })
+        ).json(),
+      );
+      const wonStepCount =
+        scopedAfterRemove.steps.find((s) => s.key === "won")?.count ?? 0;
+      const breakdownWonSum = scopedAfterRemove.prizeBreakdown.reduce(
+        (sum, p) => sum + p.wonCount,
+        0,
+      );
+      expect(breakdownWonSum).toBe(wonStepCount);
+      expect(
+        scopedAfterRemove.prizeBreakdown.find((p) => p.prizeId === "fn-code"),
+      ).toEqual({
+        prizeId: "fn-code",
+        name: "核销咖啡券",
+        kind: "redeem_code",
+        weight: 0,
+        totalStock: null,
+        remainingStock: null,
+        wonCount: 1,
+        redeemedCount: 1,
+      });
+
+      // Unknown activityId -> 404, malformed activityId -> 400
+      const notFoundFunnel = await app.inject({
+        method: "GET",
+        url: "/api/admin/analytics/funnel?activityId=act-does-not-exist",
+        headers: adminHeaders,
+      });
+      expect(notFoundFunnel.statusCode).toBe(404);
+      expect(ApiErrorSchema.parse(notFoundFunnel.json()).code).toBe("NOT_FOUND");
+
+      const invalidFunnel = await app.inject({
+        method: "GET",
+        url: "/api/admin/analytics/funnel?activityId=bad%20id%21",
+        headers: adminHeaders,
+      });
+      expect(invalidFunnel.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(invalidFunnel.json()).code).toBe(
+        "BAD_REQUEST",
+      );
     } finally {
       await app.close();
     }

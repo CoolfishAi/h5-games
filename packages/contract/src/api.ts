@@ -24,6 +24,7 @@ export const ApiErrorCodeSchema = z.enum([
   "UNAUTHORIZED",
   "FORBIDDEN",
   "NOT_FOUND",
+  "CONFLICT",
   "ACTIVITY_INACTIVE",
   "NO_PLAYS_LEFT",
   "INVALID_PLAY_TOKEN",
@@ -204,3 +205,73 @@ export const VerifyRedeemResponseSchema = z.object({
   record: RedeemedPrizeRecordSchema,
 });
 export type VerifyRedeemResponse = z.infer<typeof VerifyRedeemResponseSchema>;
+
+export const AdminUpsertActivityRequestSchema = z.object({
+  activity: ActivitySnapshotSchema,
+});
+export type AdminUpsertActivityRequest = z.infer<
+  typeof AdminUpsertActivityRequestSchema
+>;
+
+export const AdminActivityResponseSchema = z.object({
+  activity: ActivitySnapshotSchema,
+  created: z.boolean(),
+});
+export type AdminActivityResponse = z.infer<typeof AdminActivityResponseSchema>;
+
+export const AdminGetActivityResponseSchema = z.object({
+  activity: ActivitySnapshotSchema,
+  prizeInventory: z.array(PrizeInventoryItemSchema),
+});
+export type AdminGetActivityResponse = z.infer<
+  typeof AdminGetActivityResponseSchema
+>;
+
+export const AnalyticsFunnelStepKeySchema = z.enum([
+  "init",
+  "session",
+  "finished",
+  "eligible",
+  "drawn",
+  "won",
+  "lead_submitted",
+  "redeemed",
+]);
+export type AnalyticsFunnelStepKey = z.infer<
+  typeof AnalyticsFunnelStepKeySchema
+>;
+
+export const AnalyticsFunnelStepSchema = z.object({
+  key: AnalyticsFunnelStepKeySchema,
+  label: z.string().trim().min(1),
+  count: z.number().int().nonnegative(),
+  rateFromInit: z.number().min(0).max(1),
+});
+export type AnalyticsFunnelStep = z.infer<typeof AnalyticsFunnelStepSchema>;
+
+export const AnalyticsPrizeBreakdownSchema = z.object({
+  prizeId: PrizeIdSchema,
+  name: z.string().trim().min(1).max(64),
+  kind: z.enum(["none", "redeem_code", "lead_capture"]),
+  weight: z.number().nonnegative(),
+  totalStock: z.number().int().nonnegative().nullable(),
+  remainingStock: z.number().int().nonnegative().nullable(),
+  wonCount: z.number().int().nonnegative(),
+  redeemedCount: z.number().int().nonnegative(),
+});
+export type AnalyticsPrizeBreakdown = z.infer<
+  typeof AnalyticsPrizeBreakdownSchema
+>;
+
+export const ActivityAnalyticsFunnelResponseSchema = z.object({
+  activityId: ActivityIdSchema.nullable(),
+  title: z.string().trim().min(1),
+  totalActivities: z.number().int().nonnegative(),
+  uniqueParticipants: z.number().int().nonnegative(),
+  steps: z.array(AnalyticsFunnelStepSchema),
+  prizeBreakdown: z.array(AnalyticsPrizeBreakdownSchema),
+  generatedAt: IsoDateTimeSchema,
+});
+export type ActivityAnalyticsFunnelResponse = z.infer<
+  typeof ActivityAnalyticsFunnelResponseSchema
+>;

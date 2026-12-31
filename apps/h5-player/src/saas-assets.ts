@@ -21,6 +21,8 @@ export type WorkbenchView =
   | "home"
   | "gallery"
   | "player"
+  | "editor"
+  | "analytics"
   | "verify"
   | "pricing"
   | "cases";

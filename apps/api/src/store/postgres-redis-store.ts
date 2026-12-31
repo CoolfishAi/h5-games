@@ -3,15 +3,21 @@ import { Pool } from "pg";
 import { Redis } from "ioredis";
 import { z } from "zod";
 import {
+  ActivityIdSchema,
   ActivitySnapshotSchema,
   LeadSubmittedPrizeRecordSchema,
+  PrizeIdSchema,
   RedeemedPrizeRecordSchema,
   normalizeRedeemCode,
   validateRequiredLeadFields,
+  type ActivityAnalyticsFunnelResponse,
   type ActivityId,
   type ActivityInitResponse,
   type ActivityListResponse,
   type ActivitySnapshot,
+  type AdminActivityResponse,
+  type AdminGetActivityResponse,
+  type AnalyticsPrizeBreakdown,
   type CreateSessionResponse,
   type DrawResponse,
   type FinishSessionResponse,
@@ -41,17 +47,24 @@ import {
 } from "../domain/session.js";
 import {
   DEFAULT_SESSION_TTL_MS,
+  GLOBAL_FUNNEL_TITLE,
+  buildAnalyticsFunnelSteps,
+  buildGlobalPrizeBreakdown,
+  computeRemainingStockAfterUpsert,
   createDefaultIdGenerator,
   isActivityWindowOpen,
   toActivitySummary,
   toIsoDateTime,
   toBusinessDayKey,
+  validateActivityForUpsert,
   type GameStore,
   type IdGenerator,
+  type PrizeRecordStatsEntry,
   type StoreDriver,
 } from "./game-store.js";
 import {
   hashPlayToken,
+  isPgUniqueViolation,
   mapActivityRow,
   mapInventoryRow,
   mapLeaderboardRow,
@@ -78,6 +91,77 @@ ON CONFLICT (activity_id) DO UPDATE SET
   prizes_config = EXCLUDED.prizes_config,
   engine_params = EXCLUDED.engine_params,
   updated_at = NOW()`;
+
+const ADMIN_ACTIVITY_INSERT_SQL = `INSERT INTO activities (
+  activity_id, title, subtitle, engine_id, status,
+  starts_at, ends_at, skin_config, rules_config,
+  share_config, prizes_config, engine_params
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10::jsonb,$11::jsonb,$12::jsonb)`;
+
+const ADMIN_ACTIVITY_UPDATE_SQL = `UPDATE activities
+SET
+  title = $2,
+  subtitle = $3,
+  engine_id = $4,
+  status = $5,
+  starts_at = $6,
+  ends_at = $7,
+  skin_config = $8::jsonb,
+  rules_config = $9::jsonb,
+  share_config = $10::jsonb,
+  prizes_config = $11::jsonb,
+  engine_params = $12::jsonb,
+  updated_at = NOW()
+WHERE activity_id = $1`;
+
+const WonByPrizeRowSchema = z.object({
+  prize_id: PrizeIdSchema,
+  won_count: z.coerce.number().int().nonnegative(),
+});
+
+const InitCountRowSchema = z.object({
+  init_count: z.coerce.number().int().nonnegative(),
+});
+
+const SessionFunnelRowSchema = z.object({
+  session_count: z.coerce.number().int().nonnegative(),
+  finished_count: z.coerce.number().int().nonnegative(),
+  eligible_count: z.coerce.number().int().nonnegative(),
+  drawn_count: z.coerce.number().int().nonnegative(),
+});
+
+const PrizeFunnelRowSchema = z.object({
+  won_count: z.coerce.number().int().nonnegative(),
+  lead_submitted_count: z.coerce.number().int().nonnegative(),
+  redeemed_count: z.coerce.number().int().nonnegative(),
+});
+
+const UniqueParticipantsRowSchema = z.object({
+  unique_participants: z.coerce.number().int().nonnegative(),
+});
+
+const SinglePrizeRecordStatsRowSchema = z.object({
+  prize_id: PrizeIdSchema,
+  prize_name: z.string(),
+  kind: z.enum(["redeem_code", "lead_capture"]),
+  won_count: z.coerce.number().int().nonnegative(),
+  redeemed_count: z.coerce.number().int().nonnegative(),
+});
+
+const GlobalInventoryRowSchema = z.object({
+  activity_id: ActivityIdSchema,
+  prize_id: PrizeIdSchema,
+  remaining_stock: z.coerce.number().int().nonnegative(),
+});
+
+const GlobalPrizeRecordStatsRowSchema = z.object({
+  activity_id: ActivityIdSchema,
+  prize_id: PrizeIdSchema,
+  prize_name: z.string(),
+  kind: z.enum(["redeem_code", "lead_capture"]),
+  won_count: z.coerce.number().int().nonnegative(),
+  redeemed_count: z.coerce.number().int().nonnegative(),
+});
 
 const CountRowSchema = z.object({
   used_today: z.coerce.number().int().nonnegative(),
@@ -288,6 +372,7 @@ export class PostgresRedisGameStore implements GameStore {
 
     const nowMs = this.now();
     const dayKey = toBusinessDayKey(nowMs);
+    const nowIso = toIsoDateTime(nowMs);
 
     const [quotaRes, invRes] = await Promise.all([
       this.pool.query(
@@ -303,6 +388,11 @@ export class PostgresRedisGameStore implements GameStore {
          FROM prize_inventory
          WHERE activity_id = $1`,
         [input.activityId],
+      ),
+      this.pool.query(
+        `INSERT INTO activity_events (activity_id, participant_id, event_type, created_at)
+         VALUES ($1, $2, 'init', $3)`,
+        [input.activityId, input.participant.participantId, nowIso],
       ),
     ]);
 
@@ -849,6 +939,490 @@ export class PostgresRedisGameStore implements GameStore {
       statusCode: 400,
       code: "BAD_REQUEST",
       message: "Prize record cannot be verified with a redeem code",
+    });
+  }
+
+  async getActivityForAdmin(input: {
+    readonly activityId: ActivityId;
+  }): Promise<StoreResult<AdminGetActivityResponse>> {
+    const activity = await this.loadActivity(input.activityId);
+    if (activity === null) {
+      return fail({
+        statusCode: 404,
+        code: "NOT_FOUND",
+        message: `Activity '${input.activityId}' not found`,
+      });
+    }
+
+    const invRes = await this.pool.query(
+      `SELECT prize_id, remaining_stock
+       FROM prize_inventory
+       WHERE activity_id = $1`,
+      [input.activityId],
+    );
+
+    const stockByPrize = new Map<string, number>();
+    for (const row of invRes.rows) {
+      const mapped = mapInventoryRow(row);
+      if (mapped.remainingStock !== null) {
+        stockByPrize.set(mapped.prizeId, mapped.remainingStock);
+      }
+    }
+
+    const prizeInventory: PrizeInventoryItem[] = activity.prizes.map((prize) => {
+      if (prize.kind === "none") {
+        return { prizeId: prize.prizeId, remainingStock: null };
+      }
+      return {
+        prizeId: prize.prizeId,
+        remainingStock: stockByPrize.get(prize.prizeId) ?? 0,
+      };
+    });
+
+    return ok({
+      activity,
+      prizeInventory,
+    });
+  }
+
+  async upsertActivity(input: {
+    readonly activity: ActivitySnapshot;
+    readonly mode: "create" | "update";
+  }): Promise<StoreResult<AdminActivityResponse>> {
+    const validated = validateActivityForUpsert(input.activity);
+    if (!validated.ok) {
+      return validated;
+    }
+
+    const activity = validated.value;
+    const params = [
+      activity.activityId,
+      activity.title,
+      activity.subtitle ?? null,
+      activity.engineId,
+      activity.status,
+      activity.startsAt,
+      activity.endsAt,
+      JSON.stringify(activity.skin),
+      JSON.stringify(activity.rules),
+      JSON.stringify(activity.share),
+      JSON.stringify(activity.prizes),
+      JSON.stringify(activity.engineParams),
+    ];
+
+    const redisEntries: { readonly prizeId: string; readonly remainingStock: number }[] = [];
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+
+      if (input.mode === "create") {
+        try {
+          await client.query(ADMIN_ACTIVITY_INSERT_SQL, params);
+        } catch (error) {
+          if (isPgUniqueViolation(error)) {
+            await client.query("ROLLBACK");
+            return fail({
+              statusCode: 409,
+              code: "CONFLICT",
+              message: `Activity '${activity.activityId}' already exists`,
+            });
+          }
+          throw error;
+        }
+      } else {
+        const lockRes = await client.query(
+          `SELECT activity_id FROM activities WHERE activity_id = $1 FOR UPDATE`,
+          [activity.activityId],
+        );
+        if (lockRes.rowCount === 0) {
+          await client.query("ROLLBACK");
+          return fail({
+            statusCode: 404,
+            code: "NOT_FOUND",
+            message: `Activity '${activity.activityId}' not found`,
+          });
+        }
+        await client.query(
+          `SELECT prize_id FROM prize_inventory WHERE activity_id = $1 FOR UPDATE`,
+          [activity.activityId],
+        );
+        await client.query(ADMIN_ACTIVITY_UPDATE_SQL, params);
+      }
+
+      const wonRes = await client.query(
+        `SELECT prize_id, COUNT(*)::int AS won_count
+         FROM prize_records
+         WHERE activity_id = $1
+         GROUP BY prize_id`,
+        [activity.activityId],
+      );
+      const wonByPrize = new Map<string, number>();
+      for (const rawRow of wonRes.rows) {
+        const row = WonByPrizeRowSchema.parse(rawRow);
+        wonByPrize.set(row.prize_id, row.won_count);
+      }
+
+      const stockedPrizes = activity.prizes.filter(
+        (prize) => prize.kind !== "none",
+      );
+      const activePrizeIds = stockedPrizes.map((prize) => prize.prizeId);
+
+      if (activePrizeIds.length > 0) {
+        await client.query(
+          `DELETE FROM prize_inventory
+           WHERE activity_id = $1 AND NOT (prize_id = ANY($2::varchar[]))`,
+          [activity.activityId, activePrizeIds],
+        );
+      } else {
+        await client.query(
+          `DELETE FROM prize_inventory WHERE activity_id = $1`,
+          [activity.activityId],
+        );
+      }
+
+      for (const prize of stockedPrizes) {
+        const wonCount = wonByPrize.get(prize.prizeId) ?? 0;
+        const remainingStock = computeRemainingStockAfterUpsert(
+          prize.totalStock,
+          wonCount,
+        );
+        await client.query(
+          `INSERT INTO prize_inventory (
+             activity_id, prize_id, kind, weight, total_stock, remaining_stock, updated_at
+           ) VALUES ($1,$2,$3,$4,$5,$6,NOW())
+           ON CONFLICT (activity_id, prize_id) DO UPDATE SET
+             kind = EXCLUDED.kind,
+             weight = EXCLUDED.weight,
+             total_stock = EXCLUDED.total_stock,
+             remaining_stock = EXCLUDED.remaining_stock,
+             updated_at = NOW()`,
+          [
+            activity.activityId,
+            prize.prizeId,
+            prize.kind,
+            prize.weight,
+            prize.totalStock,
+            remainingStock,
+          ],
+        );
+        redisEntries.push({
+          prizeId: prize.prizeId,
+          remainingStock,
+        });
+      }
+
+      const stockKey = `${this.keyPrefix}:stock:${activity.activityId}`;
+      const tx = this.redis.multi();
+      tx.del(stockKey);
+      if (redisEntries.length > 0) {
+        const hashArgs: string[] = [];
+        for (const entry of redisEntries) {
+          hashArgs.push(entry.prizeId, String(entry.remainingStock));
+        }
+        tx.hset(stockKey, ...hashArgs);
+      }
+      const execResults = await tx.exec();
+      if (execResults === null) {
+        throw new Error(
+          `Redis transaction aborted while syncing stock for '${activity.activityId}'`,
+        );
+      }
+      for (const [err] of execResults) {
+        if (err !== null) {
+          throw err;
+        }
+      }
+
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    return ok({
+      activity,
+      created: input.mode === "create",
+    });
+  }
+
+  async getAnalyticsFunnel(input: {
+    readonly activityId: ActivityId | null;
+  }): Promise<StoreResult<ActivityAnalyticsFunnelResponse>> {
+    const generatedAt = toIsoDateTime(this.now());
+
+    if (input.activityId !== null) {
+      const activity = await this.loadActivity(input.activityId);
+      if (activity === null) {
+        return fail({
+          statusCode: 404,
+          code: "NOT_FOUND",
+          message: `Activity '${input.activityId}' not found`,
+        });
+      }
+
+      const [initRes, sessRes, prizeAggRes, uniqueRes, invRes, statsRes] =
+        await Promise.all([
+          this.pool.query(
+            `SELECT COUNT(*)::int AS init_count
+             FROM activity_events
+             WHERE activity_id = $1 AND event_type = 'init'`,
+            [input.activityId],
+          ),
+          this.pool.query(
+            `SELECT
+               COUNT(*)::int AS session_count,
+               COUNT(*) FILTER (WHERE state IN ('finished', 'drawn'))::int AS finished_count,
+               COUNT(*) FILTER (WHERE eligible_for_draw IS TRUE OR state = 'drawn')::int AS eligible_count,
+               COUNT(*) FILTER (WHERE state = 'drawn')::int AS drawn_count
+             FROM play_sessions
+             WHERE activity_id = $1`,
+            [input.activityId],
+          ),
+          this.pool.query(
+            `SELECT
+               COUNT(*)::int AS won_count,
+               COUNT(*) FILTER (WHERE status = 'lead_submitted' OR lead_info IS NOT NULL)::int AS lead_submitted_count,
+               COUNT(*) FILTER (WHERE status = 'redeemed')::int AS redeemed_count
+             FROM prize_records
+             WHERE activity_id = $1`,
+            [input.activityId],
+          ),
+          this.pool.query(
+            `SELECT COUNT(DISTINCT participant_id)::int AS unique_participants
+             FROM (
+               SELECT participant_id FROM activity_events WHERE activity_id = $1
+               UNION
+               SELECT participant_id FROM play_sessions WHERE activity_id = $1
+             ) participants`,
+            [input.activityId],
+          ),
+          this.pool.query(
+            `SELECT prize_id, remaining_stock
+             FROM prize_inventory
+             WHERE activity_id = $1`,
+            [input.activityId],
+          ),
+          this.pool.query(
+            `SELECT
+               prize_id,
+               MAX(prize_name) AS prize_name,
+               MAX(kind) AS kind,
+               COUNT(*)::int AS won_count,
+               COUNT(*) FILTER (WHERE status = 'redeemed')::int AS redeemed_count
+             FROM prize_records
+             WHERE activity_id = $1
+             GROUP BY prize_id`,
+            [input.activityId],
+          ),
+        ]);
+
+      const initRow = InitCountRowSchema.parse(initRes.rows[0]);
+      const sessRow = SessionFunnelRowSchema.parse(sessRes.rows[0]);
+      const prizeRow = PrizeFunnelRowSchema.parse(prizeAggRes.rows[0]);
+      const uniqueRow = UniqueParticipantsRowSchema.parse(uniqueRes.rows[0]);
+
+      const stockByPrize = new Map<string, number>();
+      for (const row of invRes.rows) {
+        const mapped = mapInventoryRow(row);
+        if (mapped.remainingStock !== null) {
+          stockByPrize.set(mapped.prizeId, mapped.remainingStock);
+        }
+      }
+
+      const statsByPrize = new Map<
+        string,
+        {
+          readonly prizeId: PrizeRecordStatsEntry["prizeId"];
+          readonly prizeName: string;
+          readonly kind: "redeem_code" | "lead_capture";
+          readonly wonCount: number;
+          readonly redeemedCount: number;
+        }
+      >();
+      for (const rawRow of statsRes.rows) {
+        const row = SinglePrizeRecordStatsRowSchema.parse(rawRow);
+        statsByPrize.set(row.prize_id, {
+          prizeId: row.prize_id,
+          prizeName: row.prize_name,
+          kind: row.kind,
+          wonCount: row.won_count,
+          redeemedCount: row.redeemed_count,
+        });
+      }
+
+      const steps = buildAnalyticsFunnelSteps({
+        init: initRow.init_count,
+        session: sessRow.session_count,
+        finished: sessRow.finished_count,
+        eligible: sessRow.eligible_count,
+        drawn: sessRow.drawn_count,
+        won: prizeRow.won_count,
+        lead_submitted: prizeRow.lead_submitted_count,
+        redeemed: prizeRow.redeemed_count,
+      });
+
+      const configuredPrizeIds = new Set<string>();
+      const prizeBreakdown: AnalyticsPrizeBreakdown[] = activity.prizes.map(
+        (prize) => {
+          configuredPrizeIds.add(prize.prizeId);
+          const stats = statsByPrize.get(prize.prizeId);
+          return {
+            prizeId: prize.prizeId,
+            name: prize.name,
+            kind: prize.kind,
+            weight: prize.weight,
+            totalStock: prize.kind === "none" ? null : prize.totalStock,
+            remainingStock:
+              prize.kind === "none"
+                ? null
+                : (stockByPrize.get(prize.prizeId) ?? 0),
+            wonCount: stats?.wonCount ?? 0,
+            redeemedCount: stats?.redeemedCount ?? 0,
+          };
+        },
+      );
+      const removedHistoricalPrizes = Array.from(statsByPrize.values())
+        .filter((stat) => stat.wonCount > 0 && !configuredPrizeIds.has(stat.prizeId))
+        .sort((a, b) => {
+          if (b.wonCount !== a.wonCount) {
+            return b.wonCount - a.wonCount;
+          }
+          return a.prizeId.localeCompare(b.prizeId);
+        });
+      for (const removed of removedHistoricalPrizes) {
+        prizeBreakdown.push({
+          prizeId: removed.prizeId,
+          name: removed.prizeName,
+          kind: removed.kind,
+          weight: 0,
+          totalStock: null,
+          remainingStock: null,
+          wonCount: removed.wonCount,
+          redeemedCount: removed.redeemedCount,
+        });
+      }
+
+      return ok({
+        activityId: activity.activityId,
+        title: activity.title,
+        totalActivities: 1,
+        uniqueParticipants: uniqueRow.unique_participants,
+        steps,
+        prizeBreakdown,
+        generatedAt,
+      });
+    }
+
+    const [
+      activitiesRes,
+      initRes,
+      sessRes,
+      prizeAggRes,
+      uniqueRes,
+      invRes,
+      statsRes,
+    ] = await Promise.all([
+      this.pool.query(
+        `SELECT * FROM activities ORDER BY created_at ASC, activity_id ASC`,
+      ),
+      this.pool.query(
+        `SELECT COUNT(*)::int AS init_count
+         FROM activity_events
+         WHERE event_type = 'init'`,
+      ),
+      this.pool.query(
+        `SELECT
+           COUNT(*)::int AS session_count,
+           COUNT(*) FILTER (WHERE state IN ('finished', 'drawn'))::int AS finished_count,
+           COUNT(*) FILTER (WHERE eligible_for_draw IS TRUE OR state = 'drawn')::int AS eligible_count,
+           COUNT(*) FILTER (WHERE state = 'drawn')::int AS drawn_count
+         FROM play_sessions`,
+      ),
+      this.pool.query(
+        `SELECT
+           COUNT(*)::int AS won_count,
+           COUNT(*) FILTER (WHERE status = 'lead_submitted' OR lead_info IS NOT NULL)::int AS lead_submitted_count,
+           COUNT(*) FILTER (WHERE status = 'redeemed')::int AS redeemed_count
+         FROM prize_records`,
+      ),
+      this.pool.query(
+        `SELECT COUNT(DISTINCT participant_id)::int AS unique_participants
+         FROM (
+           SELECT participant_id FROM activity_events
+           UNION
+           SELECT participant_id FROM play_sessions
+         ) participants`,
+      ),
+      this.pool.query(
+        `SELECT activity_id, prize_id, remaining_stock FROM prize_inventory`,
+      ),
+      this.pool.query(
+        `SELECT
+           activity_id,
+           prize_id,
+           MAX(prize_name) AS prize_name,
+           MAX(kind) AS kind,
+           COUNT(*)::int AS won_count,
+           COUNT(*) FILTER (WHERE status = 'redeemed')::int AS redeemed_count
+         FROM prize_records
+         GROUP BY activity_id, prize_id`,
+      ),
+    ]);
+
+    const activities = activitiesRes.rows.map((row) => mapActivityRow(row));
+    const initRow = InitCountRowSchema.parse(initRes.rows[0]);
+    const sessRow = SessionFunnelRowSchema.parse(sessRes.rows[0]);
+    const prizeRow = PrizeFunnelRowSchema.parse(prizeAggRes.rows[0]);
+    const uniqueRow = UniqueParticipantsRowSchema.parse(uniqueRes.rows[0]);
+
+    const remainingStockByActivityPrize = new Map<string, number>();
+    for (const rawRow of invRes.rows) {
+      const row = GlobalInventoryRowSchema.parse(rawRow);
+      remainingStockByActivityPrize.set(
+        `${row.activity_id}::${row.prize_id}`,
+        row.remaining_stock,
+      );
+    }
+
+    const recordStats: PrizeRecordStatsEntry[] = statsRes.rows.map((rawRow) => {
+      const row = GlobalPrizeRecordStatsRowSchema.parse(rawRow);
+      return {
+        activityId: row.activity_id,
+        prizeId: row.prize_id,
+        prizeName: row.prize_name,
+        kind: row.kind,
+        wonCount: row.won_count,
+        redeemedCount: row.redeemed_count,
+      };
+    });
+
+    const steps = buildAnalyticsFunnelSteps({
+      init: initRow.init_count,
+      session: sessRow.session_count,
+      finished: sessRow.finished_count,
+      eligible: sessRow.eligible_count,
+      drawn: sessRow.drawn_count,
+      won: prizeRow.won_count,
+      lead_submitted: prizeRow.lead_submitted_count,
+      redeemed: prizeRow.redeemed_count,
+    });
+
+    const prizeBreakdown = buildGlobalPrizeBreakdown({
+      activities,
+      remainingStockByActivityPrize,
+      recordStats,
+    });
+
+    return ok({
+      activityId: null,
+      title: GLOBAL_FUNNEL_TITLE,
+      totalActivities: activities.length,
+      uniqueParticipants: uniqueRow.unique_participants,
+      steps,
+      prizeBreakdown,
+      generatedAt,
     });
   }
 

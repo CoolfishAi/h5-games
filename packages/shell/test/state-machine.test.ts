@@ -521,6 +521,198 @@ describe("API client headers, boundary validation, and registry", () => {
     }
   });
 
+  it("supports admin activity CRUD (GET/POST/PUT) and analytics funnel queries with x-admin-key and never forwards participant auth headers", async () => {
+    const calls: {
+      method: string;
+      url: string;
+      adminKey: string | null;
+      authorization: string | null;
+      participantId: string | null;
+    }[] = [];
+    let getHeadersCalls = 0;
+    const sampleActivity = makeInitResponse("wheel-lottery").activity;
+
+    const fakeFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = (init?.method ?? "GET").toUpperCase();
+      const hdrs = new Headers(init?.headers);
+      calls.push({
+        method,
+        url,
+        adminKey: hdrs.get("x-admin-key"),
+        authorization: hdrs.get("authorization"),
+        participantId: hdrs.get("x-participant-id"),
+      });
+
+      if (method === "POST" && url.endsWith("/api/admin/redeem/verify")) {
+        return new Response(
+          JSON.stringify({
+            verified: true,
+            record: {
+              recordId: "rec-9",
+              activityId: "act-spring-wheel",
+              participantId: "guest-1001",
+              prizeId: "prize-coffee",
+              prizeName: "精品美式兑换券",
+              prizeImageUrl: "/assets/coffee.png",
+              wonAt: ISO_NOW,
+              status: "redeemed",
+              kind: "redeem_code",
+              redeemCode: "CF-1234-ABCD",
+              redeemedAt: ISO_NOW,
+              operatorId: "staff-01",
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+
+      if (method === "GET" && url.includes("/api/admin/activities/")) {
+        return new Response(
+          JSON.stringify({
+            activity: sampleActivity,
+            prizeInventory: [
+              { prizeId: "prize-thanks", remainingStock: null },
+              { prizeId: "prize-giftbox", remainingStock: 10 },
+              { prizeId: "prize-coffee", remainingStock: 50 },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+
+      if (method === "POST" && url.endsWith("/api/admin/activities")) {
+        return new Response(
+          JSON.stringify({ activity: sampleActivity, created: true }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+
+      if (method === "PUT" && url.includes("/api/admin/activities/")) {
+        return new Response(
+          JSON.stringify({ activity: sampleActivity, created: false }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+
+      if (method === "GET" && url.includes("/api/admin/analytics/funnel")) {
+        return new Response(
+          JSON.stringify({
+            activityId: url.includes("activityId=")
+              ? "act-spring-wheel"
+              : null,
+            title: url.includes("activityId=") ? "新春大转盘" : "全部活动汇总",
+            totalActivities: 1,
+            uniqueParticipants: 3,
+            steps: [
+              { key: "init", label: "浏览初始化", count: 4, rateFromInit: 1 },
+            ],
+            prizeBreakdown: [],
+            generatedAt: ISO_NOW,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+
+      return new Response(
+        JSON.stringify({ code: "CONFLICT", message: "Already exists" }),
+        { status: 409, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const client = createGameApiClient({
+      baseUrl: "http://127.0.0.1:3100",
+      getHeaders: () => {
+        getHeadersCalls += 1;
+        return {
+          "x-host-env": "browser",
+          "x-participant-id": "guest-secret",
+          authorization: "Bearer h5p.signed.participant.token",
+        };
+      },
+      fetchImpl: fakeFetch,
+    });
+
+    const actId = parseActivityId("act-spring-wheel");
+    const fetched = await client.getAdminActivity(actId, {
+      adminKey: "adm-key-1",
+    });
+    expect(fetched.activity.activityId).toBe(actId);
+
+    const created = await client.createAdminActivity(
+      { activity: sampleActivity },
+      { adminKey: "adm-key-2" },
+    );
+    expect(created.created).toBe(true);
+
+    const updated = await client.updateAdminActivity(
+      actId,
+      { activity: sampleActivity },
+      { adminKey: "adm-key-3" },
+    );
+    expect(updated.created).toBe(false);
+
+    const globalFunnel = await client.getAnalyticsFunnel(null, {
+      adminKey: "adm-key-4",
+    });
+    expect(globalFunnel.activityId).toBeNull();
+
+    const scopedFunnel = await client.getAnalyticsFunnel(actId);
+    expect(scopedFunnel.activityId).toBe(actId);
+
+    const verified = await client.verifyRedeem({
+      code: "CF-1234-ABCD",
+      operatorId: "staff-01",
+    });
+    expect(verified.verified).toBe(true);
+
+    expect(getHeadersCalls).toBe(0);
+    expect(calls).toEqual([
+      {
+        method: "GET",
+        url: "http://127.0.0.1:3100/api/admin/activities/act-spring-wheel",
+        adminKey: "adm-key-1",
+        authorization: null,
+        participantId: null,
+      },
+      {
+        method: "POST",
+        url: "http://127.0.0.1:3100/api/admin/activities",
+        adminKey: "adm-key-2",
+        authorization: null,
+        participantId: null,
+      },
+      {
+        method: "PUT",
+        url: "http://127.0.0.1:3100/api/admin/activities/act-spring-wheel",
+        adminKey: "adm-key-3",
+        authorization: null,
+        participantId: null,
+      },
+      {
+        method: "GET",
+        url: "http://127.0.0.1:3100/api/admin/analytics/funnel",
+        adminKey: "adm-key-4",
+        authorization: null,
+        participantId: null,
+      },
+      {
+        method: "GET",
+        url: "http://127.0.0.1:3100/api/admin/analytics/funnel?activityId=act-spring-wheel",
+        adminKey: null,
+        authorization: null,
+        participantId: null,
+      },
+      {
+        method: "POST",
+        url: "http://127.0.0.1:3100/api/admin/redeem/verify",
+        adminKey: null,
+        authorization: null,
+        participantId: null,
+      },
+    ]);
+  });
+
   it("registers and resolves GameModule by branded EngineId", () => {
     const engineId = parseEngineId("wheel-lottery");
     const stubModule: GameModule = {

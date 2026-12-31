@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  ActivityAnalyticsFunnelResponseSchema,
   ActivityInitResponseSchema,
   ActivityListResponseSchema,
   ActivitySnapshotSchema,
   ActivitySummarySchema,
+  AdminActivityResponseSchema,
+  AdminGetActivityResponseSchema,
+  AdminUpsertActivityRequestSchema,
+  AnalyticsFunnelStepKeySchema,
+  ApiErrorCodeSchema,
   ApiErrorSchema,
   CreateSessionResponseSchema,
   DrawRequestSchema,
@@ -527,5 +533,68 @@ describe("HTTP API contract schemas", () => {
       details: { redeemCode: "CF-8899-ABCD" },
     });
     expect(apiError.code).toBe("REDEEM_CODE_ALREADY_REDEEMED");
+
+    expect(ApiErrorCodeSchema.parse("CONFLICT")).toBe("CONFLICT");
+
+    const upsertReq = AdminUpsertActivityRequestSchema.parse({
+      activity: snapshot,
+    });
+    expect(upsertReq.activity.activityId).toBe("spring-wheel-2026");
+
+    const upsertResp = AdminActivityResponseSchema.parse({
+      activity: snapshot,
+      created: true,
+    });
+    expect(upsertResp.created).toBe(true);
+
+    const adminGetResp = AdminGetActivityResponseSchema.parse({
+      activity: snapshot,
+      prizeInventory: [
+        { prizeId: "prize-thanks", remainingStock: null },
+        { prizeId: "prize-coffee", remainingStock: 88 },
+        { prizeId: "prize-giftbox", remainingStock: 10 },
+      ],
+    });
+    expect(adminGetResp.prizeInventory).toHaveLength(3);
+
+    const funnelResp = ActivityAnalyticsFunnelResponseSchema.parse({
+      activityId: "spring-wheel-2026",
+      title: "春日幸运大转盘",
+      totalActivities: 1,
+      uniqueParticipants: 12,
+      steps: [
+        { key: "init", label: "浏览初始化", count: 20, rateFromInit: 1 },
+        { key: "session", label: "开始参与", count: 15, rateFromInit: 0.75 },
+        { key: "finished", label: "完成挑战", count: 12, rateFromInit: 0.6 },
+        { key: "eligible", label: "达标可抽", count: 10, rateFromInit: 0.5 },
+        { key: "drawn", label: "发起抽奖", count: 10, rateFromInit: 0.5 },
+        { key: "won", label: "成功中奖", count: 6, rateFromInit: 0.3 },
+        { key: "lead_submitted", label: "提交留资", count: 2, rateFromInit: 0.1 },
+        { key: "redeemed", label: "到店核销", count: 3, rateFromInit: 0.15 },
+      ],
+      prizeBreakdown: [
+        {
+          prizeId: "prize-coffee",
+          name: "精品美式兑换券",
+          kind: "redeem_code",
+          weight: 30,
+          totalStock: 100,
+          remainingStock: 96,
+          wonCount: 4,
+          redeemedCount: 3,
+        },
+      ],
+      generatedAt: ISO_NOW,
+    });
+    expect(funnelResp.steps).toHaveLength(8);
+    expect(AnalyticsFunnelStepKeySchema.safeParse("redeemed").success).toBe(true);
+    expect(
+      ActivityAnalyticsFunnelResponseSchema.safeParse({
+        ...funnelResp,
+        steps: [
+          { key: "init", label: "浏览初始化", count: 1, rateFromInit: 1.5 },
+        ],
+      }).success,
+    ).toBe(false);
   });
 });

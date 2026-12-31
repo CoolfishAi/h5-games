@@ -7,11 +7,17 @@ import {
   parsePrizeRecordId,
   parseSessionId,
   validateRequiredLeadFields,
+  type ActivityAnalyticsFunnelResponse,
   type ActivityId,
   type ActivityInitResponse,
   type ActivityListResponse,
   type ActivitySnapshot,
   type ActivitySummary,
+  type AdminActivityResponse,
+  type AdminGetActivityResponse,
+  type AnalyticsFunnelStep,
+  type AnalyticsFunnelStepKey,
+  type AnalyticsPrizeBreakdown,
   type CreateSessionResponse,
   type DrawOutcome,
   type DrawResponse,
@@ -109,6 +115,16 @@ export interface GameStore {
     readonly code: RedeemCode;
     readonly operatorId: string;
   }): MaybePromise<StoreResult<VerifyRedeemResponse>>;
+  getActivityForAdmin(input: {
+    readonly activityId: ActivityId;
+  }): MaybePromise<StoreResult<AdminGetActivityResponse>>;
+  upsertActivity(input: {
+    readonly activity: ActivitySnapshot;
+    readonly mode: "create" | "update";
+  }): MaybePromise<StoreResult<AdminActivityResponse>>;
+  getAnalyticsFunnel(input: {
+    readonly activityId: ActivityId | null;
+  }): MaybePromise<StoreResult<ActivityAnalyticsFunnelResponse>>;
   close?(): Promise<void>;
 }
 
@@ -264,6 +280,211 @@ export function toActivitySummary(activity: ActivitySnapshot): ActivitySummary {
   };
 }
 
+export const GLOBAL_FUNNEL_TITLE = "全部活动汇总";
+export const MAX_GLOBAL_PRIZE_BREAKDOWN = 20;
+
+export const ANALYTICS_FUNNEL_STEP_DEFS: readonly {
+  readonly key: AnalyticsFunnelStepKey;
+  readonly label: string;
+}[] = [
+  { key: "init", label: "浏览初始化" },
+  { key: "session", label: "开始参与" },
+  { key: "finished", label: "完成挑战" },
+  { key: "eligible", label: "达标可抽" },
+  { key: "drawn", label: "发起抽奖" },
+  { key: "won", label: "成功中奖" },
+  { key: "lead_submitted", label: "提交留资" },
+  { key: "redeemed", label: "到店核销" },
+];
+
+export function validateActivityForUpsert(
+  rawActivity: ActivitySnapshot,
+): StoreResult<ActivitySnapshot> {
+  const parsed = ActivitySnapshotSchema.safeParse(rawActivity);
+  if (!parsed.success) {
+    return fail({
+      statusCode: 400,
+      code: "BAD_REQUEST",
+      message: "Invalid activity configuration",
+      details: {
+        issues: parsed.error.issues.map((issue) => ({
+          path: issue.path.join("."),
+          message: issue.message,
+        })),
+      },
+    });
+  }
+
+  const activity = parsed.data;
+  const startsAtMs = Date.parse(activity.startsAt);
+  const endsAtMs = Date.parse(activity.endsAt);
+  if (
+    !Number.isFinite(startsAtMs) ||
+    !Number.isFinite(endsAtMs) ||
+    endsAtMs <= startsAtMs
+  ) {
+    return fail({
+      statusCode: 400,
+      code: "BAD_REQUEST",
+      message: "Activity endsAt must be strictly after startsAt",
+    });
+  }
+
+  const seenPrizeIds = new Set<string>();
+  let totalWeight = 0;
+  for (const prize of activity.prizes) {
+    if (seenPrizeIds.has(prize.prizeId)) {
+      return fail({
+        statusCode: 400,
+        code: "BAD_REQUEST",
+        message: `Duplicate prizeId '${prize.prizeId}' in activity prizes`,
+      });
+    }
+    seenPrizeIds.add(prize.prizeId);
+    totalWeight += prize.weight;
+  }
+
+  if (!Number.isFinite(totalWeight) || totalWeight <= 0) {
+    return fail({
+      statusCode: 400,
+      code: "BAD_REQUEST",
+      message: "Total prize weight must be greater than 0",
+    });
+  }
+
+  return ok(activity);
+}
+
+export function computeRemainingStockAfterUpsert(
+  totalStock: number,
+  wonCount: number,
+): number {
+  return Math.max(0, Math.min(totalStock, totalStock - wonCount));
+}
+
+export function buildAnalyticsFunnelSteps(
+  counts: Readonly<Record<AnalyticsFunnelStepKey, number>>,
+): AnalyticsFunnelStep[] {
+  const initCount = counts.init;
+  return ANALYTICS_FUNNEL_STEP_DEFS.map(({ key, label }) => {
+    const count = counts[key];
+    const rateFromInit =
+      initCount > 0 ? Math.min(1, Number((count / initCount).toFixed(4))) : 0;
+    return {
+      key,
+      label,
+      count,
+      rateFromInit,
+    };
+  });
+}
+
+export interface PrizeRecordStatsEntry {
+  readonly activityId: ActivityId;
+  readonly prizeId: PrizeId;
+  readonly prizeName: string;
+  readonly kind: "redeem_code" | "lead_capture";
+  readonly wonCount: number;
+  readonly redeemedCount: number;
+}
+
+export function buildGlobalPrizeBreakdown(input: {
+  readonly activities: readonly ActivitySnapshot[];
+  readonly remainingStockByActivityPrize: ReadonlyMap<string, number>;
+  readonly recordStats: readonly PrizeRecordStatsEntry[];
+}): AnalyticsPrizeBreakdown[] {
+  const recordStatsByActivityPrize = new Map<string, PrizeRecordStatsEntry>();
+  for (const entry of input.recordStats) {
+    recordStatsByActivityPrize.set(
+      inventoryKey(entry.activityId, entry.prizeId),
+      entry,
+    );
+  }
+
+  interface MutableBreakdown {
+    readonly prizeId: PrizeId;
+    readonly name: string;
+    readonly kind: "none" | "redeem_code" | "lead_capture";
+    weight: number;
+    totalStock: number | null;
+    remainingStock: number | null;
+    wonCount: number;
+    redeemedCount: number;
+  }
+
+  const aggregated = new Map<PrizeId, MutableBreakdown>();
+  const matchedStatKeys = new Set<string>();
+
+  for (const activity of input.activities) {
+    for (const prize of activity.prizes) {
+      if (prize.kind === "none") {
+        continue;
+      }
+      const key = inventoryKey(activity.activityId, prize.prizeId);
+      const remaining = input.remainingStockByActivityPrize.get(key) ?? 0;
+      const stats = recordStatsByActivityPrize.get(key);
+      if (stats !== undefined) {
+        matchedStatKeys.add(key);
+      }
+
+      const existing = aggregated.get(prize.prizeId);
+      if (existing === undefined) {
+        aggregated.set(prize.prizeId, {
+          prizeId: prize.prizeId,
+          name: prize.name,
+          kind: prize.kind,
+          weight: prize.weight,
+          totalStock: prize.totalStock,
+          remainingStock: remaining,
+          wonCount: stats?.wonCount ?? 0,
+          redeemedCount: stats?.redeemedCount ?? 0,
+        });
+      } else {
+        existing.weight += prize.weight;
+        existing.totalStock = (existing.totalStock ?? 0) + prize.totalStock;
+        existing.remainingStock = (existing.remainingStock ?? 0) + remaining;
+        existing.wonCount += stats?.wonCount ?? 0;
+        existing.redeemedCount += stats?.redeemedCount ?? 0;
+      }
+    }
+  }
+
+  for (const entry of input.recordStats) {
+    const key = inventoryKey(entry.activityId, entry.prizeId);
+    if (matchedStatKeys.has(key)) {
+      continue;
+    }
+    const existing = aggregated.get(entry.prizeId);
+    if (existing === undefined) {
+      aggregated.set(entry.prizeId, {
+        prizeId: entry.prizeId,
+        name: entry.prizeName,
+        kind: entry.kind,
+        weight: 0,
+        totalStock: null,
+        remainingStock: null,
+        wonCount: entry.wonCount,
+        redeemedCount: entry.redeemedCount,
+      });
+    } else {
+      existing.wonCount += entry.wonCount;
+      existing.redeemedCount += entry.redeemedCount;
+    }
+  }
+
+  return Array.from(aggregated.values())
+    .sort((a, b) => {
+      if (b.wonCount !== a.wonCount) {
+        return b.wonCount - a.wonCount;
+      }
+      if (b.redeemedCount !== a.redeemedCount) {
+        return b.redeemedCount - a.redeemedCount;
+      }
+      return a.prizeId.localeCompare(b.prizeId);
+    })
+    .slice(0, MAX_GLOBAL_PRIZE_BREAKDOWN);
+}
+
 export class InMemoryGameStore implements GameStore {
   public readonly driver: StoreDriver = "memory";
   private readonly now: () => number;
@@ -280,6 +501,8 @@ export class InMemoryGameStore implements GameStore {
   private readonly prizeRecords = new Map<PrizeRecordId, PrizeRecord>();
   private readonly participantPrizeIds = new Map<string, PrizeRecordId[]>();
   private readonly redeemCodeIndex = new Map<RedeemCode, PrizeRecordId>();
+  private readonly initCounts = new Map<ActivityId, number>();
+  private readonly initParticipants = new Map<ActivityId, Set<ParticipantId>>();
   private readonly leaderboards = new Map<
     ActivityId,
     Map<ParticipantId, StoredLeaderboardEntry>
@@ -345,6 +568,17 @@ export class InMemoryGameStore implements GameStore {
     }
 
     const nowMs = this.now();
+    this.initCounts.set(
+      input.activityId,
+      (this.initCounts.get(input.activityId) ?? 0) + 1,
+    );
+    let participants = this.initParticipants.get(input.activityId);
+    if (participants === undefined) {
+      participants = new Set();
+      this.initParticipants.set(input.activityId, participants);
+    }
+    participants.add(input.participant.participantId);
+
     const quota = this.readQuota(activity, input.participant.participantId, nowMs);
     const prizeInventory = this.readPrizeInventory(activity);
 
@@ -927,6 +1161,274 @@ export class InMemoryGameStore implements GameStore {
         return _exhaustive;
       }
     }
+  }
+
+  public getActivityForAdmin(input: {
+    readonly activityId: ActivityId;
+  }): StoreResult<AdminGetActivityResponse> {
+    const activity = this.activities.get(input.activityId);
+    if (activity === undefined) {
+      return fail({
+        statusCode: 404,
+        code: "NOT_FOUND",
+        message: `Activity '${input.activityId}' was not found`,
+      });
+    }
+
+    return ok({
+      activity,
+      prizeInventory: this.readPrizeInventory(activity),
+    });
+  }
+
+  public upsertActivity(input: {
+    readonly activity: ActivitySnapshot;
+    readonly mode: "create" | "update";
+  }): StoreResult<AdminActivityResponse> {
+    const validated = validateActivityForUpsert(input.activity);
+    if (!validated.ok) {
+      return validated;
+    }
+
+    const activity = validated.value;
+    const previous = this.activities.get(activity.activityId);
+
+    if (input.mode === "create" && previous !== undefined) {
+      return fail({
+        statusCode: 409,
+        code: "CONFLICT",
+        message: `Activity '${activity.activityId}' already exists`,
+      });
+    }
+    if (input.mode === "update" && previous === undefined) {
+      return fail({
+        statusCode: 404,
+        code: "NOT_FOUND",
+        message: `Activity '${activity.activityId}' was not found`,
+      });
+    }
+
+    const wonByPrize = new Map<PrizeId, number>();
+    for (const record of this.prizeRecords.values()) {
+      if (record.activityId === activity.activityId) {
+        wonByPrize.set(
+          record.prizeId,
+          (wonByPrize.get(record.prizeId) ?? 0) + 1,
+        );
+      }
+    }
+
+    if (previous !== undefined) {
+      for (const oldPrize of previous.prizes) {
+        this.prizeStock.delete(inventoryKey(activity.activityId, oldPrize.prizeId));
+      }
+    }
+
+    for (const prize of activity.prizes) {
+      if (prize.kind !== "none") {
+        const wonCount = wonByPrize.get(prize.prizeId) ?? 0;
+        this.prizeStock.set(
+          inventoryKey(activity.activityId, prize.prizeId),
+          computeRemainingStockAfterUpsert(prize.totalStock, wonCount),
+        );
+      }
+    }
+
+    this.activities.set(activity.activityId, activity);
+    if (!this.leaderboards.has(activity.activityId)) {
+      this.leaderboards.set(activity.activityId, new Map());
+    }
+
+    return ok({
+      activity,
+      created: input.mode === "create",
+    });
+  }
+
+  public getAnalyticsFunnel(input: {
+    readonly activityId: ActivityId | null;
+  }): StoreResult<ActivityAnalyticsFunnelResponse> {
+    const targetActivity =
+      input.activityId !== null
+        ? this.activities.get(input.activityId)
+        : undefined;
+    if (input.activityId !== null && targetActivity === undefined) {
+      return fail({
+        statusCode: 404,
+        code: "NOT_FOUND",
+        message: `Activity '${input.activityId}' was not found`,
+      });
+    }
+
+    let initCount = 0;
+    const uniqueParticipantSet = new Set<ParticipantId>();
+    if (input.activityId !== null) {
+      initCount = this.initCounts.get(input.activityId) ?? 0;
+      const participants = this.initParticipants.get(input.activityId);
+      if (participants !== undefined) {
+        for (const pid of participants) {
+          uniqueParticipantSet.add(pid);
+        }
+      }
+    } else {
+      for (const count of this.initCounts.values()) {
+        initCount += count;
+      }
+      for (const participants of this.initParticipants.values()) {
+        for (const pid of participants) {
+          uniqueParticipantSet.add(pid);
+        }
+      }
+    }
+
+    let sessionCount = 0;
+    let finishedCount = 0;
+    let eligibleCount = 0;
+    let drawnCount = 0;
+    for (const session of this.sessions.values()) {
+      if (
+        input.activityId !== null &&
+        session.activityId !== input.activityId
+      ) {
+        continue;
+      }
+      uniqueParticipantSet.add(session.participantId);
+      sessionCount += 1;
+      if (session.state === "finished") {
+        finishedCount += 1;
+        if (session.eligibleForDraw) {
+          eligibleCount += 1;
+        }
+      } else if (session.state === "drawn") {
+        finishedCount += 1;
+        eligibleCount += 1;
+        drawnCount += 1;
+      }
+    }
+
+    let wonCount = 0;
+    let leadSubmittedCount = 0;
+    let redeemedCount = 0;
+    const recordStatsMap = new Map<
+      string,
+      {
+        readonly activityId: ActivityId;
+        readonly prizeId: PrizeId;
+        readonly prizeName: string;
+        readonly kind: "redeem_code" | "lead_capture";
+        wonCount: number;
+        redeemedCount: number;
+      }
+    >();
+
+    for (const record of this.prizeRecords.values()) {
+      if (
+        input.activityId !== null &&
+        record.activityId !== input.activityId
+      ) {
+        continue;
+      }
+      wonCount += 1;
+      if (
+        record.status === "lead_submitted" ||
+        (record.status === "redeemed" && record.lead !== undefined)
+      ) {
+        leadSubmittedCount += 1;
+      }
+      const isRedeemed = record.status === "redeemed";
+      if (isRedeemed) {
+        redeemedCount += 1;
+      }
+
+      const key = inventoryKey(record.activityId, record.prizeId);
+      const existing = recordStatsMap.get(key);
+      if (existing === undefined) {
+        recordStatsMap.set(key, {
+          activityId: record.activityId,
+          prizeId: record.prizeId,
+          prizeName: record.prizeName,
+          kind: record.kind,
+          wonCount: 1,
+          redeemedCount: isRedeemed ? 1 : 0,
+        });
+      } else {
+        existing.wonCount += 1;
+        if (isRedeemed) {
+          existing.redeemedCount += 1;
+        }
+      }
+    }
+
+    const steps = buildAnalyticsFunnelSteps({
+      init: initCount,
+      session: sessionCount,
+      finished: finishedCount,
+      eligible: eligibleCount,
+      drawn: drawnCount,
+      won: wonCount,
+      lead_submitted: leadSubmittedCount,
+      redeemed: redeemedCount,
+    });
+
+    let prizeBreakdown: AnalyticsPrizeBreakdown[];
+    if (targetActivity !== undefined) {
+      const configuredPrizeIds = new Set<string>();
+      prizeBreakdown = targetActivity.prizes.map((prize) => {
+        configuredPrizeIds.add(prize.prizeId);
+        const key = inventoryKey(targetActivity.activityId, prize.prizeId);
+        const stats = recordStatsMap.get(key);
+        return {
+          prizeId: prize.prizeId,
+          name: prize.name,
+          kind: prize.kind,
+          weight: prize.weight,
+          totalStock: prize.kind === "none" ? null : prize.totalStock,
+          remainingStock:
+            prize.kind === "none" ? null : (this.prizeStock.get(key) ?? 0),
+          wonCount: stats?.wonCount ?? 0,
+          redeemedCount: stats?.redeemedCount ?? 0,
+        };
+      });
+      const removedHistoricalPrizes = Array.from(recordStatsMap.values())
+        .filter(
+          (stat) =>
+            stat.wonCount > 0 && !configuredPrizeIds.has(stat.prizeId),
+        )
+        .sort((a, b) => {
+          if (b.wonCount !== a.wonCount) {
+            return b.wonCount - a.wonCount;
+          }
+          return a.prizeId.localeCompare(b.prizeId);
+        });
+      for (const removed of removedHistoricalPrizes) {
+        prizeBreakdown.push({
+          prizeId: removed.prizeId,
+          name: removed.prizeName,
+          kind: removed.kind,
+          weight: 0,
+          totalStock: null,
+          remainingStock: null,
+          wonCount: removed.wonCount,
+          redeemedCount: removed.redeemedCount,
+        });
+      }
+    } else {
+      prizeBreakdown = buildGlobalPrizeBreakdown({
+        activities: Array.from(this.activities.values()),
+        remainingStockByActivityPrize: this.prizeStock,
+        recordStats: Array.from(recordStatsMap.values()),
+      });
+    }
+
+    return ok({
+      activityId: input.activityId,
+      title: targetActivity?.title ?? GLOBAL_FUNNEL_TITLE,
+      totalActivities: targetActivity !== undefined ? 1 : this.activities.size,
+      uniqueParticipants: uniqueParticipantSet.size,
+      steps,
+      prizeBreakdown,
+      generatedAt: toIsoDateTime(this.now()),
+    });
   }
 
   private readQuota(

@@ -138,3 +138,15 @@ CREATE TABLE IF NOT EXISTS draw_idempotency (
     PRIMARY KEY (activity_id, participant_id, idempotency_key),
     UNIQUE (session_id)
 );
+
+CREATE TABLE IF NOT EXISTS activity_events (
+    event_id           BIGSERIAL    PRIMARY KEY,
+    activity_id        VARCHAR(128) NOT NULL REFERENCES activities(activity_id) ON DELETE CASCADE,
+    participant_id     VARCHAR(128) NOT NULL,
+    event_type         VARCHAR(24)  NOT NULL
+                       CHECK (event_type IN ('init')),
+    created_at         TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_activity_events_activity
+    ON activity_events (activity_id, event_type);

@@ -4,8 +4,11 @@ import { Pool } from "pg";
 import { Redis } from "ioredis";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  ActivityAnalyticsFunnelResponseSchema,
   ActivityInitResponseSchema,
   ActivitySnapshotSchema,
+  AdminActivityResponseSchema,
+  AdminGetActivityResponseSchema,
   ApiErrorSchema,
   CreateSessionResponseSchema,
   DrawResponseSchema,
@@ -100,6 +103,7 @@ async function cleanupTestData(
   try {
     if (activityIds.length > 0) {
       const tables = [
+        "activity_events",
         "draw_idempotency",
         "prize_records",
         "chance_ledger",
@@ -157,7 +161,19 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
   const crashId = `act-pg-crash-${runId}`;
   const stormId = `act-pg-storm-${runId}`;
   const syncId = `act-pg-sync-${runId}`;
-  const allActivityIds = [wheelId, catchId, stressId, tzId, crashId, stormId, syncId];
+  const adminCrudId = `act-pg-admin-crud-${runId}`;
+  const adminFunnelId = `act-pg-admin-funnel-${runId}`;
+  const allActivityIds = [
+    wheelId,
+    catchId,
+    stressId,
+    tzId,
+    crashId,
+    stormId,
+    syncId,
+    adminCrudId,
+    adminFunnelId,
+  ];
 
   beforeAll(async () => {
     await cleanupTestData(allActivityIds, keyPrefix);
@@ -1158,4 +1174,600 @@ describe.skipIf(!dockerReady)("PostgresRedisGameStore live Docker integration", 
       await pool.end();
     }
   });
+
+  it("supports admin activity CRUD in PostgreSQL+Redis with stock clamping after wins, removed-prize cleanup, and atomic Redis sync", async () => {
+    const adminKey = `pg-crud-admin-${runId}`;
+    const adminHeaders = { "x-admin-key": adminKey };
+    const store = new PostgresRedisGameStore({
+      databaseUrl: DATABASE_URL,
+      redisUrl: REDIS_URL,
+      keyPrefix,
+      activities: [],
+      // Always pick first stocked prize
+      rng: () => 0.01,
+    });
+    await store.initialize();
+    const app = await createApiServer({
+      store,
+      ownStore: true,
+      adminApiKey: adminKey,
+    });
+
+    const verifyPool = new Pool({ connectionString: DATABASE_URL });
+    const verifyRedis = new Redis(REDIS_URL);
+
+    const initialActivity = makeTestActivity({
+      activityId: adminCrudId,
+      engineId: "wheel-lottery",
+      prizes: [
+        {
+          prizeId: "pg-crud-a",
+          kind: "redeem_code",
+          name: "PG咖啡券",
+          imageUrl: "/assets/coffee.png",
+          weight: 70,
+          totalStock: 5,
+          instructions: "门店核销",
+          expiresAt: "2028-12-31T23:59:59+08:00",
+        },
+        {
+          prizeId: "pg-crud-b",
+          kind: "lead_capture",
+          name: "PG礼盒",
+          imageUrl: "/assets/box.png",
+          weight: 20,
+          totalStock: 3,
+          requiredFields: ["name", "phone"],
+        },
+        {
+          prizeId: "pg-crud-miss",
+          kind: "none",
+          name: "谢谢参与",
+          imageUrl: "/assets/miss.png",
+          weight: 10,
+        },
+      ],
+    });
+
+    try {
+      // Unauthenticated POST is blocked before touching DB
+      const unauthCreate = await app.inject({
+        method: "POST",
+        url: "/api/admin/activities",
+        payload: { activity: initialActivity },
+      });
+      expect(unauthCreate.statusCode).toBe(401);
+
+      // Create activity -> persisted in PG & synced to Redis
+      const createRes = await app.inject({
+        method: "POST",
+        url: "/api/admin/activities",
+        headers: adminHeaders,
+        payload: { activity: initialActivity },
+      });
+      expect(createRes.statusCode).toBe(200);
+      expect(AdminActivityResponseSchema.parse(createRes.json()).created).toBe(
+        true,
+      );
+
+      // Duplicate POST -> 409 CONFLICT
+      const dupRes = await app.inject({
+        method: "POST",
+        url: "/api/admin/activities",
+        headers: adminHeaders,
+        payload: { activity: initialActivity },
+      });
+      expect(dupRes.statusCode).toBe(409);
+      expect(ApiErrorSchema.parse(dupRes.json()).code).toBe("CONFLICT");
+
+      const stockKey = `${keyPrefix}:stock:${adminCrudId}`;
+      expect(await verifyRedis.hgetall(stockKey)).toEqual({
+        "pg-crud-a": "5",
+        "pg-crud-b": "3",
+      });
+
+      // Win pg-crud-a twice (5 -> 3)
+      const playerHeaders = {
+        "x-participant-id": `u_pg_crud_${runId}`,
+        "x-participant-name": encodeURIComponent("PG管理测试"),
+        "x-host-env": "wechat",
+      };
+      for (let i = 1; i <= 2; i += 1) {
+        const s = CreateSessionResponseSchema.parse(
+          (
+            await app.inject({
+              method: "POST",
+              url: `/api/activities/${adminCrudId}/sessions`,
+              headers: playerHeaders,
+              payload: {},
+            })
+          ).json(),
+        );
+        const d = DrawResponseSchema.parse(
+          (
+            await app.inject({
+              method: "POST",
+              url: `/api/activities/${adminCrudId}/draws`,
+              headers: playerHeaders,
+              payload: {
+                idempotencyKey: `pg-crud-win-${runId}-${i}`,
+                sessionId: s.sessionId,
+                playToken: s.playToken,
+              },
+            })
+          ).json(),
+        );
+        expect(d.outcome.kind).toBe("win");
+      }
+
+      // PUT update: edit title, status/startsAt/endsAt, raise pg-crud-a 5 -> 7, drop pg-crud-b, add pg-crud-c (4)
+      const editedActivity = ActivitySnapshotSchema.parse({
+        ...initialActivity,
+        title: "PG已更新标题",
+        startsAt: "2025-06-01T00:00:00+08:00",
+        endsAt: "2029-06-01T00:00:00+08:00",
+        prizes: [
+          {
+            ...initialActivity.prizes[0],
+            totalStock: 7,
+          },
+          {
+            prizeId: "pg-crud-c",
+            kind: "redeem_code",
+            name: "PG新增券",
+            imageUrl: "/assets/c.png",
+            weight: 25,
+            totalStock: 4,
+            instructions: "核销",
+            expiresAt: "2029-06-01T00:00:00+08:00",
+          },
+          initialActivity.prizes[2],
+        ],
+      });
+
+      const putRes1 = await app.inject({
+        method: "PUT",
+        url: `/api/admin/activities/${adminCrudId}`,
+        headers: adminHeaders,
+        payload: { activity: editedActivity },
+      });
+      expect(putRes1.statusCode).toBe(200);
+      expect(AdminActivityResponseSchema.parse(putRes1.json()).created).toBe(
+        false,
+      );
+
+      // Verify PG & Redis agree: pg-crud-a = 7 - 2 = 5, pg-crud-b removed, pg-crud-c = 4
+      const getAdmin1 = AdminGetActivityResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: `/api/admin/activities/${adminCrudId}`,
+            headers: adminHeaders,
+          })
+        ).json(),
+      );
+      expect(getAdmin1.activity.title).toBe("PG已更新标题");
+      expect(Date.parse(getAdmin1.activity.endsAt)).toBe(
+        Date.parse("2029-06-01T00:00:00+08:00"),
+      );
+      expect(getAdmin1.prizeInventory).toEqual([
+        { prizeId: "pg-crud-a", remainingStock: 5 },
+        { prizeId: "pg-crud-c", remainingStock: 4 },
+        { prizeId: "pg-crud-miss", remainingStock: null },
+      ]);
+      expect(await verifyRedis.hgetall(stockKey)).toEqual({
+        "pg-crud-a": "5",
+        "pg-crud-c": "4",
+      });
+
+      // Lower pg-crud-a totalStock below already-won 2 (to 1) and set status to paused
+      const clampedActivity = ActivitySnapshotSchema.parse({
+        ...editedActivity,
+        status: "paused",
+        prizes: [
+          {
+            ...initialActivity.prizes[0],
+            totalStock: 1,
+          },
+          editedActivity.prizes[1],
+          editedActivity.prizes[2],
+        ],
+      });
+      const putRes2 = await app.inject({
+        method: "PUT",
+        url: `/api/admin/activities/${adminCrudId}`,
+        headers: adminHeaders,
+        payload: { activity: clampedActivity },
+      });
+      expect(putRes2.statusCode).toBe(200);
+
+      const pgInvRes = await verifyPool.query(
+        `SELECT prize_id, total_stock, remaining_stock
+         FROM prize_inventory
+         WHERE activity_id = $1
+         ORDER BY prize_id ASC`,
+        [adminCrudId],
+      );
+      expect(
+        pgInvRes.rows.map((r) => ({
+          prizeId: String(r.prize_id),
+          totalStock: Number(r.total_stock),
+          remainingStock: Number(r.remaining_stock),
+        })),
+      ).toEqual([
+        { prizeId: "pg-crud-a", totalStock: 1, remainingStock: 0 },
+        { prizeId: "pg-crud-c", totalStock: 4, remainingStock: 4 },
+      ]);
+      expect(await verifyRedis.hgetall(stockKey)).toEqual({
+        "pg-crud-a": "0",
+        "pg-crud-c": "4",
+      });
+
+      // Paused status persisted in PG blocks C-end sessions
+      const pausedSess = await app.inject({
+        method: "POST",
+        url: `/api/activities/${adminCrudId}/sessions`,
+        headers: playerHeaders,
+        payload: {},
+      });
+      expect(pausedSess.statusCode).toBe(400);
+      expect(ApiErrorSchema.parse(pausedSess.json()).code).toBe(
+        "ACTIVITY_INACTIVE",
+      );
+
+      // Ghost-stock self-heal: re-activate activity with pg-crud-a at PG stock 0,
+      // inject stale ghost stock "5" into Redis, draw -> settles as miss and self-heals Redis to "0"
+      const activeZeroStock = ActivitySnapshotSchema.parse({
+        ...clampedActivity,
+        status: "active",
+        prizes: [
+          {
+            ...initialActivity.prizes[0],
+            totalStock: 1,
+            weight: 100,
+          },
+        ],
+      });
+      const reactivateRes = await app.inject({
+        method: "PUT",
+        url: `/api/admin/activities/${adminCrudId}`,
+        headers: adminHeaders,
+        payload: { activity: activeZeroStock },
+      });
+      expect(reactivateRes.statusCode).toBe(200);
+      expect(await verifyRedis.hget(stockKey, "pg-crud-a")).toBe("0");
+
+      // Inject ghost stock in Redis while PG remains 0
+      await verifyRedis.hset(stockKey, "pg-crud-a", "5");
+      const ghostSess = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/activities/${adminCrudId}/sessions`,
+            headers: playerHeaders,
+            payload: {},
+          })
+        ).json(),
+      );
+      const ghostDraw = DrawResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/activities/${adminCrudId}/draws`,
+            headers: playerHeaders,
+            payload: {
+              idempotencyKey: `pg-ghost-heal-${runId}`,
+              sessionId: ghostSess.sessionId,
+              playToken: ghostSess.playToken,
+            },
+          })
+        ).json(),
+      );
+      expect(ghostDraw.outcome.kind).toBe("miss");
+      expect(await verifyRedis.hget(stockKey, "pg-crud-a")).toBe("0");
+    } finally {
+      await Promise.allSettled([verifyRedis.quit(), verifyPool.end(), app.close()]);
+    }
+  }, 30_000);
+
+  it("tracks activity_events and aggregates 8-step conversion funnel metrics from live PostgreSQL", async () => {
+    const adminKey = `pg-funnel-admin-${runId}`;
+    const adminHeaders = { "x-admin-key": adminKey };
+    let currentNowMs = Date.parse("2026-06-15T10:00:00+08:00");
+    let drawSeq = 0;
+    const rolls = [0.1, 0.7];
+
+    const funnelActivity = makeTestActivity({
+      activityId: adminFunnelId,
+      engineId: "falling-catch",
+      minScoreToDraw: 100,
+      prizes: [
+        {
+          prizeId: `pg-fn-code-${runId}`,
+          kind: "redeem_code",
+          name: "PG核销券",
+          imageUrl: "/assets/coffee.png",
+          weight: 50,
+          totalStock: 8,
+          instructions: "核销",
+          expiresAt: "2028-12-31T23:59:59+08:00",
+        },
+        {
+          prizeId: `pg-fn-lead-${runId}`,
+          kind: "lead_capture",
+          name: "PG留资礼盒",
+          imageUrl: "/assets/box.png",
+          weight: 50,
+          totalStock: 6,
+          requiredFields: ["name", "phone"],
+        },
+      ],
+    });
+
+    const store = new PostgresRedisGameStore({
+      databaseUrl: DATABASE_URL,
+      redisUrl: REDIS_URL,
+      keyPrefix,
+      activities: [funnelActivity],
+      now: () => currentNowMs,
+      rng: () => {
+        const val = rolls[drawSeq] ?? 0.1;
+        drawSeq += 1;
+        return val;
+      },
+    });
+    await store.initialize();
+    const app = await createApiServer({
+      store,
+      ownStore: true,
+      adminApiKey: adminKey,
+    });
+
+    try {
+      const p1 = {
+        "x-participant-id": `u_pg_fn_1_${runId}`,
+        "x-participant-name": encodeURIComponent("漏斗玩家1"),
+        "x-host-env": "wechat",
+      };
+      const p2 = {
+        "x-participant-id": `u_pg_fn_2_${runId}`,
+        "x-participant-name": encodeURIComponent("漏斗玩家2"),
+        "x-host-env": "wechat",
+      };
+      const p3 = {
+        "x-participant-id": `u_pg_fn_3_${runId}`,
+        "x-participant-name": encodeURIComponent("漏斗玩家3"),
+        "x-host-env": "douyin",
+      };
+      const p4 = {
+        "x-participant-id": `u_pg_fn_4_${runId}`,
+        "x-participant-name": encodeURIComponent("漏斗玩家4"),
+        "x-host-env": "browser",
+      };
+
+      // 4 inits across 4 unique participants
+      for (const hdr of [p1, p2, p3, p4]) {
+        const initRes = await app.inject({
+          method: "GET",
+          url: `/api/activities/${adminFunnelId}/init`,
+          headers: hdr,
+        });
+        expect(initRes.statusCode).toBe(200);
+      }
+
+      // p1: finishes with low score (not eligible)
+      const s1 = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/activities/${adminFunnelId}/sessions`,
+            headers: p1,
+            payload: {},
+          })
+        ).json(),
+      );
+      currentNowMs += 5000;
+      await app.inject({
+        method: "POST",
+        url: `/api/sessions/${s1.sessionId}/finish`,
+        headers: p1,
+        payload: { playToken: s1.playToken, score: 40, durationMs: 5000 },
+      });
+
+      // p2: finishes eligible -> wins redeem_code -> redeems
+      const s2 = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/activities/${adminFunnelId}/sessions`,
+            headers: p2,
+            payload: {},
+          })
+        ).json(),
+      );
+      currentNowMs += 5000;
+      await app.inject({
+        method: "POST",
+        url: `/api/sessions/${s2.sessionId}/finish`,
+        headers: p2,
+        payload: { playToken: s2.playToken, score: 140, durationMs: 5000 },
+      });
+      const d2 = DrawResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/activities/${adminFunnelId}/draws`,
+            headers: p2,
+            payload: {
+              idempotencyKey: `pg-fn-idem-2-${runId}`,
+              sessionId: s2.sessionId,
+              playToken: s2.playToken,
+            },
+          })
+        ).json(),
+      );
+      if (d2.outcome.kind !== "win" || d2.outcome.record.status !== "issued") {
+        throw new Error("Expected redeem_code win");
+      }
+      const verifyRes = await app.inject({
+        method: "POST",
+        url: "/api/admin/redeem/verify",
+        headers: adminHeaders,
+        payload: { code: d2.outcome.record.redeemCode, operatorId: "pg-op" },
+      });
+      expect(verifyRes.statusCode).toBe(200);
+
+      // p3: finishes eligible -> wins lead_capture -> submits lead
+      const s3 = CreateSessionResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/activities/${adminFunnelId}/sessions`,
+            headers: p3,
+            payload: {},
+          })
+        ).json(),
+      );
+      currentNowMs += 5000;
+      await app.inject({
+        method: "POST",
+        url: `/api/sessions/${s3.sessionId}/finish`,
+        headers: p3,
+        payload: { playToken: s3.playToken, score: 160, durationMs: 5000 },
+      });
+      const d3 = DrawResponseSchema.parse(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/activities/${adminFunnelId}/draws`,
+            headers: p3,
+            payload: {
+              idempotencyKey: `pg-fn-idem-3-${runId}`,
+              sessionId: s3.sessionId,
+              playToken: s3.playToken,
+            },
+          })
+        ).json(),
+      );
+      if (
+        d3.outcome.kind !== "win" ||
+        d3.outcome.record.status !== "pending_lead"
+      ) {
+        throw new Error("Expected lead_capture win");
+      }
+      const leadRes = await app.inject({
+        method: "POST",
+        url: `/api/prizes/${d3.outcome.record.recordId}/lead`,
+        headers: p3,
+        payload: { lead: { name: "李四", phone: "13900139000" } },
+      });
+      expect(leadRes.statusCode).toBe(200);
+
+      // Query scoped funnel from Postgres
+      const scopedRes = await app.inject({
+        method: "GET",
+        url: `/api/admin/analytics/funnel?activityId=${encodeURIComponent(adminFunnelId)}`,
+        headers: adminHeaders,
+      });
+      expect(scopedRes.statusCode).toBe(200);
+      const scoped = ActivityAnalyticsFunnelResponseSchema.parse(
+        scopedRes.json(),
+      );
+      expect(scoped.activityId).toBe(adminFunnelId);
+      expect(scoped.totalActivities).toBe(1);
+      expect(scoped.uniqueParticipants).toBe(4);
+      expect(scoped.steps).toEqual([
+        { key: "init", label: "浏览初始化", count: 4, rateFromInit: 1 },
+        { key: "session", label: "开始参与", count: 3, rateFromInit: 0.75 },
+        { key: "finished", label: "完成挑战", count: 3, rateFromInit: 0.75 },
+        { key: "eligible", label: "达标可抽", count: 2, rateFromInit: 0.5 },
+        { key: "drawn", label: "发起抽奖", count: 2, rateFromInit: 0.5 },
+        { key: "won", label: "成功中奖", count: 2, rateFromInit: 0.5 },
+        { key: "lead_submitted", label: "提交留资", count: 1, rateFromInit: 0.25 },
+        { key: "redeemed", label: "到店核销", count: 1, rateFromInit: 0.25 },
+      ]);
+      expect(scoped.prizeBreakdown).toEqual([
+        {
+          prizeId: `pg-fn-code-${runId}`,
+          name: "PG核销券",
+          kind: "redeem_code",
+          weight: 50,
+          totalStock: 8,
+          remainingStock: 7,
+          wonCount: 1,
+          redeemedCount: 1,
+        },
+        {
+          prizeId: `pg-fn-lead-${runId}`,
+          name: "PG留资礼盒",
+          kind: "lead_capture",
+          weight: 50,
+          totalStock: 6,
+          remainingStock: 5,
+          wonCount: 1,
+          redeemedCount: 0,
+        },
+      ]);
+
+      // Query global funnel from Postgres
+      const globalRes = await app.inject({
+        method: "GET",
+        url: "/api/admin/analytics/funnel",
+        headers: adminHeaders,
+      });
+      expect(globalRes.statusCode).toBe(200);
+      const globalFunnel = ActivityAnalyticsFunnelResponseSchema.parse(
+        globalRes.json(),
+      );
+      expect(globalFunnel.activityId).toBeNull();
+      expect(globalFunnel.totalActivities).toBeGreaterThanOrEqual(1);
+      expect(globalFunnel.steps).toHaveLength(8);
+
+      // Removing a previously-won prize keeps it in PG single-activity prizeBreakdown so sum(wonCount) === steps[won]
+      const updatedNoCode = ActivitySnapshotSchema.parse({
+        ...funnelActivity,
+        prizes: [funnelActivity.prizes[1]],
+      });
+      const removePrizePut = await app.inject({
+        method: "PUT",
+        url: `/api/admin/activities/${adminFunnelId}`,
+        headers: adminHeaders,
+        payload: { activity: updatedNoCode },
+      });
+      expect(removePrizePut.statusCode).toBe(200);
+
+      const scopedAfterRemove = ActivityAnalyticsFunnelResponseSchema.parse(
+        (
+          await app.inject({
+            method: "GET",
+            url: `/api/admin/analytics/funnel?activityId=${encodeURIComponent(adminFunnelId)}`,
+            headers: adminHeaders,
+          })
+        ).json(),
+      );
+      const pgWonTotal =
+        scopedAfterRemove.steps.find((s) => s.key === "won")?.count ?? 0;
+      const pgBreakdownWonSum = scopedAfterRemove.prizeBreakdown.reduce(
+        (sum, p) => sum + p.wonCount,
+        0,
+      );
+      expect(pgBreakdownWonSum).toBe(pgWonTotal);
+      expect(
+        scopedAfterRemove.prizeBreakdown.find(
+          (p) => p.prizeId === `pg-fn-code-${runId}`,
+        ),
+      ).toEqual({
+        prizeId: `pg-fn-code-${runId}`,
+        name: "PG核销券",
+        kind: "redeem_code",
+        weight: 0,
+        totalStock: null,
+        remainingStock: null,
+        wonCount: 1,
+        redeemedCount: 1,
+      });
+    } finally {
+      await app.close();
+    }
+  }, 30_000);
 });

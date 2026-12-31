@@ -107,7 +107,7 @@ body,
 .app-nav {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 18px;
 }
 
 .app-nav-item {
@@ -847,10 +847,11 @@ body,
 }
 
 .saas-qr-box {
-  width: 128px;
-  height: 128px;
+  width: 124px;
+  height: 124px;
+  padding: 10px;
   border-radius: var(--radius-md);
-  background: var(--color-bg-subtle);
+  background: #ffffff;
   border: 1px solid var(--color-border-default);
   display: flex;
   align-items: center;
@@ -2237,4 +2238,543 @@ a:focus-visible {
 .h5s-kit-trigger {
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+/* ==========================================
+   Commercial SaaS Operations UI (Editor, Analytics Funnel & QR Poster Modal)
+   ========================================== */
+.saas-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.saas-btn-sm {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.saas-inline-flex {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.saas-ops-toolbar-card {
+  gap: 16px;
+}
+
+.saas-ops-toolbar-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) auto;
+  gap: 16px;
+  align-items: end;
+}
+
+.saas-ops-toolbar-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.saas-editor-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.saas-col-span-2 {
+  grid-column: span 2;
+}
+
+.saas-skin-strip-preview {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #ffffff;
+}
+
+.saas-skin-strip-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.saas-skin-strip-badge {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.saas-skin-strip-title {
+  font-size: 14px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saas-skin-strip-cta {
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.saas-editor-color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.saas-editor-prize-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.saas-prob-summary {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-default);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.saas-prob-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.saas-prob-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.saas-prob-stat-k {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.saas-prob-stat-v {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.saas-prob-stat-highlight {
+  color: var(--color-brand-primary);
+}
+
+.saas-prob-bar {
+  width: 100%;
+  height: 14px;
+  border-radius: var(--radius-pill);
+  background: #e2e8f0;
+  overflow: hidden;
+  display: flex;
+}
+
+.saas-prob-segment {
+  height: 100%;
+  transition: width 0.2s ease;
+}
+
+.saas-prob-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.saas-prob-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.saas-prob-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.saas-prize-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.saas-prize-row-card {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-default);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.saas-prize-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.saas-prize-row-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--color-text-primary);
+}
+
+.saas-prob-pill {
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-primary-soft);
+  color: var(--color-brand-primary);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.saas-stock-pill {
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--color-status-success-soft);
+  color: #047857;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.saas-prize-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.saas-checkbox-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.saas-checkbox-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-default);
+  background: var(--color-bg-surface);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.saas-checkbox-chip-on {
+  border-color: var(--color-brand-primary);
+  background: var(--color-brand-primary-soft);
+  color: var(--color-brand-primary);
+}
+
+.saas-editor-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border-default);
+}
+
+/* Analytics Funnel */
+.saas-analytics-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.saas-analytics-empty p {
+  margin: 0;
+  max-width: 520px;
+  line-height: 1.6;
+}
+
+.saas-funnel-svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.saas-funnel-svg {
+  width: 100%;
+  min-width: 620px;
+  height: auto;
+  display: block;
+}
+
+.saas-prize-cell-name {
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.saas-prize-cell-id {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.saas-kind-pill {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.saas-kind-pill-redeem_code {
+  background: var(--color-brand-primary-soft);
+  color: var(--color-brand-primary);
+}
+
+.saas-kind-pill-lead_capture {
+  background: #f5f3ff;
+  color: var(--color-accent-violet);
+}
+
+.saas-kind-pill-none {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+}
+
+.saas-num-cell {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.saas-stock-bar-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 120px;
+}
+
+.saas-stock-track {
+  width: 100%;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.saas-stock-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-status-success);
+}
+
+/* QR Poster Modal */
+.saas-poster-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.saas-poster-dialog {
+  width: 100%;
+  max-width: 720px;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  border-radius: var(--radius-xl);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  box-shadow: var(--shadow-modal);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.saas-poster-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.saas-poster-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.saas-poster-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-primary-soft);
+  color: var(--color-brand-primary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.saas-poster-body {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.saas-poster-stage {
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--color-border-default);
+  box-shadow: var(--shadow-floating);
+  background: #1e1b4b;
+}
+
+.saas-poster-canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 9 / 16;
+  display: block;
+}
+
+.saas-poster-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.saas-poster-meta-card {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-default);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.saas-poster-meta-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--color-text-primary);
+}
+
+.saas-poster-meta-sub {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.saas-poster-spec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  padding-top: 4px;
+  border-top: 1px dashed var(--color-border-default);
+}
+
+.saas-poster-spec-row code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-brand-primary);
+}
+
+.saas-poster-url-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.saas-poster-url-code {
+  display: block;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-default);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  word-break: break-all;
+}
+
+.saas-poster-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.saas-poster-toast {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-status-success-soft);
+  color: #047857;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+@media (max-width: 960px) {
+  .saas-ops-toolbar-grid,
+  .saas-prize-fields-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .saas-poster-body {
+    grid-template-columns: 1fr;
+  }
+  .saas-poster-stage {
+    max-width: 280px;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .saas-ops-toolbar-grid,
+  .saas-editor-form-grid,
+  .saas-editor-color-grid,
+  .saas-prize-fields-grid {
+    grid-template-columns: 1fr;
+  }
+  .saas-col-span-2 {
+    grid-column: span 1;
+  }
 }

@@ -1,6 +1,10 @@
 import {
+  ActivityAnalyticsFunnelResponseSchema,
   ActivityInitResponseSchema,
   ActivityListResponseSchema,
+  AdminActivityResponseSchema,
+  AdminGetActivityResponseSchema,
+  AdminUpsertActivityRequestSchema,
   ApiErrorSchema,
   CreateSessionRequestSchema,
   CreateSessionResponseSchema,
@@ -16,9 +20,13 @@ import {
   SubmitLeadResponseSchema,
   VerifyRedeemRequestSchema,
   VerifyRedeemResponseSchema,
+  type ActivityAnalyticsFunnelResponse,
   type ActivityId,
   type ActivityInitResponse,
   type ActivityListResponse,
+  type AdminActivityResponse,
+  type AdminGetActivityResponse,
+  type AdminUpsertActivityRequest,
   type ApiError,
   type ApiErrorCode,
   type CreateSessionRequest,
@@ -151,6 +159,23 @@ export interface GameApiClient {
     body: VerifyRedeemInput,
     options?: VerifyRedeemOptions,
   ): Promise<VerifyRedeemResponse>;
+  getAdminActivity(
+    activityId: ActivityId,
+    options?: VerifyRedeemOptions,
+  ): Promise<AdminGetActivityResponse>;
+  createAdminActivity(
+    body: AdminUpsertActivityRequest,
+    options?: VerifyRedeemOptions,
+  ): Promise<AdminActivityResponse>;
+  updateAdminActivity(
+    activityId: ActivityId,
+    body: AdminUpsertActivityRequest,
+    options?: VerifyRedeemOptions,
+  ): Promise<AdminActivityResponse>;
+  getAnalyticsFunnel(
+    activityId?: ActivityId | null,
+    options?: VerifyRedeemOptions,
+  ): Promise<ActivityAnalyticsFunnelResponse>;
 }
 
 function fallbackErrorCodeForStatus(status: number): ApiErrorCode {
@@ -166,10 +191,22 @@ function fallbackErrorCodeForStatus(status: number): ApiErrorCode {
   if (status === 404) {
     return "NOT_FOUND";
   }
+  if (status === 409) {
+    return "CONFLICT";
+  }
   if (status === 429) {
     return "RATE_LIMITED";
   }
   return "INTERNAL_ERROR";
+}
+
+function buildAdminExtraHeaders(
+  adminOptions?: VerifyRedeemOptions,
+): Readonly<Record<string, string>> | undefined {
+  const trimmedAdminKey = adminOptions?.adminKey?.trim();
+  return trimmedAdminKey && trimmedAdminKey.length > 0
+    ? { "x-admin-key": trimmedAdminKey }
+    : undefined;
 }
 
 async function readJsonSafe(response: Response): Promise<unknown> {
@@ -198,7 +235,7 @@ export function createGameApiClient(
   const fetchFn = options.fetchImpl ?? globalThis.fetch;
 
   async function request<T>(params: {
-    readonly method: "GET" | "POST";
+    readonly method: "GET" | "POST" | "PUT";
     readonly path: string;
     readonly schema: SchemaParser<T>;
     readonly body?: unknown;
@@ -349,15 +386,66 @@ export function createGameApiClient(
 
     verifyRedeem(body, verifyOptions) {
       const validatedBody = VerifyRedeemRequestSchema.parse(body);
-      const trimmedAdminKey = verifyOptions?.adminKey?.trim();
+      const extraHeaders = buildAdminExtraHeaders(verifyOptions);
       return request({
         method: "POST",
         path: "/api/admin/redeem/verify",
         schema: VerifyRedeemResponseSchema,
         body: validatedBody,
-        ...(trimmedAdminKey && trimmedAdminKey.length > 0
-          ? { extraHeaders: { "x-admin-key": trimmedAdminKey } }
-          : {}),
+        skipAuthHeaders: true,
+        ...(extraHeaders !== undefined ? { extraHeaders } : {}),
+      });
+    },
+
+    getAdminActivity(activityId, adminOptions) {
+      const extraHeaders = buildAdminExtraHeaders(adminOptions);
+      return request({
+        method: "GET",
+        path: `/api/admin/activities/${encodeURIComponent(activityId)}`,
+        schema: AdminGetActivityResponseSchema,
+        skipAuthHeaders: true,
+        ...(extraHeaders !== undefined ? { extraHeaders } : {}),
+      });
+    },
+
+    createAdminActivity(body, adminOptions) {
+      const validatedBody = AdminUpsertActivityRequestSchema.parse(body);
+      const extraHeaders = buildAdminExtraHeaders(adminOptions);
+      return request({
+        method: "POST",
+        path: "/api/admin/activities",
+        schema: AdminActivityResponseSchema,
+        body: validatedBody,
+        skipAuthHeaders: true,
+        ...(extraHeaders !== undefined ? { extraHeaders } : {}),
+      });
+    },
+
+    updateAdminActivity(activityId, body, adminOptions) {
+      const validatedBody = AdminUpsertActivityRequestSchema.parse(body);
+      const extraHeaders = buildAdminExtraHeaders(adminOptions);
+      return request({
+        method: "PUT",
+        path: `/api/admin/activities/${encodeURIComponent(activityId)}`,
+        schema: AdminActivityResponseSchema,
+        body: validatedBody,
+        skipAuthHeaders: true,
+        ...(extraHeaders !== undefined ? { extraHeaders } : {}),
+      });
+    },
+
+    getAnalyticsFunnel(activityId, adminOptions) {
+      const extraHeaders = buildAdminExtraHeaders(adminOptions);
+      const query =
+        activityId !== undefined && activityId !== null
+          ? `?activityId=${encodeURIComponent(activityId)}`
+          : "";
+      return request({
+        method: "GET",
+        path: `/api/admin/analytics/funnel${query}`,
+        schema: ActivityAnalyticsFunnelResponseSchema,
+        skipAuthHeaders: true,
+        ...(extraHeaders !== undefined ? { extraHeaders } : {}),
       });
     },
   };

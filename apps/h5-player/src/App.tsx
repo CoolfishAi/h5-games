@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react
 import {
   ActivityIdSchema,
   parseActivityId,
+  parseEngineId,
   type ActivityId,
   type ActivitySummary,
   type GameEngineManifest,
@@ -19,6 +20,7 @@ import {
   QrCodeSvg,
   SiteFooter,
 } from "./components/SiteChrome.js";
+import { assetUrl } from "./asset-url.js";
 import { buildCEndShareUrl } from "./share-url.js";
 const LazyWorkbenchPlayerStage = lazy(() =>
   import("./components/WorkbenchPlayerStage.js").then((mod) => ({
@@ -50,9 +52,28 @@ const LazySkinPreviewDrawer = lazy(() =>
     default: mod.SkinPreviewDrawer,
   })),
 );
-import type { WorkbenchView } from "./saas-assets.js";
+const LazyActivityEditorDesk = lazy(() =>
+  import("./components/ActivityEditorDesk.js").then((mod) => ({
+    default: mod.ActivityEditorDesk,
+  })),
+);
+const LazyAnalyticsDashboard = lazy(() =>
+  import("./components/AnalyticsDashboard.js").then((mod) => ({
+    default: mod.AnalyticsDashboard,
+  })),
+);
+const LazyQrPosterModal = lazy(() =>
+  import("./components/QrPosterModal.js").then((mod) => ({
+    default: mod.QrPosterModal,
+  })),
+);
+import {
+  resolveActivityVisualMeta,
+  type WorkbenchView,
+} from "./saas-assets.js";
 
 const DEFAULT_ACTIVITY_ID = parseActivityId("act-spring-wheel");
+const DEFAULT_ENGINE_ID = parseEngineId("wheel-lottery");
 
 function readInitialActivityIdFromUrl(): ActivityId | null {
   if (typeof window === "undefined") {
@@ -76,6 +97,8 @@ function readInitialViewFromUrl(hasActivity: boolean): WorkbenchView {
     case "home":
     case "gallery":
     case "player":
+    case "editor":
+    case "analytics":
     case "verify":
     case "pricing":
     case "cases":
@@ -102,6 +125,7 @@ export function App() {
   const [loadingList, setLoadingList] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
   const [skinDrawerOpen, setSkinDrawerOpen] = useState(false);
+  const [qrPosterOpen, setQrPosterOpen] = useState(false);
   const [activeSkin, setActiveSkin] = useState<Readonly<Record<string, string>>>(
     {},
   );
@@ -149,6 +173,7 @@ export function App() {
     setView(nextView);
     if (nextView !== "player") {
       setSkinDrawerOpen(false);
+      setQrPosterOpen(false);
       setActiveManifest(undefined);
     }
     if (typeof window !== "undefined") {
@@ -219,6 +244,25 @@ export function App() {
   const activeSummary = activities.find(
     (item) => item.activityId === selectedActivityId,
   );
+  const cEndShareUrl = useMemo(
+    () => buildCEndShareUrl(selectedActivityId),
+    [selectedActivityId],
+  );
+  const activeVisualMeta = useMemo(
+    () =>
+      resolveActivityVisualMeta({
+        activityId: selectedActivityId,
+        engineId: activeSummary?.engineId ?? DEFAULT_ENGINE_ID,
+      }),
+    [selectedActivityId, activeSummary?.engineId],
+  );
+  const posterCoverUrl = useMemo(() => {
+    const rawCover = activeSummary?.coverImageUrl;
+    if (!rawCover) {
+      return activeVisualMeta.coverUrl;
+    }
+    return rawCover.startsWith("/assets/") ? assetUrl(rawCover) : rawCover;
+  }, [activeSummary?.coverImageUrl, activeVisualMeta.coverUrl]);
   const [activeManifest, setActiveManifest] = useState<
     GameEngineManifest | undefined
   >(undefined);
@@ -267,6 +311,22 @@ export function App() {
               onClick={() => navigateTo("player")}
             >
               活动体验
+            </button>
+            <button
+              type="button"
+              data-testid="workbench-nav-editor"
+              className={`app-nav-item${view === "editor" ? " app-nav-active" : ""}`}
+              onClick={() => navigateTo("editor")}
+            >
+              活动配置
+            </button>
+            <button
+              type="button"
+              data-testid="workbench-nav-analytics"
+              className={`app-nav-item${view === "analytics" ? " app-nav-active" : ""}`}
+              onClick={() => navigateTo("analytics")}
+            >
+              数据漏斗
             </button>
             <button
               type="button"
@@ -414,7 +474,7 @@ export function App() {
                     <h3 className="saas-qr-title">扫码真机体验</h3>
                     <p className="saas-qr-sub">独立 C 端轻量入口 (&lt;150KB)</p>
                     <div className="saas-qr-box">
-                      <QrCodeSvg size={88} />
+                      <QrCodeSvg size={96} value={cEndShareUrl} />
                     </div>
                     <div className="saas-qr-meta-list">
                       <div className="saas-qr-meta-row">
@@ -436,6 +496,14 @@ export function App() {
                         </span>
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      data-testid="open-qr-poster-btn"
+                      className="app-btn app-btn-primary app-btn-full"
+                      onClick={() => setQrPosterOpen(true)}
+                    >
+                      生成分享海报 (PNG)
+                    </button>
                     <button
                       type="button"
                       className="app-btn app-btn-secondary app-btn-full"
@@ -463,6 +531,31 @@ export function App() {
           </>
         ) : null}
 
+        {view === "editor" ? (
+          <Suspense fallback={null}>
+            <LazyActivityEditorDesk
+              api={api}
+              activities={activities}
+              initialActivityId={selectedActivityId}
+              onSaved={async (savedId) => {
+                setSelectedActivityId(savedId);
+                await fetchActivities();
+              }}
+              onPreviewActivity={handleOpenActivity}
+            />
+          </Suspense>
+        ) : null}
+
+        {view === "analytics" ? (
+          <Suspense fallback={null}>
+            <LazyAnalyticsDashboard
+              api={api}
+              activities={activities}
+              onSelectActivity={handleOpenActivity}
+            />
+          </Suspense>
+        ) : null}
+
         {view === "verify" ? (
           <Suspense fallback={null}>
             <LazyRedeemVerifyDesk api={api} />
@@ -481,6 +574,20 @@ export function App() {
           </Suspense>
         ) : null}
       </main>
+
+      {qrPosterOpen ? (
+        <Suspense fallback={null}>
+          <LazyQrPosterModal
+            open={qrPosterOpen}
+            activityId={selectedActivityId}
+            title={activeSummary?.title ?? selectedActivityId}
+            subtitle={activeSummary?.subtitle}
+            coverUrl={posterCoverUrl}
+            shareUrl={cEndShareUrl}
+            onClose={() => setQrPosterOpen(false)}
+          />
+        </Suspense>
+      ) : null}
 
       {view !== "player" ? <SiteFooter onNavigate={navigateTo} /> : null}
 

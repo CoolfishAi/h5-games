@@ -1,5 +1,6 @@
 import { ArrowUp, Check, MessageCircle } from "lucide-react";
 import type { WorkbenchView } from "../saas-assets.js";
+import { encodeQrMatrix } from "./qr-matrix.js";
 
 export interface SiteFooterProps {
   readonly onNavigate: (view: WorkbenchView) => void;
@@ -28,8 +29,56 @@ export function BrandLogoSvg() {
   );
 }
 
-export function QrCodeSvg(props: { readonly size?: number }) {
+export function QrCodeSvg(props: {
+  readonly size?: number;
+  readonly value?: string;
+  readonly label?: string;
+}) {
   const size = props.size ?? 64;
+  const trimmed = props.value?.trim() ?? "";
+
+  if (trimmed.length > 0) {
+    try {
+      const qr = encodeQrMatrix(trimmed);
+      const quiet = 4;
+      const viewSize = qr.size + quiet * 2;
+      const rects: { readonly x: number; readonly y: number; readonly key: number }[] = [];
+      for (let r = 0; r < qr.size; r += 1) {
+        for (let c = 0; c < qr.size; c += 1) {
+          const idx = r * qr.size + c;
+          if (qr.modules[idx] === true) {
+            rects.push({ x: c + quiet, y: r + quiet, key: idx });
+          }
+        }
+      }
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox={`0 0 ${viewSize} ${viewSize}`}
+          role="img"
+          aria-label={props.label ?? "扫码体验二维码"}
+          shapeRendering="crispEdges"
+          data-qr-size={qr.size}
+        >
+          <rect x={0} y={0} width={viewSize} height={viewSize} fill="#FFFFFF" />
+          {rects.map((cell) => (
+            <rect
+              key={cell.key}
+              x={cell.x}
+              y={cell.y}
+              width={1}
+              height={1}
+              fill="#111827"
+            />
+          ))}
+        </svg>
+      );
+    } catch {
+      // Fallback to decorative icon if input exceeds QR Version 6 capacity
+    }
+  }
+
   return (
     <svg
       width={size}

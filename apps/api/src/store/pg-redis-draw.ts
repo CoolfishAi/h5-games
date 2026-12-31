@@ -264,6 +264,7 @@ async function settleDecisionInPostgres(params: {
 
     const wonAtIso = toIsoDateTime(nowMs);
     let outcome: DrawOutcome;
+    let ghostDepletedPrizeId: PrizeId | null = null;
 
     if (
       decision.kind === "none" ||
@@ -280,6 +281,7 @@ async function settleDecisionInPostgres(params: {
         [input.activityId, matchedPrize.prizeId],
       );
       if (decRes.rowCount === 0) {
+        ghostDepletedPrizeId = matchedPrize.prizeId;
         outcome = buildMissOutcome(activity, null);
       } else if (matchedPrize.kind === "redeem_code") {
         const record = await insertIssuedRedeemRecord({
@@ -337,6 +339,17 @@ async function settleDecisionInPostgres(params: {
     );
 
     await client.query("COMMIT");
+    if (ghostDepletedPrizeId !== null) {
+      try {
+        await deps.redis.hset(
+          `${deps.keyPrefix}:stock:${input.activityId}`,
+          ghostDepletedPrizeId,
+          "0",
+        );
+      } catch {
+        // Best-effort self-heal for transient ghost stock after PG miss commit.
+      }
+    }
     return ok(drawResponse);
   } catch (error) {
     await client.query("ROLLBACK");

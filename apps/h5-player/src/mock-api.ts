@@ -1,12 +1,18 @@
 import {
+  ActivityIdSchema,
   ActivitySnapshotSchema,
+  AdminUpsertActivityRequestSchema,
   HostEnvSchema,
   parseParticipantId,
   parsePrizeRecordId,
   parseRedeemCode,
   validateRequiredLeadFields,
+  type ActivityAnalyticsFunnelResponse,
   type ActivitySnapshot,
   type ActivitySummary,
+  type AnalyticsFunnelStep,
+  type AnalyticsFunnelStepKey,
+  type AnalyticsPrizeBreakdown,
   type HostEnv,
   type LeadInfo,
   type LeaderboardEntry,
@@ -33,6 +39,7 @@ interface MockSession {
 }
 
 interface MockDrawResult {
+  readonly sessionId?: string;
   readonly drawId: string;
   readonly idempotencyKey: string;
   readonly outcome:
@@ -49,6 +56,15 @@ interface MockDrawResult {
   readonly remainingPlaysToday: number;
 }
 
+interface MockFunnelCounters {
+  init: number;
+  session: number;
+  finished: number;
+  eligible: number;
+  drawn: number;
+  participantIds: string[];
+}
+
 interface PersistedState {
   playsByActivityDay: Record<string, number>;
   totalPlaysByActivity: Record<string, number>;
@@ -56,7 +72,23 @@ interface PersistedState {
   inventoryByActivity: Record<string, Record<string, number>>;
   records: PrizeRecord[];
   drawsByKey: Record<string, MockDrawResult>;
+  customActivities: Record<string, ActivitySnapshot>;
+  funnelByActivity: Record<string, MockFunnelCounters>;
 }
+
+const MOCK_FUNNEL_STEP_DEFS: readonly {
+  readonly key: AnalyticsFunnelStepKey;
+  readonly label: string;
+}[] = [
+  { key: "init", label: "浏览初始化" },
+  { key: "session", label: "开始参与" },
+  { key: "finished", label: "完成挑战" },
+  { key: "eligible", label: "达标可抽" },
+  { key: "drawn", label: "发起抽奖" },
+  { key: "won", label: "成功中奖" },
+  { key: "lead_submitted", label: "提交留资" },
+  { key: "redeemed", label: "到店核销" },
+];
 
 const DEFAULT_LEADERBOARD: readonly {
   readonly id: string;
@@ -125,6 +157,14 @@ function loadState(activities: readonly ActivitySnapshot[]): PersistedState {
           inventoryByActivity: parsed.inventoryByActivity ?? {},
           records: Array.isArray(parsed.records) ? parsed.records : [],
           drawsByKey: parsed.drawsByKey ?? {},
+          customActivities:
+            parsed.customActivities && typeof parsed.customActivities === "object"
+              ? parsed.customActivities
+              : {},
+          funnelByActivity:
+            parsed.funnelByActivity && typeof parsed.funnelByActivity === "object"
+              ? parsed.funnelByActivity
+              : {},
         };
       }
     }
@@ -150,6 +190,8 @@ function loadState(activities: readonly ActivitySnapshot[]): PersistedState {
     inventoryByActivity,
     records: [],
     drawsByKey: {},
+    customActivities: {},
+    funnelByActivity: {},
   };
 }
 
@@ -215,30 +257,127 @@ function readParticipant(headers: HeadersInit | undefined): {
 function pickWeightedPrize(
   activity: ActivitySnapshot,
   inventory: Record<string, number>,
-): PrizeConfig {
+): PrizeConfig | null {
   const available = activity.prizes.filter((prize) => {
+    if (prize.weight <= 0) {
+      return false;
+    }
     if (prize.kind === "none") {
       return true;
     }
     return (inventory[prize.prizeId] ?? prize.totalStock) > 0;
   });
 
-  const pool = available.length > 0 ? available : activity.prizes;
-  const totalWeight = pool.reduce((sum, p) => sum + Math.max(0, p.weight), 0);
+  if (available.length === 0) {
+    return activity.prizes.find((prize) => prize.kind === "none") ?? null;
+  }
+
+  const totalWeight = available.reduce((sum, p) => sum + p.weight, 0);
   if (totalWeight <= 0) {
-    return pool[pool.length - 1]!;
+    return activity.prizes.find((prize) => prize.kind === "none") ?? null;
   }
   let roll = Math.random() * totalWeight;
-  for (const prize of pool) {
-    roll -= Math.max(0, prize.weight);
+  for (const prize of available) {
+    roll -= prize.weight;
     if (roll <= 0) {
       return prize;
     }
   }
-  return pool[pool.length - 1]!;
+  return available[available.length - 1] ?? null;
+}
+
+function isMockActivityOpen(
+  activity: ActivitySnapshot,
+  nowMs = Date.now(),
+): boolean {
+  return (
+    activity.status === "active" &&
+    nowMs >= Date.parse(activity.startsAt) &&
+    nowMs <= Date.parse(activity.endsAt)
+  );
+}
+
+function requireMockAdmin(headers: HeadersInit | undefined): Response | null {
+  const directKey = readHeader(headers, "x-admin-key")?.trim();
+  if (directKey && directKey.length > 0) {
+    return null;
+  }
+  const auth = readHeader(headers, "authorization")?.trim();
+  const match = auth ? /^Bearer\s+(\S+)$/i.exec(auth) : null;
+  const bearerToken = match?.[1];
+  if (bearerToken && !bearerToken.startsWith("h5p.")) {
+    return null;
+  }
+  return errorResponse(
+    401,
+    "UNAUTHORIZED",
+    "请输入管理端密钥（演示模式可输入任意非空密钥进行操作）",
+  );
+}
+
+function validateMockActivityForUpsert(
+  rawActivity: unknown,
+): { readonly ok: true; readonly activity: ActivitySnapshot } | { readonly ok: false; readonly response: Response } {
+  const parsed = ActivitySnapshotSchema.safeParse(rawActivity);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      response: errorResponse(400, "BAD_REQUEST", "活动配置格式校验失败", {
+        issues: parsed.error.issues.map((issue) => ({
+          path: issue.path.join("."),
+          message: issue.message,
+        })),
+      }),
+    };
+  }
+  const activity = parsed.data;
+  const startsAtMs = Date.parse(activity.startsAt);
+  const endsAtMs = Date.parse(activity.endsAt);
+  if (
+    !Number.isFinite(startsAtMs) ||
+    !Number.isFinite(endsAtMs) ||
+    endsAtMs <= startsAtMs
+  ) {
+    return {
+      ok: false,
+      response: errorResponse(400, "BAD_REQUEST", "活动结束时间必须晚于开始时间"),
+    };
+  }
+  const seen = new Set<string>();
+  let totalWeight = 0;
+  for (const prize of activity.prizes) {
+    if (seen.has(prize.prizeId)) {
+      return {
+        ok: false,
+        response: errorResponse(
+          400,
+          "BAD_REQUEST",
+          `奖项配置中存在重复的 prizeId: ${prize.prizeId}`,
+        ),
+      };
+    }
+    seen.add(prize.prizeId);
+    totalWeight += prize.weight;
+  }
+  if (!Number.isFinite(totalWeight) || totalWeight <= 0) {
+    return {
+      ok: false,
+      response: errorResponse(400, "BAD_REQUEST", "奖项总权重必须大于 0"),
+    };
+  }
+  return { ok: true, activity };
 }
 
 let installed = false;
+let savedOriginalFetch: typeof fetch | null = null;
+
+export function resetMockApiForTests(): void {
+  if (savedOriginalFetch !== null) {
+    globalThis.fetch = savedOriginalFetch;
+    savedOriginalFetch = null;
+  }
+  installed = false;
+}
 
 export function installMockApi(): void {
   if (installed || typeof window === "undefined") {
@@ -251,8 +390,41 @@ export function installMockApi(): void {
     activities.map((a) => [a.activityId, a]),
   );
   const state = loadState(activities);
+  for (const rawCustom of Object.values(state.customActivities)) {
+    const parsed = ActivitySnapshotSchema.safeParse(rawCustom);
+    if (parsed.success) {
+      activityById.set(parsed.data.activityId, parsed.data);
+    }
+  }
   const sessions = new Map<string, MockSession>();
-  const originalFetch = globalThis.fetch.bind(globalThis);
+  const rawOriginalFetch = globalThis.fetch;
+  savedOriginalFetch = rawOriginalFetch;
+  const originalFetch = rawOriginalFetch.bind(globalThis);
+
+  const ensureFunnel = (activityId: string): MockFunnelCounters => {
+    let counters = state.funnelByActivity[activityId];
+    if (!counters) {
+      counters = {
+        init: 0,
+        session: 0,
+        finished: 0,
+        eligible: 0,
+        drawn: 0,
+        participantIds: [],
+      };
+      state.funnelByActivity[activityId] = counters;
+    }
+    if (!Array.isArray(counters.participantIds)) {
+      counters.participantIds = [];
+    }
+    return counters;
+  };
+
+  const trackParticipant = (counters: MockFunnelCounters, participantId: string) => {
+    if (!counters.participantIds.includes(participantId)) {
+      counters.participantIds.push(participantId);
+    }
+  };
 
   const ensureInventory = (activity: ActivitySnapshot): Record<string, number> => {
     let inv = state.inventoryByActivity[activity.activityId];
@@ -266,6 +438,26 @@ export function installMockApi(): void {
       }
     }
     return inv;
+  };
+
+  const syncInventoryAfterUpsert = (activity: ActivitySnapshot): void => {
+    const wonByPrize = new Map<string, number>();
+    for (const record of state.records) {
+      if (record.activityId === activity.activityId) {
+        wonByPrize.set(record.prizeId, (wonByPrize.get(record.prizeId) ?? 0) + 1);
+      }
+    }
+    const nextInv: Record<string, number> = {};
+    for (const prize of activity.prizes) {
+      if (prize.kind !== "none") {
+        const wonCount = wonByPrize.get(prize.prizeId) ?? 0;
+        nextInv[prize.prizeId] = Math.max(
+          0,
+          Math.min(prize.totalStock, prize.totalStock - wonCount),
+        );
+      }
+    }
+    state.inventoryByActivity[activity.activityId] = nextInv;
   };
 
   const quotaFor = (activity: ActivitySnapshot) => {
@@ -377,7 +569,10 @@ export function installMockApi(): void {
     }
 
     if (method === "GET" && pathname === "/api/activities") {
-      const summaries: ActivitySummary[] = activities.map((a) => ({
+      const sorted = Array.from(activityById.values()).sort((a, b) =>
+        a.activityId.localeCompare(b.activityId),
+      );
+      const summaries: ActivitySummary[] = sorted.map((a) => ({
         activityId: a.activityId,
         title: a.title,
         subtitle: a.subtitle,
@@ -398,6 +593,11 @@ export function installMockApi(): void {
       if (!activity) {
         return errorResponse(404, "NOT_FOUND", `活动不存在: ${id}`);
       }
+      const funnel = ensureFunnel(activity.activityId);
+      funnel.init += 1;
+      trackParticipant(funnel, participant.participantId);
+      saveState(state);
+
       const inv = ensureInventory(activity);
       const q = quotaFor(activity);
       return jsonResponse({
@@ -423,6 +623,9 @@ export function installMockApi(): void {
       if (!activity) {
         return errorResponse(404, "NOT_FOUND", `活动不存在: ${id}`);
       }
+      if (!isMockActivityOpen(activity)) {
+        return errorResponse(400, "ACTIVITY_INACTIVE", "当前活动未开启或不在活动时间窗内");
+      }
       const q = quotaFor(activity);
       if (q.remainingPlaysToday <= 0) {
         return errorResponse(
@@ -445,6 +648,10 @@ export function installMockApi(): void {
         drawn: false,
       };
       sessions.set(session.sessionId, session);
+      const funnel = ensureFunnel(activity.activityId);
+      funnel.session += 1;
+      trackParticipant(funnel, participant.participantId);
+      saveState(state);
       return jsonResponse({
         sessionId: session.sessionId,
         activityId: session.activityId,
@@ -480,6 +687,12 @@ export function installMockApi(): void {
       const minScore = activity.rules.minScoreToDraw ?? 0;
       session.eligibleForDraw = acceptedScore >= minScore;
 
+      const funnel = ensureFunnel(activity.activityId);
+      funnel.finished += 1;
+      if (session.eligibleForDraw) {
+        funnel.eligible += 1;
+      }
+
       const prevBest = state.bestScoreByActivity[activity.activityId] ?? 0;
       const bestScore = Math.max(prevBest, acceptedScore);
       state.bestScoreByActivity[activity.activityId] = bestScore;
@@ -510,9 +723,30 @@ export function installMockApi(): void {
       const playToken =
         typeof body.playToken === "string" ? body.playToken : "";
 
-      const existing = state.drawsByKey[idempotencyKey];
+      const existing = idempotencyKey ? state.drawsByKey[idempotencyKey] : undefined;
       if (existing) {
-        return jsonResponse({ ...existing, replayed: true });
+        if (existing.sessionId && existing.sessionId !== sessionId) {
+          return errorResponse(
+            409,
+            "IDEMPOTENCY_CONFLICT",
+            "该幂等键已被其他游玩会话使用",
+          );
+        }
+        return jsonResponse({
+          drawId: existing.drawId,
+          idempotencyKey: existing.idempotencyKey,
+          outcome: existing.outcome,
+          remainingPlaysToday: existing.remainingPlaysToday,
+          replayed: true,
+        });
+      }
+
+      if (!isMockActivityOpen(activity)) {
+        return errorResponse(
+          400,
+          "ACTIVITY_INACTIVE",
+          "当前活动未开启或不在活动时间窗内",
+        );
       }
 
       const session = sessions.get(sessionId);
@@ -521,6 +755,13 @@ export function installMockApi(): void {
       }
       if (session.playToken !== playToken) {
         return errorResponse(403, "INVALID_PLAY_TOKEN", "无效的游玩凭证");
+      }
+      if (session.drawn) {
+        return errorResponse(
+          409,
+          "IDEMPOTENCY_CONFLICT",
+          "该游玩会话已完成抽奖，不可使用不同幂等键重复抽奖",
+        );
       }
       if (
         activity.rules.minScoreToDraw !== undefined &&
@@ -548,17 +789,37 @@ export function installMockApi(): void {
 
       state.playsByActivityDay[q.key] = (state.playsByActivityDay[q.key] ?? 0) + 1;
       state.totalPlaysByActivity[id] = (state.totalPlaysByActivity[id] ?? 0) + 1;
+      const funnel = ensureFunnel(activity.activityId);
+      if (!session.finished) {
+        funnel.finished += 1;
+        funnel.eligible += 1;
+      }
+      funnel.drawn += 1;
       session.drawn = true;
 
       const remainingPlaysToday = Math.max(0, q.remainingPlaysToday - 1);
       let outcome: MockDrawResult["outcome"];
 
-      if (picked.kind === "none") {
+      if (picked === null) {
+        outcome = {
+          kind: "miss",
+          prizeId: null,
+          prizeName: "奖品已领完",
+          message: "奖品已领完，感谢参与",
+        };
+      } else if (picked.kind === "none") {
         outcome = {
           kind: "miss",
           prizeId: picked.prizeId,
           prizeName: picked.name,
           message: "差一点点就中奖啦，再试一次吧！",
+        };
+      } else if ((inv[picked.prizeId] ?? picked.totalStock) <= 0) {
+        outcome = {
+          kind: "miss",
+          prizeId: null,
+          prizeName: "奖品已领完",
+          message: "奖品已领完，感谢参与",
         };
       } else if (picked.kind === "redeem_code") {
         inv[picked.prizeId] = Math.max(0, (inv[picked.prizeId] ?? picked.totalStock) - 1);
@@ -597,6 +858,7 @@ export function installMockApi(): void {
       }
 
       const result: MockDrawResult = {
+        sessionId: session.sessionId,
         drawId: randomId("draw"),
         idempotencyKey,
         outcome,
@@ -606,7 +868,13 @@ export function installMockApi(): void {
         state.drawsByKey[idempotencyKey] = result;
       }
       saveState(state);
-      return jsonResponse({ ...result, replayed: false });
+      return jsonResponse({
+        drawId: result.drawId,
+        idempotencyKey: result.idempotencyKey,
+        outcome: result.outcome,
+        remainingPlaysToday: result.remainingPlaysToday,
+        replayed: false,
+      });
     }
 
     const lbMatch = pathname.match(/^\/api\/activities\/([^/]+)\/leaderboard$/);
@@ -715,6 +983,350 @@ export function installMockApi(): void {
       state.records[idx] = updated;
       saveState(state);
       return jsonResponse({ verified: true, record: updated });
+    }
+
+    const adminActivityMatch = pathname.match(/^\/api\/admin\/activities\/([^/]+)$/);
+    if (method === "GET" && adminActivityMatch) {
+      const authError = requireMockAdmin(init?.headers);
+      if (authError) {
+        return authError;
+      }
+      const id = decodeURIComponent(adminActivityMatch[1]!);
+      const parsedId = ActivityIdSchema.safeParse(id);
+      if (!parsedId.success) {
+        return errorResponse(400, "BAD_REQUEST", "无效的活动 ID");
+      }
+      const activity = activityById.get(parsedId.data);
+      if (!activity) {
+        return errorResponse(404, "NOT_FOUND", `活动不存在: ${id}`);
+      }
+      const inv = ensureInventory(activity);
+      return jsonResponse({
+        activity,
+        prizeInventory: activity.prizes.map((p) => ({
+          prizeId: p.prizeId,
+          remainingStock:
+            p.kind === "none" ? null : Math.max(0, inv[p.prizeId] ?? p.totalStock),
+        })),
+      });
+    }
+
+    if (method === "POST" && pathname === "/api/admin/activities") {
+      const authError = requireMockAdmin(init?.headers);
+      if (authError) {
+        return authError;
+      }
+      const parsedReq = AdminUpsertActivityRequestSchema.safeParse(parseBody());
+      if (!parsedReq.success) {
+        return errorResponse(400, "BAD_REQUEST", "无效的活动提交数据");
+      }
+      const validated = validateMockActivityForUpsert(parsedReq.data.activity);
+      if (!validated.ok) {
+        return validated.response;
+      }
+      if (activityById.has(validated.activity.activityId)) {
+        return errorResponse(
+          409,
+          "CONFLICT",
+          `活动 ID 已存在: ${validated.activity.activityId}`,
+        );
+      }
+      activityById.set(validated.activity.activityId, validated.activity);
+      state.customActivities[validated.activity.activityId] = validated.activity;
+      syncInventoryAfterUpsert(validated.activity);
+      saveState(state);
+      return jsonResponse({ activity: validated.activity, created: true });
+    }
+
+    if (method === "PUT" && adminActivityMatch) {
+      const authError = requireMockAdmin(init?.headers);
+      if (authError) {
+        return authError;
+      }
+      const id = decodeURIComponent(adminActivityMatch[1]!);
+      const parsedId = ActivityIdSchema.safeParse(id);
+      if (!parsedId.success) {
+        return errorResponse(400, "BAD_REQUEST", "无效的活动 ID");
+      }
+      const parsedReq = AdminUpsertActivityRequestSchema.safeParse(parseBody());
+      if (!parsedReq.success) {
+        return errorResponse(400, "BAD_REQUEST", "无效的活动提交数据");
+      }
+      if (parsedId.data !== parsedReq.data.activity.activityId) {
+        return errorResponse(
+          400,
+          "BAD_REQUEST",
+          "路径 activityId 与请求体 activity.activityId 不一致",
+        );
+      }
+      const validated = validateMockActivityForUpsert(parsedReq.data.activity);
+      if (!validated.ok) {
+        return validated.response;
+      }
+      if (!activityById.has(validated.activity.activityId)) {
+        return errorResponse(
+          404,
+          "NOT_FOUND",
+          `活动不存在: ${validated.activity.activityId}`,
+        );
+      }
+      activityById.set(validated.activity.activityId, validated.activity);
+      state.customActivities[validated.activity.activityId] = validated.activity;
+      syncInventoryAfterUpsert(validated.activity);
+      saveState(state);
+      return jsonResponse({ activity: validated.activity, created: false });
+    }
+
+    if (method === "GET" && pathname === "/api/admin/analytics/funnel") {
+      const authError = requireMockAdmin(init?.headers);
+      if (authError) {
+        return authError;
+      }
+      const rawActivityId = url.searchParams.get("activityId")?.trim() ?? "";
+      let targetActivity: ActivitySnapshot | null = null;
+      if (rawActivityId.length > 0) {
+        const parsedId = ActivityIdSchema.safeParse(rawActivityId);
+        if (!parsedId.success) {
+          return errorResponse(400, "BAD_REQUEST", "无效的 activityId 查询参数");
+        }
+        const found = activityById.get(parsedId.data);
+        if (!found) {
+          return errorResponse(404, "NOT_FOUND", `活动不存在: ${rawActivityId}`);
+        }
+        targetActivity = found;
+      }
+
+      const targetIds = targetActivity
+        ? [targetActivity.activityId]
+        : Array.from(activityById.keys());
+
+      let initCount = 0;
+      let sessionCount = 0;
+      let finishedCount = 0;
+      let eligibleCount = 0;
+      let drawnCount = 0;
+      const uniqueParticipants = new Set<string>();
+
+      for (const actId of targetIds) {
+        const f = state.funnelByActivity[actId];
+        if (!f) {
+          continue;
+        }
+        initCount += f.init;
+        sessionCount += f.session;
+        finishedCount += f.finished;
+        eligibleCount += f.eligible;
+        drawnCount += f.drawn;
+        for (const pid of f.participantIds ?? []) {
+          uniqueParticipants.add(pid);
+        }
+      }
+
+      const scopedRecords = targetActivity
+        ? state.records.filter((r) => r.activityId === targetActivity.activityId)
+        : state.records;
+
+      let wonCount = 0;
+      let leadSubmittedCount = 0;
+      let redeemedCount = 0;
+      const recordStatsByActPrize = new Map<
+        string,
+        {
+          prizeId: PrizeConfig["prizeId"];
+          prizeName: string;
+          kind: "redeem_code" | "lead_capture";
+          wonCount: number;
+          redeemedCount: number;
+        }
+      >();
+
+      for (const record of scopedRecords) {
+        wonCount += 1;
+        if (
+          record.status === "lead_submitted" ||
+          (record.status === "redeemed" && record.lead !== undefined)
+        ) {
+          leadSubmittedCount += 1;
+        }
+        const isRedeemed = record.status === "redeemed";
+        if (isRedeemed) {
+          redeemedCount += 1;
+        }
+        const key = `${record.activityId}::${record.prizeId}`;
+        const cur = recordStatsByActPrize.get(key) ?? {
+          prizeId: record.prizeId,
+          prizeName: record.prizeName,
+          kind: record.kind,
+          wonCount: 0,
+          redeemedCount: 0,
+        };
+        cur.wonCount += 1;
+        if (isRedeemed) {
+          cur.redeemedCount += 1;
+        }
+        recordStatsByActPrize.set(key, cur);
+      }
+
+      const countMap: Record<AnalyticsFunnelStepKey, number> = {
+        init: initCount,
+        session: sessionCount,
+        finished: finishedCount,
+        eligible: eligibleCount,
+        drawn: drawnCount,
+        won: wonCount,
+        lead_submitted: leadSubmittedCount,
+        redeemed: redeemedCount,
+      };
+      const steps: AnalyticsFunnelStep[] = MOCK_FUNNEL_STEP_DEFS.map(
+        ({ key, label }) => ({
+          key,
+          label,
+          count: countMap[key],
+          rateFromInit:
+            initCount > 0
+              ? Math.min(1, Number((countMap[key] / initCount).toFixed(4)))
+              : 0,
+        }),
+      );
+
+      let prizeBreakdown: AnalyticsPrizeBreakdown[];
+      if (targetActivity) {
+        const inv = ensureInventory(targetActivity);
+        const configuredPrizeIds = new Set<string>();
+        prizeBreakdown = targetActivity.prizes.map((prize) => {
+          configuredPrizeIds.add(prize.prizeId);
+          const stats = recordStatsByActPrize.get(
+            `${targetActivity.activityId}::${prize.prizeId}`,
+          );
+          return {
+            prizeId: prize.prizeId,
+            name: prize.name,
+            kind: prize.kind,
+            weight: prize.weight,
+            totalStock: prize.kind === "none" ? null : prize.totalStock,
+            remainingStock:
+              prize.kind === "none"
+                ? null
+                : Math.max(0, inv[prize.prizeId] ?? prize.totalStock),
+            wonCount: stats?.wonCount ?? 0,
+            redeemedCount: stats?.redeemedCount ?? 0,
+          };
+        });
+        const removedHistorical = Array.from(recordStatsByActPrize.values())
+          .filter(
+            (stat) =>
+              stat.wonCount > 0 && !configuredPrizeIds.has(stat.prizeId),
+          )
+          .sort((a, b) => {
+            if (b.wonCount !== a.wonCount) {
+              return b.wonCount - a.wonCount;
+            }
+            return a.prizeId.localeCompare(b.prizeId);
+          });
+        for (const removed of removedHistorical) {
+          prizeBreakdown.push({
+            prizeId: removed.prizeId,
+            name: removed.prizeName,
+            kind: removed.kind,
+            weight: 0,
+            totalStock: null,
+            remainingStock: null,
+            wonCount: removed.wonCount,
+            redeemedCount: removed.redeemedCount,
+          });
+        }
+      } else {
+        const aggregated = new Map<
+          string,
+          {
+            prizeId: PrizeConfig["prizeId"];
+            name: string;
+            kind: PrizeConfig["kind"];
+            weight: number;
+            totalStock: number | null;
+            remainingStock: number | null;
+            wonCount: number;
+            redeemedCount: number;
+          }
+        >();
+        const matchedKeys = new Set<string>();
+        for (const act of activityById.values()) {
+          const inv = ensureInventory(act);
+          for (const prize of act.prizes) {
+            if (prize.kind === "none") {
+              continue;
+            }
+            const key = `${act.activityId}::${prize.prizeId}`;
+            const stats = recordStatsByActPrize.get(key);
+            if (stats) {
+              matchedKeys.add(key);
+            }
+            const rem = Math.max(0, inv[prize.prizeId] ?? prize.totalStock);
+            const existing = aggregated.get(prize.prizeId);
+            if (!existing) {
+              aggregated.set(prize.prizeId, {
+                prizeId: prize.prizeId,
+                name: prize.name,
+                kind: prize.kind,
+                weight: prize.weight,
+                totalStock: prize.totalStock,
+                remainingStock: rem,
+                wonCount: stats?.wonCount ?? 0,
+                redeemedCount: stats?.redeemedCount ?? 0,
+              });
+            } else {
+              existing.weight += prize.weight;
+              existing.totalStock = (existing.totalStock ?? 0) + prize.totalStock;
+              existing.remainingStock = (existing.remainingStock ?? 0) + rem;
+              existing.wonCount += stats?.wonCount ?? 0;
+              existing.redeemedCount += stats?.redeemedCount ?? 0;
+            }
+          }
+        }
+        for (const [key, stat] of recordStatsByActPrize.entries()) {
+          if (matchedKeys.has(key)) {
+            continue;
+          }
+          const existing = aggregated.get(stat.prizeId);
+          if (!existing) {
+            aggregated.set(stat.prizeId, {
+              prizeId: stat.prizeId,
+              name: stat.prizeName,
+              kind: stat.kind,
+              weight: 0,
+              totalStock: null,
+              remainingStock: null,
+              wonCount: stat.wonCount,
+              redeemedCount: stat.redeemedCount,
+            });
+          } else {
+            existing.wonCount += stat.wonCount;
+            existing.redeemedCount += stat.redeemedCount;
+          }
+        }
+        prizeBreakdown = Array.from(aggregated.values())
+          .sort((a, b) => {
+            if (b.wonCount !== a.wonCount) {
+              return b.wonCount - a.wonCount;
+            }
+            if (b.redeemedCount !== a.redeemedCount) {
+              return b.redeemedCount - a.redeemedCount;
+            }
+            return a.prizeId.localeCompare(b.prizeId);
+          })
+          .slice(0, 20);
+      }
+
+      const payload: ActivityAnalyticsFunnelResponse = {
+        activityId: targetActivity ? targetActivity.activityId : null,
+        title: targetActivity ? targetActivity.title : "全部活动汇总",
+        totalActivities: targetActivity ? 1 : activityById.size,
+        uniqueParticipants: uniqueParticipants.size,
+        steps,
+        prizeBreakdown,
+        generatedAt: new Date().toISOString(),
+      };
+      return jsonResponse(payload);
     }
 
     return errorResponse(404, "NOT_FOUND", `Mock API 未实现: ${method} ${pathname}`);

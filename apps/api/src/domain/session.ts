@@ -37,6 +37,10 @@ export interface DrawnPlaySession extends BasePlaySession {
   readonly drawId: string;
   readonly idempotencyKey: IdempotencyKey;
   readonly drawnAtMs: number;
+  readonly acceptedScore?: number;
+  readonly durationMs?: number;
+  readonly eligibleForDraw?: boolean;
+  readonly finishedAtMs?: number;
 }
 
 export type PlaySession =
@@ -162,6 +166,15 @@ export function markSessionDrawn(input: {
   readonly idempotencyKey: IdempotencyKey;
   readonly nowMs: number;
 }): DrawnPlaySession {
+  const finishedFields =
+    input.session.state === "finished"
+      ? {
+          acceptedScore: input.session.acceptedScore,
+          durationMs: input.session.durationMs,
+          eligibleForDraw: input.session.eligibleForDraw,
+          finishedAtMs: input.session.finishedAtMs,
+        }
+      : {};
   return {
     sessionId: input.session.sessionId,
     activityId: input.session.activityId,
@@ -175,5 +188,6 @@ export function markSessionDrawn(input: {
     drawId: input.drawId,
     idempotencyKey: input.idempotencyKey,
     drawnAtMs: input.nowMs,
+    ...finishedFields,
   };
 }

@@ -5,9 +5,13 @@ import Fastify, {
 } from "fastify";
 import { z } from "zod";
 import {
+  ActivityAnalyticsFunnelResponseSchema,
   ActivityIdSchema,
   ActivityInitResponseSchema,
   ActivityListResponseSchema,
+  AdminActivityResponseSchema,
+  AdminGetActivityResponseSchema,
+  AdminUpsertActivityRequestSchema,
   ApiErrorSchema,
   CreateSessionRequestSchema,
   CreateSessionResponseSchema,
@@ -25,6 +29,7 @@ import {
   SubmitLeadResponseSchema,
   VerifyRedeemRequestSchema,
   VerifyRedeemResponseSchema,
+  type ActivityId,
 } from "@h5-games/contract";
 import { toApiError, type StoreResult } from "./domain/errors.js";
 import {
@@ -80,6 +85,10 @@ const PrizeRecordParamsSchema = z.object({
 
 const LeaderboardQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+const AnalyticsFunnelQuerySchema = z.object({
+  activityId: z.string().trim().optional(),
 });
 
 const RawSubmitLeadBodySchema = z.object({
@@ -625,6 +634,184 @@ export async function createApiServer(
       "Admin redeem verification processed",
     );
     return sendStoreResult(reply, result, VerifyRedeemResponseSchema);
+  });
+
+  app.get("/api/admin/activities/:activityId", async (request, reply) => {
+    const ipAllowed = await enforceRateLimit({
+      reply,
+      scope: "admin_manage_ip",
+      key: request.ip,
+      rule: rateLimits.adminRedeemByIp,
+    });
+    if (!ipAllowed) {
+      return reply;
+    }
+
+    const adminAuth = requireAdmin(request.headers, adminApiKey);
+    if (!adminAuth.ok) {
+      return reply
+        .status(adminAuth.error.statusCode)
+        .send(ApiErrorSchema.parse(toApiError(adminAuth.error)));
+    }
+
+    const params = ActivityParamsSchema.safeParse(request.params);
+    if (!params.success) {
+      return sendBadRequest(reply, "Invalid activityId parameter", params.error);
+    }
+
+    const result = await store.getActivityForAdmin({
+      activityId: params.data.activityId,
+    });
+    return sendStoreResult(reply, result, AdminGetActivityResponseSchema);
+  });
+
+  app.post("/api/admin/activities", async (request, reply) => {
+    const ipAllowed = await enforceRateLimit({
+      reply,
+      scope: "admin_manage_ip",
+      key: request.ip,
+      rule: rateLimits.adminRedeemByIp,
+    });
+    if (!ipAllowed) {
+      return reply;
+    }
+
+    const adminAuth = requireAdmin(request.headers, adminApiKey);
+    if (!adminAuth.ok) {
+      return reply
+        .status(adminAuth.error.statusCode)
+        .send(ApiErrorSchema.parse(toApiError(adminAuth.error)));
+    }
+
+    const body = AdminUpsertActivityRequestSchema.safeParse(request.body);
+    if (!body.success) {
+      return sendBadRequest(
+        reply,
+        "Invalid admin activity payload",
+        body.error,
+      );
+    }
+
+    const result = await store.upsertActivity({
+      activity: body.data.activity,
+      mode: "create",
+    });
+    request.log.info(
+      {
+        authScheme: adminAuth.value.scheme,
+        activityId: body.data.activity.activityId,
+        mode: "create",
+        ok: result.ok,
+        errorCode: result.ok ? undefined : result.error.code,
+      },
+      "Admin activity create processed",
+    );
+    return sendStoreResult(reply, result, AdminActivityResponseSchema);
+  });
+
+  app.put("/api/admin/activities/:activityId", async (request, reply) => {
+    const ipAllowed = await enforceRateLimit({
+      reply,
+      scope: "admin_manage_ip",
+      key: request.ip,
+      rule: rateLimits.adminRedeemByIp,
+    });
+    if (!ipAllowed) {
+      return reply;
+    }
+
+    const adminAuth = requireAdmin(request.headers, adminApiKey);
+    if (!adminAuth.ok) {
+      return reply
+        .status(adminAuth.error.statusCode)
+        .send(ApiErrorSchema.parse(toApiError(adminAuth.error)));
+    }
+
+    const params = ActivityParamsSchema.safeParse(request.params);
+    if (!params.success) {
+      return sendBadRequest(reply, "Invalid activityId parameter", params.error);
+    }
+
+    const body = AdminUpsertActivityRequestSchema.safeParse(request.body);
+    if (!body.success) {
+      return sendBadRequest(
+        reply,
+        "Invalid admin activity payload",
+        body.error,
+      );
+    }
+
+    if (params.data.activityId !== body.data.activity.activityId) {
+      return sendBadRequest(
+        reply,
+        "Path activityId must match body.activity.activityId",
+      );
+    }
+
+    const result = await store.upsertActivity({
+      activity: body.data.activity,
+      mode: "update",
+    });
+    request.log.info(
+      {
+        authScheme: adminAuth.value.scheme,
+        activityId: params.data.activityId,
+        mode: "update",
+        ok: result.ok,
+        errorCode: result.ok ? undefined : result.error.code,
+      },
+      "Admin activity update processed",
+    );
+    return sendStoreResult(reply, result, AdminActivityResponseSchema);
+  });
+
+  app.get("/api/admin/analytics/funnel", async (request, reply) => {
+    const ipAllowed = await enforceRateLimit({
+      reply,
+      scope: "admin_manage_ip",
+      key: request.ip,
+      rule: rateLimits.adminRedeemByIp,
+    });
+    if (!ipAllowed) {
+      return reply;
+    }
+
+    const adminAuth = requireAdmin(request.headers, adminApiKey);
+    if (!adminAuth.ok) {
+      return reply
+        .status(adminAuth.error.statusCode)
+        .send(ApiErrorSchema.parse(toApiError(adminAuth.error)));
+    }
+
+    const query = AnalyticsFunnelQuerySchema.safeParse(request.query);
+    if (!query.success) {
+      return sendBadRequest(
+        reply,
+        "Invalid analytics funnel query parameters",
+        query.error,
+      );
+    }
+
+    let activityId: ActivityId | null = null;
+    const rawActivityId = query.data.activityId;
+    if (rawActivityId !== undefined && rawActivityId.length > 0) {
+      const parsedId = ActivityIdSchema.safeParse(rawActivityId);
+      if (!parsedId.success) {
+        return sendBadRequest(
+          reply,
+          "Invalid activityId query parameter",
+          parsedId.error,
+        );
+      }
+      activityId = parsedId.data;
+    }
+
+    const result = await store.getAnalyticsFunnel({ activityId });
+    return sendStoreResult(
+      reply,
+      result,
+      ActivityAnalyticsFunnelResponseSchema,
+    );
   });
 
   return app;
