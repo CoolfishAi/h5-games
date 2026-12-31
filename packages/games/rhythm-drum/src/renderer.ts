@@ -1,27 +1,18 @@
-import type { AssetImageLike } from "@h5-games/canvas-kit";
+import {
+  drawRoundedRectPath,
+  isDrawableImage,
+  type AssetImageLike,
+  type ParticleSystem,
+} from "@h5-games/canvas-kit";
 import type { RhythmDrumSkinConfig } from "./manifest.js";
 import type { RhythmDrumState } from "./simulation.js";
 
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-): void {
-  const rad = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.lineTo(x + w - rad, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-  ctx.lineTo(x + w, y + h - rad);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-  ctx.lineTo(x + rad, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-  ctx.lineTo(x, y + rad);
-  ctx.quadraticCurveTo(x, y, x + rad, y);
-  ctx.closePath();
+export type RhythmDrumBackdropMode = "transparent" | "gradient";
+
+export function resolveRhythmDrumBackdropMode(
+  skin: RhythmDrumSkinConfig,
+): RhythmDrumBackdropMode {
+  return skin.bgImage.trim().length > 0 ? "transparent" : "gradient";
 }
 
 export function renderRhythmDrum(
@@ -29,11 +20,20 @@ export function renderRhythmDrum(
   state: RhythmDrumState,
   skin: RhythmDrumSkinConfig,
   drumImg?: AssetImageLike,
+  particles?: ParticleSystem,
 ): void {
   ctx.clearRect(0, 0, 750, 900);
 
+  if (resolveRhythmDrumBackdropMode(skin) === "gradient") {
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 900);
+    bgGrad.addColorStop(0, skin.themeBgTop);
+    bgGrad.addColorStop(1, skin.themeBgBottom);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 750, 900);
+  }
+
   // Top combo & stats header
-  drawRoundedRect(ctx, 48, 36, 654, 76, 22);
+  drawRoundedRectPath(ctx, 48, 36, 654, 76, 22);
   ctx.fillStyle = "rgba(30, 8, 16, 0.82)";
   ctx.fill();
   ctx.strokeStyle = skin.accentColor;
@@ -53,7 +53,7 @@ export function renderRhythmDrum(
   // Classic Taiko note lane across middle of canvas
   const laneTop = state.laneY - 74;
   const laneHeight = 148;
-  drawRoundedRect(ctx, 24, laneTop, 702, laneHeight, 24);
+  drawRoundedRectPath(ctx, 24, laneTop, 702, laneHeight, 24);
   ctx.fillStyle = "rgba(30, 8, 16, 0.84)";
   ctx.fill();
   ctx.strokeStyle = skin.accentColor;
@@ -123,7 +123,7 @@ export function renderRhythmDrum(
 
   // Judge banner above drum
   if (state.judgeTimer > 0 && state.judgeText) {
-    drawRoundedRect(ctx, 205, 386, 340, 56, 20);
+    drawRoundedRectPath(ctx, 205, 386, 340, 56, 20);
     ctx.fillStyle = "rgba(30, 8, 16, 0.88)";
     ctx.fill();
     ctx.strokeStyle = state.judgeColor;
@@ -142,7 +142,7 @@ export function renderRhythmDrum(
   const drumR = 198;
 
   // Decorative wooden stand
-  drawRoundedRect(ctx, 175, 760, 400, 74, 24);
+  drawRoundedRectPath(ctx, 175, 760, 400, 74, 24);
   ctx.fillStyle = "#450A0A";
   ctx.fill();
   ctx.strokeStyle = skin.accentColor;
@@ -163,13 +163,13 @@ export function renderRhythmDrum(
   ctx.stroke();
 
   // Drum artwork clipped inside drum head if loaded
-  if (drumImg) {
+  if (isDrawableImage(drumImg)) {
     ctx.save();
     ctx.beginPath();
     ctx.arc(0, 0, drumR, 0, Math.PI * 2);
     ctx.clip();
     ctx.globalAlpha = 0.82;
-    ctx.drawImage(drumImg as CanvasImageSource, -drumR, -drumR, drumR * 2, drumR * 2);
+    ctx.drawImage(drumImg, -drumR, -drumR, drumR * 2, drumR * 2);
     ctx.restore();
   } else {
     ctx.beginPath();
@@ -225,7 +225,7 @@ export function renderRhythmDrum(
   if (state.leftFlashTimer > 0) {
     ctx.save();
     ctx.rotate(-0.42);
-    drawRoundedRect(ctx, -180, -14, 135, 20, 10);
+    drawRoundedRectPath(ctx, -180, -14, 135, 20, 10);
     ctx.fillStyle = "#FDE68A";
     ctx.fill();
     ctx.restore();
@@ -233,7 +233,7 @@ export function renderRhythmDrum(
   if (state.rightFlashTimer > 0) {
     ctx.save();
     ctx.rotate(0.42);
-    drawRoundedRect(ctx, 45, -14, 135, 20, 10);
+    drawRoundedRectPath(ctx, 45, -14, 135, 20, 10);
     ctx.fillStyle = "#FDE68A";
     ctx.fill();
     ctx.restore();
@@ -253,4 +253,6 @@ export function renderRhythmDrum(
     ctx.stroke();
     ctx.restore();
   }
+
+  particles?.render(ctx);
 }

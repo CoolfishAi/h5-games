@@ -1,4 +1,9 @@
-import type { AssetImageLike } from "@h5-games/canvas-kit";
+import {
+  drawRoundedRectPath,
+  isDrawableImage,
+  type AssetImageLike,
+  type ParticleSystem,
+} from "@h5-games/canvas-kit";
 import type { LaneRacerSkinConfig } from "./manifest.js";
 import type { LaneRacerSnapshot } from "./simulation.js";
 
@@ -10,37 +15,16 @@ export function resolveLaneRacerBackdropMode(
   return skin.bgImage.trim().length > 0 ? "transparent" : "gradient";
 }
 
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-): void {
-  const r = Math.min(radius, width / 2, height / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + width - r, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-  ctx.lineTo(x + width, y + height - r);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-  ctx.lineTo(x + r, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
 export interface LaneRacerRenderArgs {
   readonly ctx: CanvasRenderingContext2D;
   readonly snapshot: LaneRacerSnapshot;
   readonly skin: LaneRacerSkinConfig;
   readonly images: ReadonlyMap<string, AssetImageLike>;
+  readonly particles?: ParticleSystem;
 }
 
 export function renderLaneRacerCanvas(args: LaneRacerRenderArgs): void {
-  const { ctx, snapshot, skin, images } = args;
+  const { ctx, snapshot, skin, images, particles } = args;
   const { logicalWidth: w, logicalHeight: h } = snapshot;
   const roadLeft = 95;
   const roadWidth = w - roadLeft * 2;
@@ -91,8 +75,8 @@ export function renderLaneRacerCanvas(args: LaneRacerRenderArgs): void {
     ctx.translate(ex, ent.y);
     if (ent.kind === "coin") {
       const img = images.get("coinImage");
-      if (img && (img.naturalWidth ?? 0) > 0 && (img.naturalHeight ?? 0) > 0) {
-        ctx.drawImage(img as CanvasImageSource, -36, -36, 72, 72);
+      if (isDrawableImage(img)) {
+        ctx.drawImage(img, -36, -36, 72, 72);
       } else {
         ctx.beginPath();
         ctx.arc(0, 0, 28, 0, Math.PI * 2);
@@ -127,8 +111,8 @@ export function renderLaneRacerCanvas(args: LaneRacerRenderArgs): void {
       ctx.stroke();
     } else {
       const img = images.get("coneImage");
-      if (img && (img.naturalWidth ?? 0) > 0 && (img.naturalHeight ?? 0) > 0) {
-        ctx.drawImage(img as CanvasImageSource, -40, -40, 80, 80);
+      if (isDrawableImage(img)) {
+        ctx.drawImage(img, -40, -40, 80, 80);
       } else {
         ctx.beginPath();
         ctx.moveTo(0, -32);
@@ -155,8 +139,8 @@ export function renderLaneRacerCanvas(args: LaneRacerRenderArgs): void {
     ctx.save();
     ctx.translate(snapshot.carX, snapshot.carY);
     const carImg = images.get("carImage");
-    if (carImg && (carImg.naturalWidth ?? 0) > 0 && (carImg.naturalHeight ?? 0) > 0) {
-      ctx.drawImage(carImg as CanvasImageSource, -58, -82, 116, 164);
+    if (isDrawableImage(carImg)) {
+      ctx.drawImage(carImg, -58, -82, 116, 164);
     } else {
       ctx.shadowColor = skin.themePrimary;
       ctx.shadowBlur = 22;
@@ -175,6 +159,8 @@ export function renderLaneRacerCanvas(args: LaneRacerRenderArgs): void {
     }
     ctx.restore();
   }
+
+  particles?.render(ctx);
 
   // Score popups
   for (const pop of snapshot.popups) {

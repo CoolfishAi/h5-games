@@ -90,7 +90,7 @@ export const archeryTargetModule: GameModule = {
     }
 
     const audio = new AudioController({ muted: context.muted });
-    const particles = new ParticleSystem({ maxParticles: 160 });
+    const particles = new ParticleSystem({ maxParticles: 140 });
 
     const durationSec = context.snapshot.rules.gameDurationSec ?? 25;
     const parsedParams = archeryTargetEngineParamsSchema.safeParse(
@@ -142,101 +142,118 @@ export const archeryTargetModule: GameModule = {
     });
 
     const syncSkinSprites = (targetSkin: ArcheryTargetSkinConfig): void => {
-      void spriteBank.sync({ arrowImage: targetSkin.arrowImage });
+      void spriteBank.sync({
+        arrowImage: targetSkin.arrowImage,
+      });
     };
 
     const handleSimEvents = (events: readonly ArcheryTargetEvent[]): void => {
       for (const ev of events) {
         if (destroyed) return;
-        if (ev.kind === "hit") {
-          if (ev.ring === "bullseye") {
-            particles.burst({
-              x: ev.x,
-              y: ev.y,
-              count: ev.combo >= 3 ? 30 : 24,
-              colors: [skin.accentColor, "#FDE047", "#F59E0B", "#FFFFFF"],
-              speedMin: 120,
-              speedMax: 360,
-              sizeMin: 5,
-              sizeMax: 13,
-              lifeMin: 0.35,
-              lifeMax: 0.82,
-              gravity: 260,
-              drag: 0.95,
-              shapes: ["star", "circle"],
+        switch (ev.kind) {
+          case "hit": {
+            const snap = sim.getSnapshot();
+            if (ev.ring === "bullseye") {
+              particles.burst({
+                x: snap.arrowX,
+                y: snap.targetY,
+                count: 24,
+                colors: [
+                  skin.accentColor,
+                  "#FEF08A",
+                  skin.targetRingColor,
+                  "#FFFFFF",
+                ],
+                speedMin: 120,
+                speedMax: 360,
+                sizeMin: 5,
+                sizeMax: 12,
+                lifeMin: 0.32,
+                lifeMax: 0.72,
+                gravity: 380,
+                drag: 0.95,
+                shapes: ["star", "circle", "rect"],
+              });
+            } else if (ev.ring === "inner") {
+              particles.burst({
+                x: snap.arrowX,
+                y: snap.targetY,
+                count: 14,
+                colors: [skin.accentColor, "#38BDF8", "#FFFFFF"],
+                speedMin: 90,
+                speedMax: 260,
+                sizeMin: 4,
+                sizeMax: 10,
+                lifeMin: 0.25,
+                lifeMax: 0.56,
+                gravity: 340,
+                drag: 0.95,
+                shapes: ["circle", "star"],
+              });
+            } else {
+              particles.burst({
+                x: snap.arrowX,
+                y: snap.targetY,
+                count: 10,
+                colors: [skin.targetRingColor, skin.themePrimary, "#FFFFFF"],
+                speedMin: 80,
+                speedMax: 220,
+                sizeMin: 4,
+                sizeMax: 9,
+                lifeMin: 0.22,
+                lifeMax: 0.48,
+                gravity: 320,
+                drag: 0.95,
+                shapes: ["circle", "rect"],
+              });
+            }
+            audio.play(ev.ring === "bullseye" ? "win" : "catch");
+            context.emit({
+              kind: "score",
+              score: ev.score,
+              delta: ev.appliedDelta,
+              combo: ev.combo,
             });
-            audio.play("win");
-          } else if (ev.ring === "inner") {
-            particles.burst({
-              x: ev.x,
-              y: ev.y,
-              count: 16,
-              colors: [skin.accentColor, skin.themePrimary, "#38BDF8", "#FFFFFF"],
-              speedMin: 95,
-              speedMax: 280,
-              sizeMin: 4,
-              sizeMax: 10,
-              lifeMin: 0.28,
-              lifeMax: 0.65,
-              gravity: 220,
-              drag: 0.95,
-              shapes: ["star", "circle", "rect"],
-            });
-            audio.play("catch");
-          } else {
-            particles.burst({
-              x: ev.x,
-              y: ev.y,
-              count: 12,
-              colors: ["#BAE6FD", skin.themePrimary, "#FFFFFF"],
-              speedMin: 80,
-              speedMax: 230,
-              sizeMin: 4,
-              sizeMax: 9,
-              lifeMin: 0.25,
-              lifeMax: 0.56,
-              gravity: 200,
-              drag: 0.95,
-              shapes: ["circle", "rect"],
-            });
-            audio.play("catch");
+            break;
           }
-          context.emit({
-            kind: "score",
-            score: ev.score,
-            delta: ev.appliedDelta,
-            combo: ev.combo,
-          });
-        } else if (ev.kind === "miss") {
-          particles.burst({
-            x: ev.x,
-            y: ev.y,
-            count: 12,
-            colors: ["#CBD5E1", "#94A3B8", "#E2E8F0"],
-            speedMin: 50,
-            speedMax: 165,
-            sizeMin: 4,
-            sizeMax: 10,
-            lifeMin: 0.28,
-            lifeMax: 0.58,
-            gravity: 110,
-            drag: 0.92,
-            shapes: ["circle"],
-          });
-          audio.play("lose");
-        } else {
-          context.emit({
-            kind: "progress",
-            remainingMs: 0,
-            elapsedMs: ev.durationMs,
-            progress: 1,
-          });
-          context.emit({
-            kind: "finish",
-            score: ev.score,
-            durationMs: ev.durationMs,
-            metrics: ev.metrics,
-          });
+          case "miss": {
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: 8,
+              colors: ["#94A3B8", "#CBD5E1", "#78350F"],
+              speedMin: 60,
+              speedMax: 160,
+              sizeMin: 3,
+              sizeMax: 7,
+              lifeMin: 0.2,
+              lifeMax: 0.42,
+              gravity: 260,
+              drag: 0.94,
+              shapes: ["circle"],
+            });
+            audio.play("lose");
+            break;
+          }
+          case "finish": {
+            context.emit({
+              kind: "progress",
+              remainingMs: 0,
+              elapsedMs: ev.durationMs,
+              progress: 1,
+            });
+            context.emit({
+              kind: "finish",
+              score: ev.score,
+              durationMs: ev.durationMs,
+              metrics: ev.metrics,
+            });
+            break;
+          }
+          default: {
+            const _exhaustive: never = ev;
+            return _exhaustive;
+          }
         }
       }
     };
@@ -250,25 +267,25 @@ export const archeryTargetModule: GameModule = {
       }
       void audio.unlock();
       if (sim.fireArrow()) {
+        audio.play("tick");
         const snap = sim.getSnapshot();
         particles.burst({
           x: snap.arrowX,
-          y: snap.arrowY + 12,
-          count: 5,
+          y: 832,
+          count: 6,
           colors: [skin.accentColor, "#FEF3C7", "#FFFFFF"],
-          speedMin: 60,
-          speedMax: 160,
-          angleMin: -Math.PI * 0.72,
-          angleMax: -Math.PI * 0.28,
+          speedMin: 70,
+          speedMax: 180,
+          angleMin: -Math.PI * 0.5 - 0.45,
+          angleMax: -Math.PI * 0.5 + 0.45,
           sizeMin: 3,
           sizeMax: 7,
-          lifeMin: 0.14,
-          lifeMax: 0.28,
-          gravity: 80,
-          drag: 0.92,
-          shapes: ["circle"],
+          lifeMin: 0.16,
+          lifeMax: 0.34,
+          gravity: 90,
+          drag: 0.94,
+          shapes: ["circle", "star"],
         });
-        audio.play("tick");
       }
     };
 
@@ -280,7 +297,7 @@ export const archeryTargetModule: GameModule = {
       fit: "contain",
       ariaLabel: archeryTargetManifest.name,
       onResize: () => {
-        if (!destroyed) renderFrame();
+        renderFrame();
       },
       onPointerDown: (_pt, event) => {
         triggerFire(event.target);
@@ -328,11 +345,9 @@ export const archeryTargetModule: GameModule = {
       },
       render: () => {
         renderFrame();
-        const status = sim.getSnapshot().status;
         if (
-          status === "idle" ||
-          status === "paused" ||
-          (status === "finished" && particles.getActiveCount() === 0)
+          sim.getSnapshot().status !== "running" &&
+          particles.getActiveCount() === 0
         ) {
           loop.pause();
         }
@@ -364,6 +379,7 @@ export const archeryTargetModule: GameModule = {
         renderFrame();
       },
       pause(): void {
+        if (destroyed) return;
         paused = true;
         sim.pause();
         loop.pause();
@@ -386,6 +402,7 @@ export const archeryTargetModule: GameModule = {
         renderFrame();
       },
       setMuted(muted: boolean): void {
+        if (destroyed) return;
         audio.setMuted(muted);
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
@@ -400,6 +417,7 @@ export const archeryTargetModule: GameModule = {
       destroy(): void {
         if (destroyed) return;
         destroyed = true;
+        paused = true;
         loop.destroy();
         particles.clear();
         spriteBank.dispose();
@@ -425,14 +443,11 @@ export {
 } from "./renderer.js";
 export {
   createArcheryTargetSimulation,
-  type ArcheryPopup,
   type ArcheryTargetConfig,
   type ArcheryTargetEvent,
   type ArcheryTargetSimulation,
   type ArcheryTargetSnapshot,
   type ArcheryTargetStatus,
-  type ArcheryTrailPoint,
   type ArrowPhase,
   type HitRing,
-  type StuckArrow,
 } from "./simulation.js";

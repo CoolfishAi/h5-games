@@ -1,9 +1,9 @@
 import {
-  AssetLoader,
   AudioController,
   FixedTimestepLoop,
-  ViewportScaler,
-  type AssetImageLike,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
 } from "@h5-games/canvas-kit";
 import type {
   GameModule,
@@ -17,12 +17,23 @@ import {
   resolveGoldMinerSkin,
   type GoldMinerSkinConfig,
 } from "./manifest.js";
-import { renderGoldMinerCanvas } from "./renderer.js";
+import {
+  renderGoldMinerCanvas,
+  resolveGoldMinerBackdropMode,
+} from "./renderer.js";
 import {
   createGoldMinerSimulation,
   type GoldMinerEvent,
   type GoldMinerStatus,
 } from "./simulation.js";
+
+const IGNORED_INPUT_TAGS: ReadonlySet<string> = new Set([
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "BUTTON",
+  "A",
+]);
 
 export function shouldAssignGoldMinerRelativePosition(
   computedPosition: string | undefined,
@@ -37,23 +48,33 @@ export function shouldAcceptGoldMinerInput(
 ): boolean {
   if (status !== "running" || paused) return false;
   if (target && typeof target === "object") {
-    const el = target as { tagName?: string; isContentEditable?: boolean };
-    if (el.isContentEditable) return false;
-    const tag = (el.tagName ?? "").toUpperCase();
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+    if (Reflect.get(target, "isContentEditable") === true) return false;
+    const rawTag = Reflect.get(target, "tagName");
+    if (
+      typeof rawTag === "string" &&
+      IGNORED_INPUT_TAGS.has(rawTag.toUpperCase())
+    ) {
+      return false;
+    }
+    const getAttr = Reflect.get(target, "getAttribute");
+    if (
+      typeof getAttr === "function" &&
+      String(getAttr.call(target, "role") ?? "").toLowerCase() === "button"
+    ) {
+      return false;
+    }
+    const closest = Reflect.get(target, "closest");
+    if (
+      typeof closest === "function" &&
+      closest.call(
+        target,
+        "button,a,[role='button'],input,textarea,select,[contenteditable]",
+      )
+    ) {
       return false;
     }
   }
   return true;
-}
-
-function collectMinerImages(skin: GoldMinerSkinConfig): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (skin.hookImage) out.hookImage = skin.hookImage;
-  if (skin.goldImage) out.goldImage = skin.goldImage;
-  if (skin.diamondImage) out.diamondImage = skin.diamondImage;
-  if (skin.hazardImage) out.hazardImage = skin.hazardImage;
-  return out;
 }
 
 export const goldMinerModule: GameModule = {
@@ -68,28 +89,8 @@ export const goldMinerModule: GameModule = {
       context.container.style.position = "relative";
     }
 
-    const canvas = doc.createElement("canvas");
-    canvas.style.position = "absolute";
-    canvas.style.inset = "0";
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    canvas.style.touchAction = "manipulation";
-    canvas.style.userSelect = "none";
-    canvas.style.cursor = "pointer";
-    canvas.setAttribute("aria-label", goldMinerManifest.name);
-
-    context.container.textContent = "";
-    context.container.appendChild(canvas);
-
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({
-      logicalWidth: goldMinerManifest.logicalWidth,
-      logicalHeight: goldMinerManifest.logicalHeight,
-      fit: "contain",
-    });
     const audio = new AudioController({ muted: context.muted });
-    const assetLoader = new AssetLoader({ timeoutMs: 4000 });
+    const particles = new ParticleSystem({ maxParticles: 160 });
 
     const durationSec = context.snapshot.rules.gameDurationSec ?? 30;
     const parsedParams = goldMinerEngineParamsSchema.safeParse(
@@ -115,103 +116,212 @@ export const goldMinerModule: GameModule = {
     });
 
     let skin: GoldMinerSkinConfig = resolveGoldMinerSkin(context.snapshot.skin);
-    let loadedImages: ReadonlyMap<string, AssetImageLike> = new Map();
-    let skinLoadSeq = 0;
     let paused = false;
     let destroyed = false;
     let lastProgressEmitSec = -1;
-    let lastMeasuredWidth = 0;
-    let lastMeasuredHeight = 0;
-    let lastMeasuredDpr = 0;
-    let pendingResizeRaf: number | null = null;
 
     const renderFrame = (): void => {
-      if (!ctx || destroyed) return;
+      if (!stage.ctx || destroyed) return;
+      stage.applyTransform();
       renderGoldMinerCanvas({
-        ctx,
+        ctx: stage.ctx,
         snapshot: sim.getSnapshot(),
         skin,
-        images: loadedImages,
+        images: spriteBank.getAll(),
+        particles,
       });
     };
 
-    const loadSkinImages = (targetSkin: GoldMinerSkinConfig): void => {
-      const seq = ++skinLoadSeq;
-      const manifest = collectMinerImages(targetSkin);
-      if (Object.keys(manifest).length === 0) {
-        loadedImages = new Map();
-        renderFrame();
-        return;
-      }
-      void assetLoader.load(manifest).then((report) => {
-        if (!destroyed && seq === skinLoadSeq) {
-          loadedImages = report.images;
-          renderFrame();
-        }
-      });
-    };
+    const spriteBank = new SkinSpriteBank({
+      timeoutMs: 4000,
+      onUpdate: () => {
+        if (!destroyed) renderFrame();
+      },
+    });
 
-    const syncCanvasSize = (): void => {
-      if (!ctx || destroyed) return;
-      const rect = context.container.getBoundingClientRect();
-      const width = Math.round(rect.width > 0 ? rect.width : 375);
-      const height = Math.round(rect.height > 0 ? rect.height : 560);
-      const rawDpr = win?.devicePixelRatio ?? 1;
-      const dpr = Number.isFinite(rawDpr) ? rawDpr : 1;
-      if (
-        width === lastMeasuredWidth &&
-        height === lastMeasuredHeight &&
-        dpr === lastMeasuredDpr
-      ) {
-        return;
-      }
-      lastMeasuredWidth = width;
-      lastMeasuredHeight = height;
-      lastMeasuredDpr = dpr;
-      scaler.applyToCanvas(canvas, ctx, width, height, dpr);
+    const syncSkinSprites = (targetSkin: GoldMinerSkinConfig): void => {
+      void spriteBank.sync({
+        hookImage: targetSkin.hookImage,
+        goldImage: targetSkin.goldImage,
+        diamondImage: targetSkin.diamondImage,
+        hazardImage: targetSkin.hazardImage,
+      });
     };
 
     const handleEvents = (events: readonly GoldMinerEvent[]): void => {
       for (const ev of events) {
         if (destroyed) return;
-        if (ev.kind === "hook_launch") {
-          audio.play("tick");
-        } else if (ev.kind === "ore_collected") {
-          audio.play(ev.oreKind === "diamond" ? "win" : "catch");
-          context.emit({
-            kind: "score",
-            score: ev.score,
-            delta: ev.appliedDelta,
-            combo: ev.combo,
-          });
-        } else if (ev.kind === "hazard_hit") {
-          audio.play("bomb");
-          context.emit({
-            kind: "score",
-            score: ev.score,
-            delta: ev.appliedDelta,
-            combo: 0,
-          });
-        } else {
-          context.emit({
-            kind: "progress",
-            remainingMs: 0,
-            elapsedMs: ev.durationMs,
-            progress: 1,
-          });
-          context.emit({
-            kind: "finish",
-            score: ev.score,
-            durationMs: ev.durationMs,
-            metrics: ev.metrics,
-          });
+        switch (ev.kind) {
+          case "hook_launch": {
+            const snap = sim.getSnapshot();
+            particles.burst({
+              x: snap.hookX,
+              y: snap.hookY,
+              count: 6,
+              colors: [skin.accentColor, "#FEF3C7", "#FFFFFF"],
+              speedMin: 60,
+              speedMax: 150,
+              sizeMin: 3,
+              sizeMax: 6,
+              lifeMin: 0.16,
+              lifeMax: 0.34,
+              gravity: 180,
+              drag: 0.94,
+              shapes: ["circle"],
+            });
+            audio.play("tick");
+            break;
+          }
+          case "ore_collected": {
+            const snap = sim.getSnapshot();
+            const isDiamond = ev.oreKind === "diamond";
+            particles.burst({
+              x: snap.pivotX,
+              y: snap.pivotY + 64,
+              count: isDiamond ? 24 : 18,
+              colors: isDiamond
+                ? ["#38BDF8", "#E0F2FE", skin.accentColor, "#FFFFFF"]
+                : [skin.accentColor, skin.themePrimary, "#FEF08A", "#FFFFFF"],
+              speedMin: isDiamond ? 120 : 100,
+              speedMax: isDiamond ? 350 : 300,
+              sizeMin: 5,
+              sizeMax: isDiamond ? 12 : 10,
+              lifeMin: 0.32,
+              lifeMax: 0.72,
+              gravity: isDiamond ? 360 : 420,
+              drag: 0.95,
+              shapes: isDiamond ? ["star", "circle"] : ["star", "rect", "circle"],
+            });
+            audio.play(isDiamond ? "win" : "catch");
+            context.emit({
+              kind: "score",
+              score: ev.score,
+              delta: ev.appliedDelta,
+              combo: ev.combo,
+            });
+            break;
+          }
+          case "hazard_hit": {
+            const snap = sim.getSnapshot();
+            particles.burst({
+              x: snap.pivotX,
+              y: snap.pivotY + 64,
+              count: 28,
+              colors: ["#EF4444", "#F97316", "#FACC15", "#FFFFFF"],
+              speedMin: 150,
+              speedMax: 420,
+              sizeMin: 5,
+              sizeMax: 12,
+              lifeMin: 0.3,
+              lifeMax: 0.75,
+              gravity: 340,
+              drag: 0.93,
+              shapes: ["star", "rect", "circle"],
+            });
+            audio.play("bomb");
+            context.emit({
+              kind: "score",
+              score: ev.score,
+              delta: ev.appliedDelta,
+              combo: 0,
+            });
+            break;
+          }
+          case "finish": {
+            context.emit({
+              kind: "progress",
+              remainingMs: 0,
+              elapsedMs: ev.durationMs,
+              progress: 1,
+            });
+            context.emit({
+              kind: "finish",
+              score: ev.score,
+              durationMs: ev.durationMs,
+              metrics: ev.metrics,
+            });
+            break;
+          }
+          default: {
+            const _exhaustive: never = ev;
+            return _exhaustive;
+          }
         }
       }
     };
 
+    const triggerLaunch = (target?: unknown): void => {
+      if (
+        destroyed ||
+        !shouldAcceptGoldMinerInput(sim.getSnapshot().status, paused, target)
+      ) {
+        return;
+      }
+      void audio.unlock();
+      handleEvents(sim.launchHook());
+    };
+
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: goldMinerManifest.logicalWidth,
+      logicalHeight: goldMinerManifest.logicalHeight,
+      maxDpr: 2,
+      fit: "contain",
+      ariaLabel: goldMinerManifest.name,
+      onResize: () => {
+        renderFrame();
+      },
+      onPointerDown: (_pt, event) => {
+        triggerLaunch(event.target);
+      },
+      onKeyDown: (event) => {
+        if (
+          event.code === "Space" &&
+          !destroyed &&
+          shouldAcceptGoldMinerInput(
+            sim.getSnapshot().status,
+            paused,
+            event.target,
+          )
+        ) {
+          event.preventDefault();
+          triggerLaunch(event.target);
+        }
+      },
+    });
+    stage.canvas.style.position = "absolute";
+    stage.canvas.style.inset = "0";
+    stage.canvas.style.cursor = "pointer";
+
     const loop = new FixedTimestepLoop({
       update: (dt) => {
+        particles.update(dt);
+        const prevGrabbedId = sim.getSnapshot().grabbedItem?.id ?? null;
         const events = sim.step(dt * 1000);
+        const nextSnap = sim.getSnapshot();
+        if (prevGrabbedId === null && nextSnap.grabbedItem !== null) {
+          const item = nextSnap.grabbedItem;
+          particles.burst({
+            x: item.x,
+            y: item.y,
+            count: 10,
+            colors:
+              item.kind === "hazard"
+                ? ["#F97316", "#EF4444", "#FACC15"]
+                : item.kind === "diamond"
+                  ? ["#38BDF8", "#E0F2FE", "#FFFFFF"]
+                  : [skin.accentColor, skin.themePrimary, "#FFFFFF"],
+            speedMin: 80,
+            speedMax: 230,
+            sizeMin: 4,
+            sizeMax: 8,
+            lifeMin: 0.22,
+            lifeMax: 0.48,
+            gravity: 280,
+            drag: 0.94,
+            shapes: ["star", "circle"],
+          });
+        }
         handleEvents(events);
         const snap = sim.getSnapshot();
         if (
@@ -232,57 +342,16 @@ export const goldMinerModule: GameModule = {
       },
       render: () => {
         renderFrame();
-        if (sim.getSnapshot().status !== "running") {
+        if (
+          sim.getSnapshot().status !== "running" &&
+          particles.getActiveCount() === 0
+        ) {
           loop.pause();
         }
       },
     });
 
-    const handlePointerDown = (): void => {
-      if (!shouldAcceptGoldMinerInput(sim.getSnapshot().status, paused)) return;
-      void audio.unlock();
-      handleEvents(sim.launchHook());
-    };
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.code === "Space") {
-        if (
-          shouldAcceptGoldMinerInput(
-            sim.getSnapshot().status,
-            paused,
-            event.target,
-          )
-        ) {
-          event.preventDefault();
-          void audio.unlock();
-          handleEvents(sim.launchHook());
-        }
-      }
-    };
-
-    canvas.addEventListener("pointerdown", handlePointerDown);
-    win?.addEventListener("keydown", handleKeyDown);
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      resizeObserver = new ResizeObserver(() => {
-        if (destroyed || pendingResizeRaf !== null) return;
-        if (win && typeof win.requestAnimationFrame === "function") {
-          pendingResizeRaf = win.requestAnimationFrame(() => {
-            pendingResizeRaf = null;
-            syncCanvasSize();
-            renderFrame();
-          });
-        } else {
-          syncCanvasSize();
-          renderFrame();
-        }
-      });
-      resizeObserver.observe(context.container);
-    }
-
-    loadSkinImages(skin);
-    syncCanvasSize();
+    syncSkinSprites(skin);
     renderFrame();
 
     return {
@@ -290,6 +359,7 @@ export const goldMinerModule: GameModule = {
         if (destroyed) return;
         paused = false;
         lastProgressEmitSec = -1;
+        particles.clear();
         void audio.unlock();
         sim.start();
         if (loop.getState() === "idle") {
@@ -306,11 +376,13 @@ export const goldMinerModule: GameModule = {
         renderFrame();
       },
       pause(): void {
+        if (destroyed) return;
         paused = true;
         sim.pause();
         loop.pause();
       },
       resume(): void {
+        if (destroyed) return;
         paused = false;
         sim.resume();
         if (sim.getSnapshot().status === "running") {
@@ -318,17 +390,22 @@ export const goldMinerModule: GameModule = {
         }
       },
       reset(): void {
+        if (destroyed) return;
         paused = false;
         lastProgressEmitSec = -1;
+        particles.clear();
         sim.reset();
+        loop.pause();
         renderFrame();
       },
       setMuted(muted: boolean): void {
+        if (destroyed) return;
         audio.setMuted(muted);
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
         skin = resolveGoldMinerSkin(nextSkin);
-        loadSkinImages(skin);
+        syncSkinSprites(skin);
         renderFrame();
       },
       dispatch(_command: ShellCommand): void {
@@ -337,23 +414,12 @@ export const goldMinerModule: GameModule = {
       destroy(): void {
         if (destroyed) return;
         destroyed = true;
+        paused = true;
         loop.destroy();
-        resizeObserver?.disconnect();
-        if (
-          pendingResizeRaf !== null &&
-          win &&
-          typeof win.cancelAnimationFrame === "function"
-        ) {
-          win.cancelAnimationFrame(pendingResizeRaf);
-          pendingResizeRaf = null;
-        }
-        canvas.removeEventListener("pointerdown", handlePointerDown);
-        win?.removeEventListener("keydown", handleKeyDown);
-        assetLoader.clear();
+        particles.clear();
+        spriteBank.dispose();
+        stage.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) {
-          context.container.removeChild(canvas);
-        }
       },
     };
   },

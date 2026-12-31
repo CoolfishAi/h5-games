@@ -21,15 +21,12 @@ function drawArrow(
   y: number,
   height: number,
   img: AssetImageLike | undefined,
-  accentColor: string,
 ): void {
   ctx.save();
   ctx.translate(x, y);
   if (isDrawableImage(img)) {
-    const rawW = Reflect.get(img, "naturalWidth");
-    const rawH = Reflect.get(img, "naturalHeight");
-    const natW = typeof rawW === "number" && rawW > 0 ? rawW : 59;
-    const natH = typeof rawH === "number" && rawH > 0 ? rawH : 256;
+    const natW = img.naturalWidth ?? 59;
+    const natH = img.naturalHeight ?? 256;
     const ratio = natW / Math.max(1, natH);
     const drawW = Math.max(24, height * ratio);
     ctx.drawImage(img, -drawW / 2, -height * 0.2, drawW, height);
@@ -42,7 +39,7 @@ function drawArrow(
     ctx.lineTo(13, 12);
     ctx.lineTo(-13, 12);
     ctx.closePath();
-    ctx.fillStyle = accentColor;
+    ctx.fillStyle = "#FACC15";
     ctx.fill();
     ctx.fillStyle = "#DC2626";
     ctx.fillRect(-10, height * 0.62, 20, 22);
@@ -73,14 +70,6 @@ export function renderArcheryTargetCanvas(args: ArcheryRenderArgs): void {
   }
 
   ctx.save();
-  if (snapshot.shakeSec > 0) {
-    const mag = Math.min(1, snapshot.shakeSec / 0.24) * 9;
-    ctx.translate(
-      Math.sin(snapshot.elapsedSec * 74) * mag,
-      Math.cos(snapshot.elapsedSec * 60) * mag * 0.55,
-    );
-  }
-
   // Guide rail behind moving target
   drawRoundedRectPath(ctx, 110, targetY - 6, w - 220, 12, 6);
   ctx.fillStyle = "rgba(120, 53, 15, 0.55)";
@@ -117,35 +106,6 @@ export function renderArcheryTargetCanvas(args: ArcheryRenderArgs): void {
   ctx.strokeStyle = "#78350F";
   ctx.stroke();
 
-  // Target hit ring ripple pulse
-  if (snapshot.hitRippleSec > 0) {
-    const progress =
-      1 - snapshot.hitRippleSec / Math.max(0.01, snapshot.hitRippleMaxSec);
-    const alpha = Math.max(0, 1 - progress);
-    const pulseRadius = 18 + progress * (targetRadius * 1.15);
-    ctx.save();
-    ctx.globalAlpha = alpha * 0.85;
-    ctx.strokeStyle = snapshot.hitRippleColor;
-    ctx.lineWidth = Math.max(2, 8 * alpha);
-    ctx.beginPath();
-    ctx.arc(snapshot.hitRippleX, snapshot.hitRippleY, pulseRadius, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.globalAlpha = alpha * 0.5;
-    ctx.strokeStyle = "#FFFFFF";
-    ctx.lineWidth = Math.max(1.5, 4 * alpha);
-    ctx.beginPath();
-    ctx.arc(
-      targetX,
-      targetY,
-      targetRadius * (0.88 + progress * 0.32),
-      0,
-      Math.PI * 2,
-    );
-    ctx.stroke();
-    ctx.restore();
-  }
-
   // Stuck arrows moving with target
   for (const stuck of snapshot.stuckArrows) {
     const sx = targetX + stuck.offsetX;
@@ -179,33 +139,6 @@ export function renderArcheryTargetCanvas(args: ArcheryRenderArgs): void {
   ctx.stroke();
   ctx.restore();
 
-  // Glowing arrow flight motion trail
-  if (snapshot.arrowTrail.length >= 2) {
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    for (let i = 1; i < snapshot.arrowTrail.length; i += 1) {
-      const prev = snapshot.arrowTrail[i - 1]!;
-      const cur = snapshot.arrowTrail[i]!;
-      const life = Math.max(0, 1 - cur.ageSec / Math.max(0.01, cur.maxAgeSec));
-      const frac = i / snapshot.arrowTrail.length;
-      const alpha = life * frac;
-      ctx.beginPath();
-      ctx.moveTo(prev.x, prev.y);
-      ctx.lineTo(cur.x, cur.y);
-      ctx.lineWidth = 14 * alpha + 2;
-      ctx.strokeStyle = skin.accentColor;
-      ctx.globalAlpha = alpha * 0.5;
-      ctx.stroke();
-
-      ctx.lineWidth = 5 * alpha + 1;
-      ctx.strokeStyle = "#FFFFFF";
-      ctx.globalAlpha = alpha * 0.9;
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
   // Bow limbs at bottom
   ctx.save();
   ctx.strokeStyle = "#92400E";
@@ -231,22 +164,19 @@ export function renderArcheryTargetCanvas(args: ArcheryRenderArgs): void {
       snapshot.arrowY,
       148,
       images.get("arrowImage"),
-      skin.accentColor,
     );
   }
 
-  // Impact & starburst particles
   particles?.render(ctx);
 
-  // Floating score & combo popups
+  // Popups
   for (const p of snapshot.popups) {
-    const t = p.ageSec / Math.max(0.01, p.maxAgeSec);
+    const t = p.ageSec / p.maxAgeSec;
     const y = p.y - t * 44;
-    const pillW = Math.max(136, p.text.length * 18 + 34);
     ctx.save();
     ctx.globalAlpha = Math.max(0, 1 - t);
-    drawRoundedRectPath(ctx, p.x - pillW / 2, y - 20, pillW, 38, 19);
-    ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+    drawRoundedRectPath(ctx, p.x - 86, y - 20, 172, 38, 19);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
     ctx.fill();
     ctx.font = "900 22px 'PingFang SC', 'Microsoft YaHei', sans-serif";
     ctx.fillStyle = p.color;

@@ -1,9 +1,9 @@
 import {
-  AssetLoader,
   AudioController,
   FixedTimestepLoop,
-  ViewportScaler,
-  type AssetImageLike,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
 } from "@h5-games/canvas-kit";
 import type {
   GameModule,
@@ -27,6 +27,14 @@ import {
   type LaneRacerStatus,
 } from "./simulation.js";
 
+const IGNORED_INPUT_TAGS: ReadonlySet<string> = new Set([
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "BUTTON",
+  "A",
+]);
+
 export function shouldAssignLaneRacerRelativePosition(
   computedPosition: string | undefined,
 ): boolean {
@@ -40,10 +48,29 @@ export function shouldAcceptLaneRacerInput(
 ): boolean {
   if (status !== "running" || paused) return false;
   if (target && typeof target === "object") {
-    const el = target as { tagName?: string; isContentEditable?: boolean };
-    if (el.isContentEditable) return false;
-    const tag = (el.tagName ?? "").toUpperCase();
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+    if (Reflect.get(target, "isContentEditable") === true) return false;
+    const rawTag = Reflect.get(target, "tagName");
+    if (
+      typeof rawTag === "string" &&
+      IGNORED_INPUT_TAGS.has(rawTag.toUpperCase())
+    ) {
+      return false;
+    }
+    const getAttr = Reflect.get(target, "getAttribute");
+    if (
+      typeof getAttr === "function" &&
+      String(getAttr.call(target, "role") ?? "").toLowerCase() === "button"
+    ) {
+      return false;
+    }
+    const closest = Reflect.get(target, "closest");
+    if (
+      typeof closest === "function" &&
+      closest.call(
+        target,
+        "button,a,[role='button'],input,textarea,select,[contenteditable]",
+      )
+    ) {
       return false;
     }
   }
@@ -51,11 +78,11 @@ export function shouldAcceptLaneRacerInput(
 }
 
 function collectLaneImages(skin: LaneRacerSkinConfig): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (skin.carImage) out.carImage = skin.carImage;
-  if (skin.coinImage) out.coinImage = skin.coinImage;
-  if (skin.coneImage) out.coneImage = skin.coneImage;
-  return out;
+  return {
+    carImage: skin.carImage,
+    coinImage: skin.coinImage,
+    coneImage: skin.coneImage,
+  };
 }
 
 export const laneRacerModule: GameModule = {
@@ -70,27 +97,8 @@ export const laneRacerModule: GameModule = {
       context.container.style.position = "relative";
     }
 
-    const canvas = doc.createElement("canvas");
-    canvas.style.position = "absolute";
-    canvas.style.inset = "0";
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    canvas.style.touchAction = "none";
-    canvas.style.userSelect = "none";
-    canvas.setAttribute("aria-label", laneRacerManifest.name);
-
-    context.container.textContent = "";
-    context.container.appendChild(canvas);
-
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({
-      logicalWidth: laneRacerManifest.logicalWidth,
-      logicalHeight: laneRacerManifest.logicalHeight,
-      fit: "contain",
-    });
     const audio = new AudioController({ muted: context.muted });
-    const assetLoader = new AssetLoader({ timeoutMs: 4000 });
+    const particles = new ParticleSystem({ maxParticles: 160 });
 
     const durationSec = context.snapshot.rules.gameDurationSec ?? 25;
     const parsedParams = laneRacerEngineParamsSchema.safeParse(
@@ -114,113 +122,233 @@ export const laneRacerModule: GameModule = {
     });
 
     let skin: LaneRacerSkinConfig = resolveLaneRacerSkin(context.snapshot.skin);
-    let loadedImages: ReadonlyMap<string, AssetImageLike> = new Map();
-    let loadSeq = 0;
     let paused = false;
     let destroyed = false;
     let swipeStartX: number | null = null;
+    let activePointerId: number | null = null;
+    let exhaustAccumSec = 0;
     let lastProgressEmitSec = -1;
-    let lastMeasuredWidth = 0;
-    let lastMeasuredHeight = 0;
-    let lastMeasuredDpr = 0;
-    let pendingResizeRaf: number | null = null;
 
     const renderFrame = (): void => {
-      if (!ctx || destroyed) return;
+      if (!stage.ctx || destroyed) return;
+      stage.applyTransform();
       renderLaneRacerCanvas({
-        ctx,
+        ctx: stage.ctx,
         snapshot: sim.getSnapshot(),
         skin,
-        images: loadedImages,
+        images: spriteBank.getAll(),
+        particles,
       });
     };
 
-    const loadSkinImages = (targetSkin: LaneRacerSkinConfig): void => {
-      const seq = ++loadSeq;
-      const manifest = collectLaneImages(targetSkin);
-      if (Object.keys(manifest).length === 0) {
-        loadedImages = new Map();
-        renderFrame();
-        return;
-      }
-      void assetLoader.load(manifest).then((report) => {
-        if (!destroyed && seq === loadSeq) {
-          loadedImages = report.images;
-          renderFrame();
-        }
-      });
-    };
-
-    const syncCanvasSize = (): void => {
-      if (!ctx || destroyed) return;
-      const rect = context.container.getBoundingClientRect();
-      const width = Math.round(rect.width > 0 ? rect.width : 375);
-      const height = Math.round(rect.height > 0 ? rect.height : 560);
-      const rawDpr = win?.devicePixelRatio ?? 1;
-      const dpr = Number.isFinite(rawDpr) ? rawDpr : 1;
-      if (
-        width === lastMeasuredWidth &&
-        height === lastMeasuredHeight &&
-        dpr === lastMeasuredDpr
-      ) {
-        return;
-      }
-      lastMeasuredWidth = width;
-      lastMeasuredHeight = height;
-      lastMeasuredDpr = dpr;
-      scaler.applyToCanvas(canvas, ctx, width, height, dpr);
-    };
+    const spriteBank = new SkinSpriteBank({
+      timeoutMs: 4000,
+      onUpdate: () => {
+        if (!destroyed) renderFrame();
+      },
+    });
 
     const handleSimEvents = (events: readonly LaneRacerEvent[]): void => {
       for (const ev of events) {
         if (destroyed) return;
-        if (ev.kind === "collected") {
-          audio.play(ev.item === "nitro" ? "win" : "catch");
-          context.emit({
-            kind: "score",
-            score: ev.score,
-            delta: ev.appliedDelta,
-            combo: ev.combo,
-          });
-        } else if (ev.kind === "crashed") {
-          audio.play("bomb");
-          context.emit({
-            kind: "score",
-            score: ev.score,
-            delta: ev.appliedDelta,
-            combo: 0,
-          });
-        } else {
-          context.emit({
-            kind: "progress",
-            remainingMs: 0,
-            elapsedMs: ev.durationMs,
-            progress: 1,
-          });
-          context.emit({
-            kind: "finish",
-            score: ev.score,
-            durationMs: ev.durationMs,
-            metrics: ev.metrics,
-          });
+        switch (ev.kind) {
+          case "collected": {
+            const isNitro = ev.item === "nitro";
+            audio.play(isNitro ? "win" : "catch");
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: isNitro ? 24 : 14,
+              colors: isNitro
+                ? [skin.themePrimary, skin.accentColor, "#38BDF8", "#FFFFFF"]
+                : [skin.accentColor, "#FDE047", "#FFFFFF"],
+              speedMin: isNitro ? 120 : 90,
+              speedMax: isNitro ? 340 : 260,
+              sizeMin: 4,
+              sizeMax: isNitro ? 12 : 9,
+              lifeMin: 0.28,
+              lifeMax: isNitro ? 0.68 : 0.52,
+              gravity: isNitro ? 90 : 140,
+              drag: 0.94,
+              shapes: isNitro ? ["star", "circle", "rect"] : ["star", "circle"],
+            });
+            context.emit({
+              kind: "score",
+              score: ev.score,
+              delta: ev.appliedDelta,
+              combo: ev.combo,
+            });
+            break;
+          }
+          case "crashed": {
+            audio.play("bomb");
+            particles.burst({
+              x: ev.x,
+              y: ev.y,
+              count: 26,
+              colors: ["#F97316", "#EF4444", "#FDE047", "#FFFFFF"],
+              speedMin: 130,
+              speedMax: 360,
+              sizeMin: 5,
+              sizeMax: 12,
+              lifeMin: 0.3,
+              lifeMax: 0.7,
+              gravity: 280,
+              drag: 0.92,
+              shapes: ["rect", "star", "circle"],
+            });
+            context.emit({
+              kind: "score",
+              score: ev.score,
+              delta: ev.appliedDelta,
+              combo: 0,
+            });
+            break;
+          }
+          case "finish": {
+            context.emit({
+              kind: "progress",
+              remainingMs: 0,
+              elapsedMs: ev.durationMs,
+              progress: 1,
+            });
+            context.emit({
+              kind: "finish",
+              score: ev.score,
+              durationMs: ev.durationMs,
+              metrics: ev.metrics,
+            });
+            break;
+          }
+          default: {
+            const _exhaustive: never = ev;
+            return _exhaustive;
+          }
         }
       }
     };
 
-    const toLogical = (
-      event: PointerEvent,
-    ): { readonly x: number; readonly y: number } => {
-      const rect = canvas.getBoundingClientRect();
-      return scaler.toLogicalPoint(event.clientX, event.clientY, {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width || 375,
-        height: rect.height || 560,
-      });
-    };
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: laneRacerManifest.logicalWidth,
+      logicalHeight: laneRacerManifest.logicalHeight,
+      maxDpr: 2,
+      fit: "contain",
+      ariaLabel: laneRacerManifest.name,
+      onResize: () => {
+        renderFrame();
+      },
+      onPointerDown: (pt, event) => {
+        if (
+          destroyed ||
+          !shouldAcceptLaneRacerInput(
+            sim.getSnapshot().status,
+            paused,
+            event.target,
+          )
+        ) {
+          return;
+        }
+        void audio.unlock();
+        activePointerId = event.pointerId;
+        try {
+          stage.canvas.setPointerCapture?.(event.pointerId);
+        } catch {
+          // Ignore synthetic PointerEvents without active capture pointerId
+        }
+        swipeStartX = pt.x;
+        const laneIdx = Math.floor(
+          (pt.x - 95) / ((laneRacerManifest.logicalWidth - 190) / 3),
+        );
+        if (laneIdx >= 0 && laneIdx <= 2) {
+          sim.setLane(laneIdx);
+          audio.play("tick");
+        }
+      },
+      onPointerMove: (pt, event) => {
+        if (swipeStartX === null) return;
+        if (activePointerId !== null && event.pointerId !== activePointerId) {
+          return;
+        }
+        if (
+          destroyed ||
+          !shouldAcceptLaneRacerInput(sim.getSnapshot().status, paused)
+        ) {
+          swipeStartX = null;
+          activePointerId = null;
+          return;
+        }
+        const dx = pt.x - swipeStartX;
+        if (Math.abs(dx) >= 48) {
+          sim.shiftLane(dx > 0 ? 1 : -1);
+          audio.play("tick");
+          swipeStartX = pt.x;
+        }
+      },
+      onPointerUp: (_pt, event) => {
+        if (activePointerId === null || event.pointerId === activePointerId) {
+          swipeStartX = null;
+          activePointerId = null;
+        }
+      },
+      onPointerCancel: (_pt, event) => {
+        if (activePointerId === null || event.pointerId === activePointerId) {
+          swipeStartX = null;
+          activePointerId = null;
+        }
+      },
+      onKeyDown: (event) => {
+        if (
+          destroyed ||
+          !shouldAcceptLaneRacerInput(
+            sim.getSnapshot().status,
+            paused,
+            event.target,
+          )
+        ) {
+          return;
+        }
+        if (event.code === "ArrowLeft") {
+          event.preventDefault();
+          sim.shiftLane(-1);
+          audio.play("tick");
+        } else if (event.code === "ArrowRight") {
+          event.preventDefault();
+          sim.shiftLane(1);
+          audio.play("tick");
+        }
+      },
+    });
+    stage.canvas.style.position = "absolute";
+    stage.canvas.style.inset = "0";
 
     const loop = new FixedTimestepLoop({
       update: (dt) => {
+        particles.update(dt);
+        if (sim.getSnapshot().status === "running" && !paused) {
+          exhaustAccumSec += dt;
+          if (exhaustAccumSec >= 0.055) {
+            exhaustAccumSec -= 0.055;
+            const current = sim.getSnapshot();
+            particles.burst({
+              x: current.carX,
+              y: current.carY + 62,
+              count: 2,
+              colors: [skin.themePrimary, skin.accentColor, "#E0F2FE"],
+              speedMin: 110,
+              speedMax: 220,
+              angleMin: Math.PI * 0.38,
+              angleMax: Math.PI * 0.62,
+              sizeMin: 4,
+              sizeMax: 8,
+              lifeMin: 0.14,
+              lifeMax: 0.26,
+              gravity: 120,
+              drag: 0.94,
+              shapes: ["circle", "rect"],
+            });
+          }
+        }
         const events = sim.step(dt * 1000);
         handleSimEvents(events);
         const snap = sim.getSnapshot();
@@ -242,92 +370,16 @@ export const laneRacerModule: GameModule = {
       },
       render: () => {
         renderFrame();
-        if (sim.getSnapshot().status !== "running") {
+        if (
+          sim.getSnapshot().status !== "running" &&
+          particles.getActiveCount() === 0
+        ) {
           loop.pause();
         }
       },
     });
 
-    const handlePointerDown = (event: PointerEvent): void => {
-      if (!shouldAcceptLaneRacerInput(sim.getSnapshot().status, paused)) return;
-      void audio.unlock();
-      const pt = toLogical(event);
-      swipeStartX = pt.x;
-      const laneIdx = Math.floor(
-        (pt.x - 95) / ((laneRacerManifest.logicalWidth - 190) / 3),
-      );
-      if (laneIdx >= 0 && laneIdx <= 2) {
-        sim.setLane(laneIdx);
-        audio.play("tick");
-      }
-    };
-
-    const handlePointerMove = (event: PointerEvent): void => {
-      if (swipeStartX === null) return;
-      if (!shouldAcceptLaneRacerInput(sim.getSnapshot().status, paused)) {
-        swipeStartX = null;
-        return;
-      }
-      const pt = toLogical(event);
-      const dx = pt.x - swipeStartX;
-      if (Math.abs(dx) >= 48) {
-        sim.shiftLane(dx > 0 ? 1 : -1);
-        audio.play("tick");
-        swipeStartX = pt.x;
-      }
-    };
-
-    const handlePointerEnd = (): void => {
-      swipeStartX = null;
-    };
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (
-        !shouldAcceptLaneRacerInput(
-          sim.getSnapshot().status,
-          paused,
-          event.target,
-        )
-      ) {
-        return;
-      }
-      if (event.code === "ArrowLeft") {
-        event.preventDefault();
-        sim.shiftLane(-1);
-        audio.play("tick");
-      } else if (event.code === "ArrowRight") {
-        event.preventDefault();
-        sim.shiftLane(1);
-        audio.play("tick");
-      }
-    };
-
-    canvas.addEventListener("pointerdown", handlePointerDown);
-    canvas.addEventListener("pointermove", handlePointerMove);
-    win?.addEventListener("pointerup", handlePointerEnd);
-    win?.addEventListener("pointercancel", handlePointerEnd);
-    win?.addEventListener("keydown", handleKeyDown);
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      resizeObserver = new ResizeObserver(() => {
-        if (destroyed || pendingResizeRaf !== null) return;
-        if (win && typeof win.requestAnimationFrame === "function") {
-          pendingResizeRaf = win.requestAnimationFrame(() => {
-            pendingResizeRaf = null;
-            syncCanvasSize();
-            renderFrame();
-          });
-        } else {
-          syncCanvasSize();
-          renderFrame();
-        }
-      });
-      resizeObserver.observe(context.container);
-    }
-
-    loadSkinImages(skin);
-    syncCanvasSize();
+    void spriteBank.sync(collectLaneImages(skin));
     renderFrame();
 
     return {
@@ -335,7 +387,10 @@ export const laneRacerModule: GameModule = {
         if (destroyed) return;
         paused = false;
         swipeStartX = null;
+        activePointerId = null;
+        exhaustAccumSec = 0;
         lastProgressEmitSec = -1;
+        particles.clear();
         void audio.unlock();
         sim.start();
         if (loop.getState() === "idle") {
@@ -352,12 +407,16 @@ export const laneRacerModule: GameModule = {
         renderFrame();
       },
       pause(): void {
+        if (destroyed) return;
         paused = true;
         swipeStartX = null;
+        activePointerId = null;
+        exhaustAccumSec = 0;
         sim.pause();
         loop.pause();
       },
       resume(): void {
+        if (destroyed) return;
         paused = false;
         sim.resume();
         if (sim.getSnapshot().status === "running") {
@@ -365,18 +424,25 @@ export const laneRacerModule: GameModule = {
         }
       },
       reset(): void {
+        if (destroyed) return;
         paused = false;
         swipeStartX = null;
+        activePointerId = null;
+        exhaustAccumSec = 0;
         lastProgressEmitSec = -1;
+        particles.clear();
         sim.reset();
+        loop.pause();
         renderFrame();
       },
       setMuted(muted: boolean): void {
+        if (destroyed) return;
         audio.setMuted(muted);
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
         skin = resolveLaneRacerSkin(nextSkin);
-        loadSkinImages(skin);
+        void spriteBank.sync(collectLaneImages(skin));
         renderFrame();
       },
       dispatch(_command: ShellCommand): void {
@@ -386,26 +452,12 @@ export const laneRacerModule: GameModule = {
         if (destroyed) return;
         destroyed = true;
         swipeStartX = null;
+        activePointerId = null;
         loop.destroy();
-        resizeObserver?.disconnect();
-        if (
-          pendingResizeRaf !== null &&
-          win &&
-          typeof win.cancelAnimationFrame === "function"
-        ) {
-          win.cancelAnimationFrame(pendingResizeRaf);
-          pendingResizeRaf = null;
-        }
-        canvas.removeEventListener("pointerdown", handlePointerDown);
-        canvas.removeEventListener("pointermove", handlePointerMove);
-        win?.removeEventListener("pointerup", handlePointerEnd);
-        win?.removeEventListener("pointercancel", handlePointerEnd);
-        win?.removeEventListener("keydown", handleKeyDown);
-        assetLoader.clear();
+        particles.clear();
+        spriteBank.dispose();
+        stage.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) {
-          context.container.removeChild(canvas);
-        }
       },
     };
   },
@@ -426,6 +478,7 @@ export {
 } from "./renderer.js";
 export {
   createLaneRacerSimulation,
+  type LaneIndex,
   type LaneRacerConfig,
   type LaneRacerEvent,
   type LaneRacerSimulation,

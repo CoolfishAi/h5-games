@@ -1,4 +1,9 @@
-import type { AssetImageLike } from "@h5-games/canvas-kit";
+import {
+  drawRoundedRectPath,
+  isDrawableImage,
+  type AssetImageLike,
+  type ParticleSystem,
+} from "@h5-games/canvas-kit";
 import type { GoldMinerSkinConfig } from "./manifest.js";
 import type { GoldMinerSnapshot, OreKind } from "./simulation.js";
 
@@ -8,28 +13,6 @@ export function resolveGoldMinerBackdropMode(
   skin: GoldMinerSkinConfig,
 ): GoldMinerBackdropMode {
   return skin.bgImage.trim().length > 0 ? "transparent" : "gradient";
-}
-
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-): void {
-  const r = Math.min(radius, width / 2, height / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + width - r, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-  ctx.lineTo(x + width, y + height - r);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-  ctx.lineTo(x + r, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
 }
 
 function drawOreFallback(
@@ -92,10 +75,11 @@ export interface GoldMinerRenderArgs {
   readonly snapshot: GoldMinerSnapshot;
   readonly skin: GoldMinerSkinConfig;
   readonly images: ReadonlyMap<string, AssetImageLike>;
+  readonly particles?: ParticleSystem;
 }
 
 export function renderGoldMinerCanvas(args: GoldMinerRenderArgs): void {
-  const { ctx, snapshot, skin, images } = args;
+  const { ctx, snapshot, skin, images, particles } = args;
   const { logicalWidth: w, logicalHeight: h } = snapshot;
 
   ctx.clearRect(0, 0, w, h);
@@ -169,8 +153,8 @@ export function renderGoldMinerCanvas(args: GoldMinerRenderArgs): void {
           : "goldImage";
     const img = images.get(key);
     const size = item.radius * 2.15;
-    if (img && (img.naturalWidth ?? 0) > 0 && (img.naturalHeight ?? 0) > 0) {
-      ctx.drawImage(img as CanvasImageSource, -size / 2, -size / 2, size, size);
+    if (isDrawableImage(img)) {
+      ctx.drawImage(img, -size / 2, -size / 2, size, size);
     } else {
       drawOreFallback(ctx, item.kind, item.radius);
     }
@@ -190,12 +174,8 @@ export function renderGoldMinerCanvas(args: GoldMinerRenderArgs): void {
   ctx.translate(snapshot.hookX, snapshot.hookY);
   ctx.rotate(-snapshot.hookAngle);
   const hookImg = images.get("hookImage");
-  if (
-    hookImg &&
-    (hookImg.naturalWidth ?? 0) > 0 &&
-    (hookImg.naturalHeight ?? 0) > 0
-  ) {
-    ctx.drawImage(hookImg as CanvasImageSource, -34, -14, 68, 68);
+  if (isDrawableImage(hookImg)) {
+    ctx.drawImage(hookImg, -34, -14, 68, 68);
   } else {
     ctx.strokeStyle = "#E2E8F0";
     ctx.lineWidth = 6;
@@ -222,6 +202,8 @@ export function renderGoldMinerCanvas(args: GoldMinerRenderArgs): void {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+
+  particles?.render(ctx);
 
   // Floating popups
   for (const p of snapshot.popups) {

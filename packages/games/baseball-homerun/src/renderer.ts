@@ -1,4 +1,9 @@
-import type { AssetImageLike } from "@h5-games/canvas-kit";
+import {
+  drawRoundedRectPath,
+  isDrawableImage,
+  type AssetImageLike,
+  type ParticleSystem,
+} from "@h5-games/canvas-kit";
 import type { BaseballHomerunSkinConfig } from "./manifest.js";
 import {
   MOUND_Y,
@@ -7,26 +12,12 @@ import {
   type BaseballHomerunState,
 } from "./simulation.js";
 
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-): void {
-  const rad = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.lineTo(x + w - rad, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-  ctx.lineTo(x + w, y + h - rad);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-  ctx.lineTo(x + rad, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-  ctx.lineTo(x, y + rad);
-  ctx.quadraticCurveTo(x, y, x + rad, y);
-  ctx.closePath();
+export type BaseballHomerunBackdropMode = "transparent" | "gradient";
+
+export function resolveBaseballHomerunBackdropMode(
+  skin: BaseballHomerunSkinConfig,
+): BaseballHomerunBackdropMode {
+  return skin.bgImage.trim().length > 0 ? "transparent" : "gradient";
 }
 
 export function renderBaseballHomerun(
@@ -34,30 +25,39 @@ export function renderBaseballHomerun(
   state: BaseballHomerunState,
   skin: BaseballHomerunSkinConfig,
   batImg?: AssetImageLike,
+  particles?: ParticleSystem,
 ): void {
   ctx.clearRect(0, 0, 750, 900);
 
   ctx.save();
-  // Night stadium backdrop & floodlight glow
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, 320);
-  skyGrad.addColorStop(0, "rgba(7, 22, 37, 0.85)");
-  skyGrad.addColorStop(1, "rgba(6, 95, 70, 0.45)");
-  ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, 750, 300);
+  if (resolveBaseballHomerunBackdropMode(skin) === "gradient") {
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 900);
+    bgGrad.addColorStop(0, skin.themeBgTop);
+    bgGrad.addColorStop(1, skin.themeBgBottom);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 750, 900);
 
-  // Outfield wall arc
-  ctx.beginPath();
-  ctx.moveTo(0, 260);
-  ctx.quadraticCurveTo(375, 165, 750, 260);
-  ctx.lineTo(750, 900);
-  ctx.lineTo(0, 900);
-  ctx.closePath();
-  const fieldGrad = ctx.createLinearGradient(0, 190, 0, 900);
-  fieldGrad.addColorStop(0, skin.themeBgTop);
-  fieldGrad.addColorStop(0.65, "#047857");
-  fieldGrad.addColorStop(1, "#064E3B");
-  ctx.fillStyle = fieldGrad;
-  ctx.fill();
+    // Night stadium backdrop & floodlight glow
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, 320);
+    skyGrad.addColorStop(0, "rgba(7, 22, 37, 0.85)");
+    skyGrad.addColorStop(1, "rgba(6, 95, 70, 0.45)");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, 750, 300);
+
+    // Outfield wall arc
+    ctx.beginPath();
+    ctx.moveTo(0, 260);
+    ctx.quadraticCurveTo(375, 165, 750, 260);
+    ctx.lineTo(750, 900);
+    ctx.lineTo(0, 900);
+    ctx.closePath();
+    const fieldGrad = ctx.createLinearGradient(0, 190, 0, 900);
+    fieldGrad.addColorStop(0, skin.themeBgTop);
+    fieldGrad.addColorStop(0.65, "#047857");
+    fieldGrad.addColorStop(1, skin.themeBgBottom);
+    ctx.fillStyle = fieldGrad;
+    ctx.fill();
+  }
 
   // Outfield wall highlight ribbon
   ctx.strokeStyle = skin.accentColor;
@@ -214,8 +214,8 @@ export function renderBaseballHomerun(
   ctx.save();
   ctx.translate(530, STRIKE_ZONE_Y + 34);
   ctx.rotate(batAngle);
-  if (batImg) {
-    ctx.drawImage(batImg as CanvasImageSource, -175, -34, 195, 68);
+  if (isDrawableImage(batImg)) {
+    ctx.drawImage(batImg, -175, -34, 195, 68);
   } else {
     // Sleek lacquered golden-wood baseball bat
     const batGrad = ctx.createLinearGradient(0, -14, -175, 14);
@@ -246,6 +246,8 @@ export function renderBaseballHomerun(
     ctx.fill();
     ctx.restore();
   }
+
+  particles?.render(ctx);
 
   // Floating popups
   for (const p of state.popups) {

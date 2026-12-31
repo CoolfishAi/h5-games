@@ -1,9 +1,9 @@
 import {
-  AssetLoader,
   AudioController,
   FixedTimestepLoop,
-  ViewportScaler,
-  type AssetImageLike,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
 } from "@h5-games/canvas-kit";
 import type {
   GameModule,
@@ -17,12 +17,23 @@ import {
   resolveKnifeHitSkin,
   type KnifeHitSkinConfig,
 } from "./manifest.js";
-import { renderKnifeHitCanvas } from "./renderer.js";
+import {
+  renderKnifeHitCanvas,
+  resolveKnifeBackdropMode,
+} from "./renderer.js";
 import {
   createKnifeHitSimulation,
   type KnifeHitEvent,
   type KnifeHitStatus,
 } from "./simulation.js";
+
+const IGNORED_INPUT_TAGS: ReadonlySet<string> = new Set([
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "BUTTON",
+  "A",
+]);
 
 export function shouldAssignKnifeRelativePosition(
   computedPosition: string | undefined,
@@ -37,21 +48,33 @@ export function shouldAcceptKnifeInput(
 ): boolean {
   if (status !== "running" || paused) return false;
   if (target && typeof target === "object") {
-    const el = target as { tagName?: string; isContentEditable?: boolean };
-    if (el.isContentEditable) return false;
-    const tag = (el.tagName ?? "").toUpperCase();
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+    if (Reflect.get(target, "isContentEditable") === true) return false;
+    const rawTag = Reflect.get(target, "tagName");
+    if (
+      typeof rawTag === "string" &&
+      IGNORED_INPUT_TAGS.has(rawTag.toUpperCase())
+    ) {
+      return false;
+    }
+    const getAttr = Reflect.get(target, "getAttribute");
+    if (
+      typeof getAttr === "function" &&
+      String(getAttr.call(target, "role") ?? "").toLowerCase() === "button"
+    ) {
+      return false;
+    }
+    const closest = Reflect.get(target, "closest");
+    if (
+      typeof closest === "function" &&
+      closest.call(
+        target,
+        "button,a,[role='button'],input,textarea,select,[contenteditable]",
+      )
+    ) {
       return false;
     }
   }
   return true;
-}
-
-function collectKnifeImages(skin: KnifeHitSkinConfig): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (skin.knifeImage) out.knifeImage = skin.knifeImage;
-  if (skin.appleImage) out.appleImage = skin.appleImage;
-  return out;
 }
 
 export const knifeHitModule: GameModule = {
@@ -66,27 +89,8 @@ export const knifeHitModule: GameModule = {
       context.container.style.position = "relative";
     }
 
-    const canvas = doc.createElement("canvas");
-    canvas.style.position = "absolute";
-    canvas.style.inset = "0";
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    canvas.style.touchAction = "none";
-    canvas.style.userSelect = "none";
-    canvas.setAttribute("aria-label", knifeHitManifest.name);
-
-    context.container.textContent = "";
-    context.container.appendChild(canvas);
-
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({
-      logicalWidth: knifeHitManifest.logicalWidth,
-      logicalHeight: knifeHitManifest.logicalHeight,
-      fit: "contain",
-    });
     const audio = new AudioController({ muted: context.muted });
-    const assetLoader = new AssetLoader({ timeoutMs: 4000 });
+    const particles = new ParticleSystem({ maxParticles: 160 });
 
     const durationSec = context.snapshot.rules.gameDurationSec ?? 30;
     const parsedParams = knifeHitEngineParamsSchema.safeParse(
@@ -110,100 +114,204 @@ export const knifeHitModule: GameModule = {
     });
 
     let skin: KnifeHitSkinConfig = resolveKnifeHitSkin(context.snapshot.skin);
-    let loadedImages: ReadonlyMap<string, AssetImageLike> = new Map();
-    let loadSeq = 0;
     let paused = false;
     let destroyed = false;
     let lastProgressEmitSec = -1;
-    let lastMeasuredWidth = 0;
-    let lastMeasuredHeight = 0;
-    let lastMeasuredDpr = 0;
-    let pendingResizeRaf: number | null = null;
 
     const renderFrame = (): void => {
-      if (!ctx || destroyed) return;
+      if (!stage.ctx || destroyed) return;
+      stage.applyTransform();
       renderKnifeHitCanvas({
-        ctx,
+        ctx: stage.ctx,
         snapshot: sim.getSnapshot(),
         skin,
-        images: loadedImages,
+        images: spriteBank.getAll(),
+        particles,
       });
     };
 
-    const loadSkinImages = (targetSkin: KnifeHitSkinConfig): void => {
-      const seq = ++loadSeq;
-      const manifest = collectKnifeImages(targetSkin);
-      if (Object.keys(manifest).length === 0) {
-        loadedImages = new Map();
-        renderFrame();
-        return;
-      }
-      void assetLoader.load(manifest).then((report) => {
-        if (!destroyed && seq === loadSeq) {
-          loadedImages = report.images;
-          renderFrame();
-        }
-      });
-    };
+    const spriteBank = new SkinSpriteBank({
+      timeoutMs: 4000,
+      onUpdate: () => {
+        if (!destroyed) renderFrame();
+      },
+    });
 
-    const syncCanvasSize = (): void => {
-      if (!ctx || destroyed) return;
-      const rect = context.container.getBoundingClientRect();
-      const width = Math.round(rect.width > 0 ? rect.width : 375);
-      const height = Math.round(rect.height > 0 ? rect.height : 560);
-      const rawDpr = win?.devicePixelRatio ?? 1;
-      const dpr = Number.isFinite(rawDpr) ? rawDpr : 1;
-      if (
-        width === lastMeasuredWidth &&
-        height === lastMeasuredHeight &&
-        dpr === lastMeasuredDpr
-      ) {
-        return;
-      }
-      lastMeasuredWidth = width;
-      lastMeasuredHeight = height;
-      lastMeasuredDpr = dpr;
-      scaler.applyToCanvas(canvas, ctx, width, height, dpr);
+    const syncSkinSprites = (targetSkin: KnifeHitSkinConfig): void => {
+      void spriteBank.sync({
+        knifeImage: targetSkin.knifeImage,
+        appleImage: targetSkin.appleImage,
+      });
     };
 
     const handleSimEvents = (events: readonly KnifeHitEvent[]): void => {
       for (const ev of events) {
         if (destroyed) return;
-        if (ev.kind === "stick") {
-          audio.play(ev.stageCleared || ev.appleSliced ? "win" : "catch");
-          context.emit({
-            kind: "score",
-            score: ev.score,
-            delta: ev.appliedDelta,
-            combo: ev.combo,
-          });
-        } else if (ev.kind === "bounce") {
-          audio.play("bomb");
-          context.emit({
-            kind: "score",
-            score: ev.score,
-            delta: ev.appliedDelta,
-            combo: 0,
-          });
-        } else {
-          context.emit({
-            kind: "progress",
-            remainingMs: 0,
-            elapsedMs: ev.durationMs,
-            progress: 1,
-          });
-          context.emit({
-            kind: "finish",
-            score: ev.score,
-            durationMs: ev.durationMs,
-            metrics: ev.metrics,
-          });
+        switch (ev.kind) {
+          case "stick": {
+            const snap = sim.getSnapshot();
+            const impactX = snap.wheelX;
+            const impactY = snap.wheelY + snap.wheelRadius + 14;
+            if (ev.stageCleared) {
+              particles.burst({
+                x: snap.wheelX,
+                y: snap.wheelY,
+                count: 28,
+                colors: [
+                  skin.accentColor,
+                  skin.wheelAccent,
+                  skin.themePrimary,
+                  "#FFFFFF",
+                ],
+                speedMin: 140,
+                speedMax: 400,
+                sizeMin: 5,
+                sizeMax: 13,
+                lifeMin: 0.35,
+                lifeMax: 0.78,
+                gravity: 320,
+                drag: 0.94,
+                shapes: ["star", "circle", "rect"],
+              });
+            } else if (ev.appleSliced) {
+              particles.burst({
+                x: impactX,
+                y: impactY,
+                count: 20,
+                colors: ["#EF4444", "#22C55E", skin.accentColor, "#FFFFFF"],
+                speedMin: 110,
+                speedMax: 320,
+                sizeMin: 5,
+                sizeMax: 11,
+                lifeMin: 0.28,
+                lifeMax: 0.65,
+                gravity: 420,
+                drag: 0.95,
+                shapes: ["circle", "star"],
+              });
+            } else {
+              particles.burst({
+                x: impactX,
+                y: impactY,
+                count: 12,
+                colors: [
+                  skin.wheelAccent,
+                  skin.accentColor,
+                  "#E2E8F0",
+                  "#FFFFFF",
+                ],
+                speedMin: 90,
+                speedMax: 250,
+                sizeMin: 4,
+                sizeMax: 9,
+                lifeMin: 0.22,
+                lifeMax: 0.48,
+                gravity: 340,
+                drag: 0.95,
+                shapes: ["rect", "circle"],
+              });
+            }
+            audio.play(ev.stageCleared || ev.appleSliced ? "win" : "catch");
+            context.emit({
+              kind: "score",
+              score: ev.score,
+              delta: ev.appliedDelta,
+              combo: ev.combo,
+            });
+            break;
+          }
+          case "bounce": {
+            const snap = sim.getSnapshot();
+            particles.burst({
+              x: snap.wheelX,
+              y: snap.wheelY + snap.wheelRadius + 18,
+              count: 18,
+              colors: ["#EF4444", "#F97316", "#FACC15", "#FFFFFF"],
+              speedMin: 130,
+              speedMax: 340,
+              sizeMin: 4,
+              sizeMax: 10,
+              lifeMin: 0.25,
+              lifeMax: 0.6,
+              gravity: 380,
+              drag: 0.93,
+              shapes: ["star", "rect"],
+            });
+            audio.play("bomb");
+            context.emit({
+              kind: "score",
+              score: ev.score,
+              delta: ev.appliedDelta,
+              combo: 0,
+            });
+            break;
+          }
+          case "finish": {
+            context.emit({
+              kind: "progress",
+              remainingMs: 0,
+              elapsedMs: ev.durationMs,
+              progress: 1,
+            });
+            context.emit({
+              kind: "finish",
+              score: ev.score,
+              durationMs: ev.durationMs,
+              metrics: ev.metrics,
+            });
+            break;
+          }
+          default: {
+            const _exhaustive: never = ev;
+            return _exhaustive;
+          }
         }
       }
     };
 
+    const triggerThrow = (target?: unknown): void => {
+      if (
+        destroyed ||
+        !shouldAcceptKnifeInput(sim.getSnapshot().status, paused, target)
+      ) {
+        return;
+      }
+      void audio.unlock();
+      if (sim.throwKnife()) {
+        audio.play("tick");
+      }
+    };
+
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: knifeHitManifest.logicalWidth,
+      logicalHeight: knifeHitManifest.logicalHeight,
+      maxDpr: 2,
+      fit: "contain",
+      ariaLabel: knifeHitManifest.name,
+      onResize: () => {
+        renderFrame();
+      },
+      onPointerDown: (_pt, event) => {
+        triggerThrow(event.target);
+      },
+      onKeyDown: (event) => {
+        if (
+          event.code === "Space" &&
+          !destroyed &&
+          shouldAcceptKnifeInput(sim.getSnapshot().status, paused, event.target)
+        ) {
+          event.preventDefault();
+          triggerThrow(event.target);
+        }
+      },
+    });
+    stage.canvas.style.position = "absolute";
+    stage.canvas.style.inset = "0";
+
     const loop = new FixedTimestepLoop({
       update: (dt) => {
+        particles.update(dt);
         const events = sim.step(dt * 1000);
         handleSimEvents(events);
         const snap = sim.getSnapshot();
@@ -225,52 +333,16 @@ export const knifeHitModule: GameModule = {
       },
       render: () => {
         renderFrame();
-        if (sim.getSnapshot().status !== "running") {
+        if (
+          sim.getSnapshot().status !== "running" &&
+          particles.getActiveCount() === 0
+        ) {
           loop.pause();
         }
       },
     });
 
-    const handlePointerDown = (): void => {
-      if (!shouldAcceptKnifeInput(sim.getSnapshot().status, paused)) return;
-      void audio.unlock();
-      if (sim.throwKnife()) audio.play("tick");
-    };
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (
-        event.code === "Space" &&
-        shouldAcceptKnifeInput(sim.getSnapshot().status, paused, event.target)
-      ) {
-        event.preventDefault();
-        void audio.unlock();
-        if (sim.throwKnife()) audio.play("tick");
-      }
-    };
-
-    canvas.addEventListener("pointerdown", handlePointerDown);
-    win?.addEventListener("keydown", handleKeyDown);
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      resizeObserver = new ResizeObserver(() => {
-        if (destroyed || pendingResizeRaf !== null) return;
-        if (win && typeof win.requestAnimationFrame === "function") {
-          pendingResizeRaf = win.requestAnimationFrame(() => {
-            pendingResizeRaf = null;
-            syncCanvasSize();
-            renderFrame();
-          });
-        } else {
-          syncCanvasSize();
-          renderFrame();
-        }
-      });
-      resizeObserver.observe(context.container);
-    }
-
-    loadSkinImages(skin);
-    syncCanvasSize();
+    syncSkinSprites(skin);
     renderFrame();
 
     return {
@@ -278,10 +350,14 @@ export const knifeHitModule: GameModule = {
         if (destroyed) return;
         paused = false;
         lastProgressEmitSec = -1;
+        particles.clear();
         void audio.unlock();
         sim.start();
-        if (loop.getState() === "idle") loop.start();
-        else if (loop.getState() === "paused") loop.resume();
+        if (loop.getState() === "idle") {
+          loop.start();
+        } else if (loop.getState() === "paused") {
+          loop.resume();
+        }
         context.emit({
           kind: "progress",
           remainingMs: durationSec * 1000,
@@ -291,27 +367,36 @@ export const knifeHitModule: GameModule = {
         renderFrame();
       },
       pause(): void {
+        if (destroyed) return;
         paused = true;
         sim.pause();
         loop.pause();
       },
       resume(): void {
+        if (destroyed) return;
         paused = false;
         sim.resume();
-        if (sim.getSnapshot().status === "running") loop.resume();
+        if (sim.getSnapshot().status === "running") {
+          loop.resume();
+        }
       },
       reset(): void {
+        if (destroyed) return;
         paused = false;
         lastProgressEmitSec = -1;
+        particles.clear();
         sim.reset();
+        loop.pause();
         renderFrame();
       },
       setMuted(muted: boolean): void {
+        if (destroyed) return;
         audio.setMuted(muted);
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
         skin = resolveKnifeHitSkin(nextSkin);
-        loadSkinImages(skin);
+        syncSkinSprites(skin);
         renderFrame();
       },
       dispatch(_command: ShellCommand): void {
@@ -320,23 +405,12 @@ export const knifeHitModule: GameModule = {
       destroy(): void {
         if (destroyed) return;
         destroyed = true;
+        paused = true;
         loop.destroy();
-        resizeObserver?.disconnect();
-        if (
-          pendingResizeRaf !== null &&
-          win &&
-          typeof win.cancelAnimationFrame === "function"
-        ) {
-          win.cancelAnimationFrame(pendingResizeRaf);
-          pendingResizeRaf = null;
-        }
-        canvas.removeEventListener("pointerdown", handlePointerDown);
-        win?.removeEventListener("keydown", handleKeyDown);
-        assetLoader.clear();
+        particles.clear();
+        spriteBank.dispose();
+        stage.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) {
-          context.container.removeChild(canvas);
-        }
       },
     };
   },

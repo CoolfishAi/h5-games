@@ -1,84 +1,136 @@
-import { AssetLoader, type AssetImageLike, AudioController, FixedTimestepLoop, ViewportScaler } from "@h5-games/canvas-kit";
-import type { GameModule, GameRuntime, GameRuntimeContext, ShellCommand } from "@h5-games/contract";
+import {
+  AudioController,
+  FixedTimestepLoop,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
+} from "@h5-games/canvas-kit";
+import type {
+  GameModule,
+  GameRuntime,
+  GameRuntimeContext,
+  ShellCommand,
+} from "@h5-games/contract";
 import {
   rhythmDrumEngineParamsSchema,
   rhythmDrumManifest,
   resolveRhythmDrumSkin,
   type RhythmDrumSkinConfig,
 } from "./manifest.js";
-import { renderRhythmDrum } from "./renderer.js";
+import {
+  renderRhythmDrum,
+  resolveRhythmDrumBackdropMode,
+} from "./renderer.js";
 import {
   createRhythmDrumState,
   startRhythmDrum,
   stepRhythmDrum,
   strikeDrum,
   type DrumNoteKind,
+  type RhythmDrumState,
 } from "./simulation.js";
+
+const IGNORED_INPUT_TAGS: ReadonlySet<string> = new Set([
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "BUTTON",
+  "A",
+]);
+
+export function shouldAssignRhythmDrumRelativePosition(
+  computedPosition: string | undefined,
+): boolean {
+  return !computedPosition || computedPosition === "static";
+}
+
+export function shouldAcceptRhythmDrumInput(
+  phase: RhythmDrumState["phase"],
+  paused: boolean,
+  target?: unknown,
+): boolean {
+  if (phase !== "playing" || paused) return false;
+  if (target && typeof target === "object") {
+    if (Reflect.get(target, "isContentEditable") === true) return false;
+    const rawTag = Reflect.get(target, "tagName");
+    if (
+      typeof rawTag === "string" &&
+      IGNORED_INPUT_TAGS.has(rawTag.toUpperCase())
+    ) {
+      return false;
+    }
+    const getAttr = Reflect.get(target, "getAttribute");
+    if (
+      typeof getAttr === "function" &&
+      String(getAttr.call(target, "role") ?? "").toLowerCase() === "button"
+    ) {
+      return false;
+    }
+    const closest = Reflect.get(target, "closest");
+    if (
+      typeof closest === "function" &&
+      closest.call(
+        target,
+        "button,a,[role='button'],input,textarea,select,[contenteditable]",
+      )
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 export const rhythmDrumModule: GameModule = {
   manifest: rhythmDrumManifest,
   mount(context: GameRuntimeContext): GameRuntime {
     const doc = context.container.ownerDocument;
     const win = doc.defaultView;
-    if (!context.container.style.position || context.container.style.position === "static") {
+    const computedPosition =
+      win?.getComputedStyle?.(context.container).position ||
+      context.container.style.position;
+    if (shouldAssignRhythmDrumRelativePosition(computedPosition)) {
       context.container.style.position = "relative";
     }
-    const canvas = doc.createElement("canvas");
-    canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer;";
-    canvas.setAttribute("aria-label", rhythmDrumManifest.name);
-    context.container.textContent = "";
-    context.container.appendChild(canvas);
 
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({ logicalWidth: 750, logicalHeight: 900, maxDpr: 2, fit: "contain" });
     const audio = new AudioController({ muted: context.muted });
-    const loader = new AssetLoader({ timeoutMs: 4000 });
+    const particles = new ParticleSystem({ maxParticles: 160 });
     const durationSec = context.snapshot.rules.gameDurationSec ?? 30;
     const state = createRhythmDrumState(durationSec);
     let skin: RhythmDrumSkinConfig = resolveRhythmDrumSkin(context.snapshot.skin);
-    let cachedRect = context.container.getBoundingClientRect();
     let destroyed = false;
     let paused = false;
-    let drumImg: AssetImageLike | undefined;
-    let skinLoadSeq = 0;
 
-    const loadSprite = (next: RhythmDrumSkinConfig): void => {
-      skinLoadSeq += 1;
-      const seq = skinLoadSeq;
-      if (!next.drumImage) {
-        drumImg = undefined;
-        return;
-      }
-      void loader.load({ drum: next.drumImage }).then((report) => {
-        if (!destroyed && seq === skinLoadSeq) {
-          drumImg = report.images.get("drum");
-          render();
-        }
-      });
-    };
-
-    const syncSize = (): void => {
-      if (!ctx || destroyed) return;
-      cachedRect = context.container.getBoundingClientRect();
-      const dpr = win && Number.isFinite(win.devicePixelRatio) ? win.devicePixelRatio : 1;
-      scaler.applyToCanvas(
-        canvas,
-        ctx,
-        Math.max(1, Math.round(cachedRect.width || 340)),
-        Math.max(1, Math.round(cachedRect.height || 400)),
-        dpr,
+    const render = (): void => {
+      if (!stage.ctx || destroyed) return;
+      stage.applyTransform();
+      renderRhythmDrum(
+        stage.ctx,
+        state,
+        skin,
+        spriteBank.get("drumImage"),
+        particles,
       );
     };
 
-    const render = (): void => {
-      if (ctx && !destroyed) {
-        renderRhythmDrum(ctx, state, skin, drumImg);
-      }
+    const spriteBank = new SkinSpriteBank({
+      timeoutMs: 4000,
+      onUpdate: () => {
+        if (!destroyed) render();
+      },
+    });
+
+    const syncSkinSprites = (next: RhythmDrumSkinConfig): void => {
+      void spriteBank.sync({ drumImage: next.drumImage });
     };
 
     const emitScore = (delta: number): void => {
       if (delta !== 0 && !destroyed) {
-        context.emit({ kind: "score", score: state.score, delta, combo: state.combo });
+        context.emit({
+          kind: "score",
+          score: state.score,
+          delta,
+          combo: state.combo,
+        });
       }
     };
 
@@ -100,16 +152,155 @@ export const rhythmDrumModule: GameModule = {
 
     const triggerStrike = (kind: DrumNoteKind): void => {
       const res = strikeDrum(state, kind);
-      if (res.judge === "perfect") audio.play("catch");
-      else if (res.judge === "good") audio.play("tick");
-      else if (res.judge === "wrong") audio.play("bomb");
-      else audio.play("tick");
+      const padX = kind === "don" ? 245 : 505;
+      const padY = 650;
+      const padColors: readonly [string, ...string[]] =
+        kind === "don"
+          ? [skin.themePrimary, skin.accentColor, "#FFFFFF"]
+          : ["#38BDF8", skin.accentColor, "#FFFFFF"];
+
+      if (res.judge === "perfect") {
+        audio.play("catch");
+        particles.burst({
+          x: state.hitX,
+          y: state.laneY,
+          count: 20,
+          colors: [skin.accentColor, skin.themePrimary, "#FEF08A", "#FFFFFF"],
+          speedMin: 120,
+          speedMax: 340,
+          sizeMin: 5,
+          sizeMax: 12,
+          lifeMin: 0.28,
+          lifeMax: 0.65,
+          gravity: 160,
+          drag: 0.94,
+          shapes: ["star", "circle"],
+        });
+        particles.burst({
+          x: padX,
+          y: padY,
+          count: 10,
+          colors: padColors,
+          speedMin: 90,
+          speedMax: 240,
+          sizeMin: 4,
+          sizeMax: 9,
+          lifeMin: 0.2,
+          lifeMax: 0.45,
+          gravity: 120,
+          drag: 0.94,
+          shapes: ["star", "circle"],
+        });
+      } else if (res.judge === "good") {
+        audio.play("tick");
+        particles.burst({
+          x: state.hitX,
+          y: state.laneY,
+          count: 12,
+          colors: ["#38BDF8", skin.accentColor, "#FFFFFF"],
+          speedMin: 90,
+          speedMax: 250,
+          sizeMin: 4,
+          sizeMax: 9,
+          lifeMin: 0.22,
+          lifeMax: 0.48,
+          gravity: 150,
+          drag: 0.94,
+          shapes: ["circle", "rect"],
+        });
+      } else if (res.judge === "wrong") {
+        audio.play("bomb");
+        particles.burst({
+          x: state.hitX,
+          y: state.laneY,
+          count: 10,
+          colors: ["#FB7185", "#EF4444", "#FECDD3"],
+          speedMin: 80,
+          speedMax: 220,
+          sizeMin: 4,
+          sizeMax: 8,
+          lifeMin: 0.2,
+          lifeMax: 0.42,
+          gravity: 300,
+          drag: 0.92,
+          shapes: ["rect"],
+        });
+      } else {
+        audio.play("tick");
+        particles.burst({
+          x: padX,
+          y: padY,
+          count: 5,
+          colors: padColors,
+          speedMin: 60,
+          speedMax: 160,
+          sizeMin: 3,
+          sizeMax: 7,
+          lifeMin: 0.16,
+          lifeMax: 0.28,
+          gravity: 100,
+          drag: 0.92,
+          shapes: ["circle"],
+        });
+      }
       emitScore(res.scoreDelta);
       render();
     };
 
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: rhythmDrumManifest.logicalWidth,
+      logicalHeight: rhythmDrumManifest.logicalHeight,
+      maxDpr: 2,
+      fit: "contain",
+      ariaLabel: rhythmDrumManifest.name,
+      onResize: () => {
+        render();
+      },
+      onPointerDown: (pt, event) => {
+        if (
+          destroyed ||
+          !shouldAcceptRhythmDrumInput(state.phase, paused, event.target)
+        ) {
+          return;
+        }
+        void audio.unlock();
+        triggerStrike(pt.x < rhythmDrumManifest.logicalWidth / 2 ? "don" : "ka");
+      },
+      onKeyDown: (event) => {
+        if (
+          destroyed ||
+          event.repeat ||
+          !shouldAcceptRhythmDrumInput(state.phase, paused, event.target)
+        ) {
+          return;
+        }
+        if (
+          event.code === "KeyF" ||
+          event.code === "ArrowLeft" ||
+          event.code === "KeyD"
+        ) {
+          event.preventDefault();
+          void audio.unlock();
+          triggerStrike("don");
+        } else if (
+          event.code === "KeyJ" ||
+          event.code === "ArrowRight" ||
+          event.code === "KeyK"
+        ) {
+          event.preventDefault();
+          void audio.unlock();
+          triggerStrike("ka");
+        }
+      },
+    });
+    stage.canvas.style.position = "absolute";
+    stage.canvas.style.inset = "0";
+    stage.canvas.style.cursor = "pointer";
+
     const loop = new FixedTimestepLoop({
       update: (dt) => {
+        particles.update(dt);
         const res = stepRhythmDrum(state, dt);
         emitScore(res.scoreDelta);
         emitProgress();
@@ -120,54 +311,24 @@ export const rhythmDrumModule: GameModule = {
             score: state.score,
             durationMs: Math.round(state.elapsedSec * 1000),
           });
+        }
+      },
+      render: () => {
+        render();
+        if (state.phase !== "playing" && particles.getActiveCount() === 0) {
           loop.pause();
         }
       },
-      render,
     });
 
-    const onPointerDown = (e: PointerEvent): void => {
-      if (destroyed || paused || state.phase !== "playing") return;
-      void audio.unlock();
-      const w = cachedRect.width || 340;
-      const lx = ((e.clientX - cachedRect.left) / w) * 750;
-      triggerStrike(lx < 375 ? "don" : "ka");
-    };
-
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (destroyed || paused || state.phase !== "playing" || e.repeat) return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (e.code === "KeyF" || e.code === "ArrowLeft" || e.code === "KeyD") {
-        e.preventDefault();
-        void audio.unlock();
-        triggerStrike("don");
-      } else if (e.code === "KeyJ" || e.code === "ArrowRight" || e.code === "KeyK") {
-        e.preventDefault();
-        void audio.unlock();
-        triggerStrike("ka");
-      }
-    };
-
-    canvas.addEventListener("pointerdown", onPointerDown);
-    win?.addEventListener("keydown", onKeyDown);
-    loadSprite(skin);
-    syncSize();
+    syncSkinSprites(skin);
     render();
-
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      ro = new ResizeObserver(() => {
-        syncSize();
-        render();
-      });
-      ro.observe(context.container);
-    }
 
     return {
       start(): void {
         if (destroyed) return;
         paused = false;
+        particles.clear();
         startRhythmDrum(state);
         lastProgressBucket = -1;
         emitProgress();
@@ -177,25 +338,33 @@ export const rhythmDrumModule: GameModule = {
         render();
       },
       pause(): void {
+        if (destroyed) return;
         paused = true;
         loop.pause();
       },
       resume(): void {
+        if (destroyed) return;
         paused = false;
         if (state.phase === "playing") loop.resume();
       },
       reset(): void {
+        if (destroyed) return;
+        paused = false;
+        lastProgressBucket = -1;
+        particles.clear();
         startRhythmDrum(state);
         state.phase = "idle";
         loop.pause();
         render();
       },
       setMuted(m: boolean): void {
+        if (destroyed) return;
         audio.setMuted(m);
       },
       applySkin(next: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
         skin = resolveRhythmDrumSkin(next);
-        loadSprite(skin);
+        syncSkinSprites(skin);
         render();
       },
       dispatch(_cmd: ShellCommand): void {},
@@ -203,14 +372,10 @@ export const rhythmDrumModule: GameModule = {
         if (destroyed) return;
         destroyed = true;
         loop.destroy();
-        ro?.disconnect();
-        canvas.removeEventListener("pointerdown", onPointerDown);
-        win?.removeEventListener("keydown", onKeyDown);
-        loader.clear();
+        particles.clear();
+        spriteBank.dispose();
+        stage.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) {
-          context.container.removeChild(canvas);
-        }
       },
     };
   },
@@ -225,6 +390,10 @@ export {
   type RhythmDrumEngineParams,
   type RhythmDrumSkinConfig,
 } from "./manifest.js";
+export {
+  resolveRhythmDrumBackdropMode,
+  type RhythmDrumBackdropMode,
+} from "./renderer.js";
 export {
   DRUM_HIT_X,
   DRUM_LANE_Y,

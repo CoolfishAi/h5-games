@@ -1,4 +1,9 @@
-import type { AssetImageLike } from "@h5-games/canvas-kit";
+import {
+  drawRoundedRectPath,
+  isDrawableImage,
+  type AssetImageLike,
+  type ParticleSystem,
+} from "@h5-games/canvas-kit";
 import type { KnifeHitSkinConfig } from "./manifest.js";
 import type { KnifeHitSnapshot } from "./simulation.js";
 
@@ -8,28 +13,6 @@ export function resolveKnifeBackdropMode(
   skin: KnifeHitSkinConfig,
 ): KnifeBackdropMode {
   return skin.bgImage.trim().length > 0 ? "transparent" : "gradient";
-}
-
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-): void {
-  const r = Math.min(radius, width / 2, height / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + width - r, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-  ctx.lineTo(x + width, y + height - r);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-  ctx.lineTo(x + r, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
 }
 
 function drawFallbackKnife(
@@ -64,8 +47,8 @@ function drawKnifeSprite(
   primary: string,
   accent: string,
 ): void {
-  if (img && (img.naturalWidth ?? 0) > 0 && (img.naturalHeight ?? 0) > 0) {
-    ctx.drawImage(img as CanvasImageSource, -30, -68, 60, 136);
+  if (isDrawableImage(img)) {
+    ctx.drawImage(img, -30, -68, 60, 136);
   } else {
     drawFallbackKnife(ctx, primary, accent);
   }
@@ -90,10 +73,11 @@ export interface KnifeHitRenderArgs {
   readonly snapshot: KnifeHitSnapshot;
   readonly skin: KnifeHitSkinConfig;
   readonly images: ReadonlyMap<string, AssetImageLike>;
+  readonly particles?: ParticleSystem;
 }
 
 export function renderKnifeHitCanvas(args: KnifeHitRenderArgs): void {
-  const { ctx, snapshot, skin, images } = args;
+  const { ctx, snapshot, skin, images, particles } = args;
   const { logicalWidth: w, logicalHeight: h, wheelX, wheelY, wheelRadius } = snapshot;
 
   ctx.clearRect(0, 0, w, h);
@@ -144,12 +128,8 @@ export function renderKnifeHitCanvas(args: KnifeHitRenderArgs): void {
       wheelY + pulseOffset + Math.sin(worldAng) * dist,
     );
     ctx.rotate(worldAng + Math.PI * 0.5);
-    if (
-      appleImg &&
-      (appleImg.naturalWidth ?? 0) > 0 &&
-      (appleImg.naturalHeight ?? 0) > 0
-    ) {
-      ctx.drawImage(appleImg as CanvasImageSource, -28, -28, 56, 56);
+    if (isDrawableImage(appleImg)) {
+      ctx.drawImage(appleImg, -28, -28, 56, 56);
     } else {
       drawFallbackApple(ctx);
     }
@@ -239,6 +219,8 @@ export function renderKnifeHitCanvas(args: KnifeHitRenderArgs): void {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+
+  particles?.render(ctx);
 
   // Score popups
   for (const p of snapshot.popups) {

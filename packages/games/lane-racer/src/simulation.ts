@@ -1,10 +1,20 @@
 export type LaneRacerStatus = "idle" | "running" | "paused" | "finished";
 export type RoadEntityKind = "coin" | "nitro" | "cone";
+export type LaneIndex = 0 | 1 | 2;
+
+const LANES = [0, 1, 2] as const;
+
+function clampLane(value: number): LaneIndex {
+  const idx = Math.floor(value);
+  if (idx <= 0) return 0;
+  if (idx >= 2) return 2;
+  return 1;
+}
 
 export interface RoadEntity {
   readonly id: number;
   readonly kind: RoadEntityKind;
-  readonly lane: 0 | 1 | 2;
+  readonly lane: LaneIndex;
   y: number;
   readonly radius: number;
 }
@@ -22,6 +32,8 @@ export type LaneRacerEvent =
   | {
       readonly kind: "collected";
       readonly item: "coin" | "nitro";
+      readonly x: number;
+      readonly y: number;
       readonly points: number;
       readonly appliedDelta: number;
       readonly score: number;
@@ -29,6 +41,8 @@ export type LaneRacerEvent =
     }
   | {
       readonly kind: "crashed";
+      readonly x: number;
+      readonly y: number;
       readonly penalty: number;
       readonly appliedDelta: number;
       readonly score: number;
@@ -133,7 +147,7 @@ export function createLaneRacerSimulation(
   };
 
   const spawnRow = (): void => {
-    const safeLane = Math.floor(nextRand() * 3) as 0 | 1 | 2;
+    const safeLane = clampLane(nextRand() * LANES.length);
     const rewardRoll = nextRand();
     entities.push({
       id: nextId++,
@@ -144,8 +158,8 @@ export function createLaneRacerSimulation(
     });
 
     if (nextRand() < 0.78) {
-      const otherLanes = ([0, 1, 2] as const).filter((l) => l !== safeLane);
-      const coneLane = otherLanes[Math.floor(nextRand() * otherLanes.length)]!;
+      const otherLanes = LANES.filter((l) => l !== safeLane);
+      const coneLane = otherLanes[Math.floor(nextRand() * otherLanes.length)] ?? otherLanes[0] ?? 0;
       entities.push({
         id: nextId++,
         kind: "cone",
@@ -196,12 +210,12 @@ export function createLaneRacerSimulation(
 
     setLane(nextLane: number): void {
       if (status !== "running") return;
-      lane = Math.max(0, Math.min(2, Math.floor(nextLane))) as 0 | 1 | 2;
+      lane = clampLane(nextLane);
     },
 
     shiftLane(delta: -1 | 1): void {
       if (status !== "running") return;
-      lane = Math.max(0, Math.min(2, lane + delta)) as 0 | 1 | 2;
+      lane = clampLane(lane + delta);
     },
 
     getLaneCenterX,
@@ -277,6 +291,8 @@ export function createLaneRacerSimulation(
               });
               events.push({
                 kind: "crashed",
+                x: carX,
+                y: carY - 24,
                 penalty: crashPenalty,
                 appliedDelta,
                 score,
@@ -303,6 +319,8 @@ export function createLaneRacerSimulation(
             events.push({
               kind: "collected",
               item: ent.kind,
+              x: ex,
+              y: ent.y,
               points: pts,
               appliedDelta,
               score,
