@@ -103,9 +103,16 @@ export const gridLotteryModule: GameModule = {
 
 export {
   DEFAULT_GRID_SKIN,
+  getContrastRatio,
+  getRelativeLuminance,
   gridLotteryManifest,
+  parseHexRgb,
   resolveGridSkin,
+  resolveGridSubtitleColor,
+  resolveGridSurfaceInk,
   type GridSkinConfig,
+  type GridSurfaceInk,
+  type RgbColor,
 } from "./manifest.js";
 export { resolveGridStageBackground } from "./renderer.js";
 export { resolveBlindBoxRevealImageUrl } from "./view-blind-box.js";

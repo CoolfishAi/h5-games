@@ -17,12 +17,17 @@ import {
   GridLotteryController,
   RING_ORDER,
   computeMarqueePlan,
+  getContrastRatio,
+  getRelativeLuminance,
   gridLotteryManifest,
   mapPrizesToEightSlots,
   parseGridEngineParams,
+  parseHexRgb,
   resolveBlindBoxRevealImageUrl,
   resolveGridSkin,
   resolveGridStageBackground,
+  resolveGridSubtitleColor,
+  resolveGridSurfaceInk,
 } from "../src/index.js";
 
 function makePrizes(count: number): readonly PrizeConfig[] {
@@ -177,6 +182,54 @@ describe("grid-lottery manifest and skin resolution", () => {
     );
     expect(ignoringAliases.boxImage).toBe("");
     expect(ignoringAliases.bgImage).toBe("");
+  });
+
+  it("computes WCAG contrast and adapts cell text ink for dark presets like 暗夜盲盒", () => {
+    expect(parseHexRgb("#2E1065")).toEqual({ r: 46, g: 16, b: 101 });
+    expect(parseHexRgb(" #fff ")).toEqual({ r: 255, g: 255, b: 255 });
+    expect(parseHexRgb("rgb(0,0,0)")).toBeNull();
+
+    expect(getRelativeLuminance("#000000")).toBeCloseTo(0, 6);
+    expect(getRelativeLuminance("#FFFFFF")).toBeCloseTo(1, 6);
+    expect(getContrastRatio("#FFFFFF", "#000000")).toBeCloseTo(21, 5);
+
+    const lightPresetInk = resolveGridSurfaceInk("#FFF7ED");
+    expect(lightPresetInk.isDarkSurface).toBe(false);
+    expect(lightPresetInk.textColor).toBe("#4A1515");
+    expect(getContrastRatio(lightPresetInk.textColor, "#FFF7ED") ?? 0).toBeGreaterThanOrEqual(4.5);
+
+    const oceanPresetInk = resolveGridSurfaceInk("#F0F9FF");
+    expect(oceanPresetInk.isDarkSurface).toBe(false);
+    expect(oceanPresetInk.textColor).toBe("#4A1515");
+
+    const darkPresetInk = resolveGridSurfaceInk("#2E1065");
+    expect(darkPresetInk.isDarkSurface).toBe(true);
+    expect(darkPresetInk.textColor).toBe("#F8FAFC");
+    expect(darkPresetInk.textShadow).not.toBe("none");
+    expect(getContrastRatio(darkPresetInk.textColor, "#2E1065") ?? 0).toBeGreaterThanOrEqual(10);
+
+    const brightGlowInk = resolveGridSurfaceInk("#FACC15");
+    expect(brightGlowInk.isDarkSurface).toBe(false);
+    expect(brightGlowInk.textColor).toBe("#4A1515");
+    expect(getContrastRatio(brightGlowInk.textColor, "#FACC15") ?? 0).toBeGreaterThanOrEqual(4.5);
+
+    const darkSubtitle = resolveGridSubtitleColor("#7C3AED", "#F472B6", "#2E1065");
+    expect(darkSubtitle).toBe("#F472B6");
+    expect(getContrastRatio(darkSubtitle, "#2E1065") ?? 0).toBeGreaterThanOrEqual(4.5);
+
+    const lightSubtitle = resolveGridSubtitleColor("#DC2626", "#FBBF24", "#FFF7ED");
+    expect(lightSubtitle).toBe("#DC2626");
+    expect(getContrastRatio(lightSubtitle, "#FFF7ED") ?? 0).toBeGreaterThanOrEqual(4.5);
+
+    const fallbackSubtitle = resolveGridSubtitleColor("#3B0764", "#4C1D95", "#2E1065");
+    expect(fallbackSubtitle).toBe("#F8FAFC");
+    expect(getContrastRatio(fallbackSubtitle, "#2E1065") ?? 0).toBeGreaterThanOrEqual(4.5);
+
+    expect(resolveGridSurfaceInk("invalid-color")).toEqual({
+      textColor: "#4A1515",
+      textShadow: "none",
+      isDarkSurface: false,
+    });
   });
 });
 

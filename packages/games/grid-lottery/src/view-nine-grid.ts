@@ -6,7 +6,11 @@ import {
   type GridLotteryState,
   type GridPrizeSlot,
 } from "./controller.js";
-import { withHexAlpha, type GridSkinConfig } from "./manifest.js";
+import {
+  resolveGridSurfaceInk,
+  withHexAlpha,
+  type GridSkinConfig,
+} from "./manifest.js";
 
 export interface VariantBoardHandle {
   paint(skin: GridSkinConfig, state: GridLotteryState): void;
@@ -191,16 +195,25 @@ export function mountNineGridCells(options: {
         state.kind === "animating" || state.kind === "revealed"
           ? state.activeCellIndex
           : null;
+      const cellInk = resolveGridSurfaceInk(skin.cellBg);
+      const activeInk = resolveGridSurfaceInk(skin.activeGlowColor);
+      const primaryInk = resolveGridSurfaceInk(skin.themePrimary);
 
       for (const tile of tiles) {
         const isActive = activeCellIndex === tile.cellIndex;
         const isWinner = isActive && state.kind === "revealed";
         tile.root.dataset["active"] = isActive ? "true" : "false";
         tile.root.dataset["revealed"] = isWinner ? "true" : "false";
+        tile.root.dataset["surfaceTone"] = (
+          isActive ? activeInk.isDarkSurface : cellInk.isDarkSurface
+        )
+          ? "dark"
+          : "light";
         if (tile.badge) {
           tile.badge.style.backgroundColor = isActive
             ? skin.themePrimary
             : withHexAlpha(skin.themePrimary, "CC");
+          tile.badge.style.color = primaryInk.textColor;
         }
         if (isActive) {
           tile.root.style.backgroundColor = skin.activeGlowColor;
@@ -211,8 +224,8 @@ export function mountNineGridCells(options: {
           tile.root.style.animation = isWinner
             ? "gl-pulse 0.9s ease-in-out infinite"
             : "none";
-          tile.label.style.color = "#FFFFFF";
-          tile.label.style.textShadow = "0 1px 2px rgba(0, 0, 0, 0.45)";
+          tile.label.style.color = activeInk.textColor;
+          tile.label.style.textShadow = activeInk.textShadow;
         } else {
           tile.root.style.backgroundColor = skin.cellBg;
           tile.root.style.borderColor = withHexAlpha(skin.accentColor, "99");
@@ -220,8 +233,8 @@ export function mountNineGridCells(options: {
           tile.root.style.transform = "scale(1)";
           tile.root.style.zIndex = "1";
           tile.root.style.animation = "none";
-          tile.label.style.color = "#4A1515";
-          tile.label.style.textShadow = "none";
+          tile.label.style.color = cellInk.textColor;
+          tile.label.style.textShadow = cellInk.textShadow;
         }
       }
     },

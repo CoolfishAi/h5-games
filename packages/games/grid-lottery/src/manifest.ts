@@ -129,9 +129,107 @@ export const gridLotteryManifest: GameEngineManifest =
   });
 
 const SIX_DIGIT_HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+const THREE_DIGIT_HEX_COLOR = /^#[0-9a-fA-F]{3}$/;
+const LIGHT_SURFACE_INK = "#F8FAFC";
+const DARK_SURFACE_INK = "#4A1515";
+const WCAG_AA_TEXT_RATIO = 4.5;
+
+export interface RgbColor {
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
+}
+
+export interface GridSurfaceInk {
+  readonly textColor: string;
+  readonly textShadow: string;
+  readonly isDarkSurface: boolean;
+}
 
 export function withHexAlpha(color: string, hexAlpha: string): string {
   return SIX_DIGIT_HEX_COLOR.test(color) ? `${color}${hexAlpha}` : color;
+}
+
+export function parseHexRgb(color: string): RgbColor | null {
+  const trimmed = color.trim();
+  if (SIX_DIGIT_HEX_COLOR.test(trimmed)) {
+    return {
+      r: Number.parseInt(trimmed.slice(1, 3), 16),
+      g: Number.parseInt(trimmed.slice(3, 5), 16),
+      b: Number.parseInt(trimmed.slice(5, 7), 16),
+    };
+  }
+  if (THREE_DIGIT_HEX_COLOR.test(trimmed)) {
+    const rHex = trimmed.slice(1, 2);
+    const gHex = trimmed.slice(2, 3);
+    const bHex = trimmed.slice(3, 4);
+    return {
+      r: Number.parseInt(`${rHex}${rHex}`, 16),
+      g: Number.parseInt(`${gHex}${gHex}`, 16),
+      b: Number.parseInt(`${bHex}${bHex}`, 16),
+    };
+  }
+  return null;
+}
+
+function linearizeSrgbChannel(channel255: number): number {
+  const s = channel255 / 255;
+  return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+}
+
+export function getRelativeLuminance(color: string): number | null {
+  const rgb = parseHexRgb(color);
+  if (rgb === null) {
+    return null;
+  }
+  const r = linearizeSrgbChannel(rgb.r);
+  const g = linearizeSrgbChannel(rgb.g);
+  const b = linearizeSrgbChannel(rgb.b);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function getContrastRatio(fg: string, bg: string): number | null {
+  const l1 = getRelativeLuminance(fg);
+  const l2 = getRelativeLuminance(bg);
+  if (l1 === null || l2 === null) {
+    return null;
+  }
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+export function resolveGridSurfaceInk(surfaceColor: string): GridSurfaceInk {
+  const lightRatio = getContrastRatio(LIGHT_SURFACE_INK, surfaceColor);
+  const darkRatio = getContrastRatio(DARK_SURFACE_INK, surfaceColor);
+  if (lightRatio !== null && darkRatio !== null && lightRatio > darkRatio) {
+    return {
+      textColor: LIGHT_SURFACE_INK,
+      textShadow: "0 1px 2px rgba(0, 0, 0, 0.45)",
+      isDarkSurface: true,
+    };
+  }
+  return {
+    textColor: DARK_SURFACE_INK,
+    textShadow: "none",
+    isDarkSurface: false,
+  };
+}
+
+export function resolveGridSubtitleColor(
+  preferredColor: string,
+  accentColor: string,
+  surfaceColor: string,
+): string {
+  const preferredRatio = getContrastRatio(preferredColor, surfaceColor);
+  if (preferredRatio !== null && preferredRatio >= WCAG_AA_TEXT_RATIO) {
+    return preferredColor;
+  }
+  const accentRatio = getContrastRatio(accentColor, surfaceColor);
+  if (accentRatio !== null && accentRatio >= WCAG_AA_TEXT_RATIO) {
+    return accentColor;
+  }
+  return resolveGridSurfaceInk(surfaceColor).textColor;
 }
 
 function pickNonEmpty(

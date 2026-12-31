@@ -1,6 +1,11 @@
 import type { DrawOutcome } from "@h5-games/contract";
 import { GRID_CELL_COUNT, type GridLotteryState } from "./controller.js";
-import { withHexAlpha, type GridSkinConfig } from "./manifest.js";
+import {
+  resolveGridSubtitleColor,
+  resolveGridSurfaceInk,
+  withHexAlpha,
+  type GridSkinConfig,
+} from "./manifest.js";
 import type { VariantBoardHandle } from "./view-nine-grid.js";
 
 interface BlindBoxRef {
@@ -159,6 +164,14 @@ export function mountBlindBoxCells(options: {
       const selectedBox = state.kind === "idle" ? null : state.selectedBoxIndex;
       const hasBoxImage = skin.boxImage.length > 0;
       const artCssUrl = hasBoxImage ? toSafeCssUrl(skin.boxImage) : "";
+      const cellInk = resolveGridSurfaceInk(skin.cellBg);
+      const primaryInk = resolveGridSurfaceInk(skin.themePrimary);
+      const accentInk = resolveGridSurfaceInk(skin.accentColor);
+      const revealedSubtitleColor = resolveGridSubtitleColor(
+        skin.themePrimary,
+        skin.accentColor,
+        skin.cellBg,
+      );
 
       for (const box of boxes) {
         const isSelected = selectedBox === box.boxIndex;
@@ -192,7 +205,9 @@ export function mountBlindBoxCells(options: {
           box.emblem.style.backgroundColor = won
             ? skin.themePrimary
             : skin.accentColor;
-          box.emblem.style.color = won ? "#FFFFFF" : "#4A1515";
+          box.emblem.style.color = won
+            ? primaryInk.textColor
+            : accentInk.textColor;
           box.emblem.style.overflow = "hidden";
           const revealThumbUrl = resolveBlindBoxRevealImageUrl(state.outcome);
           if (revealThumbUrl) {
@@ -212,9 +227,10 @@ export function mountBlindBoxCells(options: {
             box.emblem.textContent = won ? "奖" : "运";
           }
           box.title.textContent = getOutcomeLabel(state.outcome);
-          box.title.style.color = "#4A1515";
+          box.title.style.color = cellInk.textColor;
+          box.title.style.textShadow = cellInk.textShadow;
           box.subtitle.textContent = won ? "中奖啦" : "谢谢参与";
-          box.subtitle.style.color = skin.themePrimary;
+          box.subtitle.style.color = revealedSubtitleColor;
         } else if (isSelected && busy) {
           box.button.style.opacity = "1";
           box.button.style.animation =
@@ -308,9 +324,10 @@ export function mountBlindBoxCells(options: {
 
             box.emblem.textContent = "?";
             box.emblem.style.backgroundColor = skin.accentColor;
-            box.emblem.style.color = "#4A1515";
+            box.emblem.style.color = accentInk.textColor;
             box.title.textContent = `盲盒 #${box.boxIndex + 1}`;
             box.title.style.color = "#FFFFFF";
+            box.title.style.textShadow = "none";
             box.subtitle.textContent = "点击拆开";
             box.subtitle.style.color = skin.accentColor;
           }
