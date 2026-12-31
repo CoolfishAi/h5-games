@@ -1,0 +1,11 @@
+{
+  "codeConnect": {
+    "include": ["figma/**/*.figma.ts"],
+    "exclude": ["**/node_modules/**", "**/dist/**"],
+    "label": "React",
+    "language": "tsx",
+    "documentUrlSubstitutions": {
+      "<H5_GAMES_FIGMA>": "https://www.figma.com/design/cmC7K3GIlDak8pM8crYITU/H5%E4%BA%92%E5%8A%A8%E6%B8%B8%E6%88%8F"
+    }
+  }
+}
