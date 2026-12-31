@@ -41,11 +41,13 @@ export {
 export {
   mountStageRuntime,
   resolveStageMountTarget,
+  runActivityReload,
   shouldAllowLotteryDrawRequest,
   shouldPauseRuntimeForShell,
   useActivityController,
   type ActivityControllerHandle,
   type MountStageRuntimeParams,
+  type RunActivityReloadParams,
   type UseActivityControllerOptions,
 } from "./use-activity-controller.js";
 export {

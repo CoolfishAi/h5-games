@@ -2,10 +2,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
+  ActivityInitResponseSchema,
   ActivitySnapshotSchema,
   DrawResponseSchema,
+  parseActivityId,
+  parseParticipantId,
   parsePrizeId,
   parsePrizeRecordId,
+  type ActivityInitResponse,
   type LeadInfo,
   type LeadSubmittedPrizeRecord,
   type PrizeRecordId,
@@ -16,6 +20,7 @@ import {
   createGameApiClient,
   mountStageRuntime,
   resolveStageMountTarget,
+  runActivityReload,
   shouldAllowLotteryDrawRequest,
   shouldPauseRuntimeForShell,
   shouldRenderPrizeThumbImage,
@@ -400,5 +405,160 @@ describe("resolveStageMountTarget for lazy game page attachment", () => {
     await Promise.resolve();
     expect(pauseCalls).toBe(1);
     cleanup();
+  });
+
+  it("drops superseded and unmounted async reload results before forwarding skin or errors", async () => {
+    const makeInit = (
+      activityId: string,
+      themePrimary: string,
+    ): ActivityInitResponse =>
+      ActivityInitResponseSchema.parse({
+        activity: {
+          activityId,
+          engineId: "prop-tap-lottery",
+          title: `活动 ${activityId}`,
+          status: "active",
+          startsAt: ISO_START,
+          endsAt: ISO_END,
+          skin: { themePrimary },
+          rules: { maxPlaysPerDay: 5, rulesText: ["规则"] },
+          share: {
+            title: "测试",
+            description: "desc",
+            imageUrl: "/assets/saas/cover-spring-wheel.jpg",
+          },
+          prizes: [
+            {
+              prizeId: "p1",
+              kind: "none",
+              name: "谢谢参与",
+              imageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
+              weight: 100,
+            },
+          ],
+          engineParams: {},
+        },
+        participant: {
+          participantId: parseParticipantId("guest_reload_test"),
+          displayName: "测试玩家",
+          hostEnv: "browser",
+        },
+        quota: {
+          remainingPlaysToday: 5,
+          maxPlaysPerDay: 5,
+          totalPlaysUsed: 0,
+        },
+        prizeInventory: [],
+        serverTime: ISO_NOW,
+      });
+
+    let activeSeq = 0;
+    let mounted = true;
+    const forwardedSkins: string[] = [];
+    const errors: string[] = [];
+    let resolveSlowInit!: (resp: ActivityInitResponse) => void;
+    let rejectStaleInit!: (err: Error) => void;
+
+    const seq1 = ++activeSeq;
+    let slowInitEntered!: () => void;
+    const slowInitReady = new Promise<void>((resolve) => {
+      slowInitEntered = resolve;
+    });
+    const slowReload = runActivityReload({
+      activityId: parseActivityId("act-slow"),
+      isStale: () => !mounted || seq1 !== activeSeq,
+      authenticate: async () => ({
+        kind: "guest",
+        participantId: parseParticipantId("guest_reload_test"),
+        displayName: "测试玩家",
+      }),
+      initActivity: () =>
+        new Promise<ActivityInitResponse>((resolve) => {
+          resolveSlowInit = resolve;
+          slowInitEntered();
+        }),
+      refreshGuestToken: async () => null,
+      resolveEngine: async () => undefined,
+      configureShare: async () => {},
+      currentHref: () => "http://localhost/",
+      onStart: () => {},
+      onAuthenticated: () => {},
+      onOAuthRedirect: () => {},
+      onSuccess: (init) => {
+        forwardedSkins.push(init.activity.skin["themePrimary"] ?? "");
+      },
+      onError: (msg) => errors.push(msg),
+    });
+
+    await slowInitReady;
+
+    const seq2 = ++activeSeq;
+    const fastReload = runActivityReload({
+      activityId: parseActivityId("act-fast"),
+      isStale: () => !mounted || seq2 !== activeSeq,
+      authenticate: async () => ({
+        kind: "guest",
+        participantId: parseParticipantId("guest_reload_test"),
+        displayName: "测试玩家",
+      }),
+      initActivity: async () => makeInit("act-fast", "#222222"),
+      refreshGuestToken: async () => null,
+      resolveEngine: async () => undefined,
+      configureShare: async () => {},
+      currentHref: () => "http://localhost/",
+      onStart: () => {},
+      onAuthenticated: () => {},
+      onOAuthRedirect: () => {},
+      onSuccess: (init) => {
+        forwardedSkins.push(init.activity.skin["themePrimary"] ?? "");
+      },
+      onError: (msg) => errors.push(msg),
+    });
+
+    await fastReload;
+    resolveSlowInit(makeInit("act-slow", "#111111"));
+    await slowReload;
+
+    expect(forwardedSkins).toEqual(["#222222"]);
+    expect(errors).toEqual([]);
+
+    const seq3 = ++activeSeq;
+    let unmountedInitEntered!: () => void;
+    const unmountedInitReady = new Promise<void>((resolve) => {
+      unmountedInitEntered = resolve;
+    });
+    const unmountedReload = runActivityReload({
+      activityId: parseActivityId("act-unmounted"),
+      isStale: () => !mounted || seq3 !== activeSeq,
+      authenticate: async () => ({
+        kind: "guest",
+        participantId: parseParticipantId("guest_reload_test"),
+        displayName: "测试玩家",
+      }),
+      initActivity: () =>
+        new Promise<ActivityInitResponse>((_resolve, reject) => {
+          rejectStaleInit = reject;
+          unmountedInitEntered();
+        }),
+      refreshGuestToken: async () => null,
+      resolveEngine: async () => undefined,
+      configureShare: async () => {},
+      currentHref: () => "http://localhost/",
+      onStart: () => {},
+      onAuthenticated: () => {},
+      onOAuthRedirect: () => {},
+      onSuccess: (init) => {
+        forwardedSkins.push(init.activity.skin["themePrimary"] ?? "");
+      },
+      onError: (msg) => errors.push(msg),
+    });
+
+    await unmountedInitReady;
+    mounted = false;
+    rejectStaleInit(new Error("late network failure after unmount"));
+    await unmountedReload;
+
+    expect(forwardedSkins).toEqual(["#222222"]);
+    expect(errors).toEqual([]);
   });
 });

@@ -2,9 +2,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { afterEach, describe, expect, it } from "vitest";
+import * as contractPkg from "@h5-games/contract";
+import type { GameEvent, GameModule } from "@h5-games/contract";
 import { ActivitySnapshotSchema } from "@h5-games/contract";
 import { runCli } from "../src/cli.js";
 import {
@@ -256,6 +259,146 @@ describe("new-game command", () => {
     expect(indexSource).not.toMatch(/:\s*any\b/);
 
     expect(typecheckGeneratedGameFiles(result.targetDir)).toEqual([]);
+
+    // Execute the generated Canvas2D score module to verify pause -> reset -> start loop recovery and score cap delta
+    const manifestSrc = await readFile(
+      path.join(result.targetDir, "src", "manifest.ts"),
+      "utf8",
+    );
+    const loadCjs = (
+      code: string,
+      filename: string,
+      resolver: (id: string) => unknown,
+    ): Record<string, unknown> => {
+      const transpiled = ts.transpileModule(code, {
+        fileName: filename,
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+          esModuleInterop: true,
+        },
+      }).outputText;
+      const mod: { exports: Record<string, unknown> } = { exports: {} };
+      vm.runInNewContext(transpiled, {
+        module: mod,
+        exports: mod.exports,
+        require: resolver,
+        Math,
+        Number,
+        Object,
+        Array,
+        String,
+        Boolean,
+        Promise,
+      });
+      return mod.exports;
+    };
+
+    const manifestExports = loadCjs(manifestSrc, "manifest.ts", (id) => {
+      if (id === "@h5-games/contract") return contractPkg;
+      throw new Error(`Unexpected manifest import: ${id}`);
+    });
+
+    let loopState: "idle" | "running" | "paused" | "destroyed" = "idle";
+    const hooks: {
+      update: ((dt: number) => void) | null;
+      pointerUp: ((pt: { x: number; y: number }) => void) | null;
+    } = { update: null, pointerUp: null };
+
+    const canvasKitStub = {
+      AudioController: class {
+        unlock() { return Promise.resolve(); }
+        play() {}
+        setMuted() {}
+        dispose() { return Promise.resolve(); }
+      },
+      ParticleSystem: class {
+        update() {}
+        burst() {}
+        render() {}
+        clear() {}
+      },
+      FixedTimestepLoop: class {
+        constructor(opts: { update: (dt: number) => void }) {
+          hooks.update = opts.update;
+        }
+        getState() { return loopState; }
+        start() { loopState = "running"; }
+        pause() { loopState = "paused"; }
+        resume() { loopState = "running"; }
+        destroy() { loopState = "destroyed"; }
+      },
+      createCanvasStage(opts: { onPointerUp?: (pt: { x: number; y: number }) => void }) {
+        hooks.pointerUp = opts.onPointerUp ?? null;
+        return { ctx: null, applyTransform() {}, destroy() {} };
+      },
+      drawBackdrop() {},
+      drawRoundedRectPath() {},
+    };
+
+    const indexExports = loadCjs(indexSource, "index.ts", (id) => {
+      if (id === "@h5-games/canvas-kit") return canvasKitStub;
+      if (id === "@h5-games/contract") return contractPkg;
+      if (id === "./manifest.js") return manifestExports;
+      throw new Error(`Unexpected index import: ${id}`);
+    });
+
+    const generatedModule = indexExports["meteorDashModule"] as GameModule;
+    const events: GameEvent[] = [];
+    const snapshot = contractPkg.ActivitySnapshotSchema.parse({
+      activityId: "act-meteor-dash",
+      engineId: "meteor-dash",
+      title: "流星冲刺",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00+08:00",
+      endsAt: "2028-12-31T23:59:59+08:00",
+      skin: {},
+      rules: { maxPlaysPerDay: 5, minScoreToDraw: 50, gameDurationSec: 30, rulesText: ["规则"] },
+      share: { title: "流星冲刺", description: "测试", imageUrl: "/assets/test.jpg" },
+      prizes: [{ prizeId: "p1", kind: "none", name: "谢谢参与", imageUrl: "/assets/p.jpg", weight: 100 }],
+      engineParams: {},
+    });
+
+    const runtime = await generatedModule.mount({
+      container: {} as HTMLElement,
+      snapshot,
+      hostEnv: "browser",
+      muted: true,
+      emit: (e) => events.push(e),
+    });
+
+    runtime.start();
+    expect(loopState).toBe("running");
+
+    runtime.pause();
+    expect(loopState).toBe("paused");
+    const countBeforePausedTap = events.length;
+    hooks.pointerUp?.({ x: 100, y: 100 });
+    expect(events.length).toBe(countBeforePausedTap);
+
+    // pause -> reset -> start must resume the paused loop AND accept gameplay input again
+    runtime.reset();
+    expect(loopState).toBe("paused");
+    runtime.start();
+    expect(loopState).toBe("running");
+
+    hooks.update?.(0.25);
+    expect(
+      events.some((e) => e.kind === "progress" && e.elapsedMs >= 250),
+    ).toBe(true);
+
+    // Tap 201 times to prove score cap emits delta=10 on 200th tap and delta=0 on 201st tap
+    for (let i = 0; i < 201; i += 1) {
+      hooks.pointerUp?.({ x: 100, y: 100 });
+    }
+    const scoreEvents = events.filter(
+      (e): e is Extract<GameEvent, { kind: "score" }> => e.kind === "score",
+    );
+    expect(scoreEvents[199]).toEqual({ kind: "score", score: 2000, delta: 10, combo: 200 });
+    expect(scoreEvents[200]).toEqual({ kind: "score", score: 2000, delta: 0, combo: 201 });
+
+    runtime.destroy();
+    expect(loopState).toBe("destroyed");
   }, 30_000);
 
   it("rejects non-kebab-case engine ids", async () => {
@@ -1175,6 +1318,45 @@ describe("validate command", () => {
     });
     expect(emptyEngineFileFail.ok).toBe(false);
     expect(emptyEngineFileFail.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "ENGINE_CHUNK_BUDGET_EXCEEDED",
+          path: "lazyEngines.guard-test",
+        }),
+      ]),
+    );
+
+    // Engine entry sharing C-end JS file (zero isolated incremental JS) must fail closed
+    await writeFile(
+      path.join(viteDir, "manifest.json"),
+      JSON.stringify({
+        "index.html": {
+          file: "assets/player.js",
+          src: "index.html",
+          isEntry: true,
+          dynamicImports: ["../../packages/games/guard-test/src/index.ts"],
+        },
+        "workbench.html": {
+          file: "assets/workbench.js",
+          src: "workbench.html",
+          isEntry: true,
+        },
+        "../../packages/games/guard-test/src/index.ts": {
+          file: "assets/player.js",
+          src: "../../packages/games/guard-test/src/index.ts",
+          isDynamicEntry: true,
+        },
+      }),
+      "utf8",
+    );
+    const zeroIsolatedJsFail = await runValidate({
+      root,
+      checkBudget: true,
+      maxHeavyEngineGzipKb: 60,
+      maxWorkbenchJsGzipKb: 30,
+    });
+    expect(zeroIsolatedJsFail.ok).toBe(false);
+    expect(zeroIsolatedJsFail.errors).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           code: "ENGINE_CHUNK_BUDGET_EXCEEDED",

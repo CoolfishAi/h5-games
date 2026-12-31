@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   parseActivityId,
   parseParticipantId,
@@ -133,6 +133,42 @@ describe("DomScoreTimer", () => {
       metrics: { hits: 4 },
     });
     timer.destroy();
+  });
+
+  it("tracks real wall-clock deltas under delayed interval callbacks without counting paused time", () => {
+    vi.useFakeTimers();
+    try {
+      let wallMs = 10_000;
+      const tickDeltas: number[] = [];
+      const timer = createScoreTimer({
+        durationSec: 10,
+        tickIntervalMs: 50,
+        now: () => wallMs,
+        onEmit: () => {},
+        onTick: (_snap, deltaMs) => tickDeltas.push(deltaMs),
+      });
+
+      timer.start();
+      // Simulate main-thread stall: a single 50ms interval fires after 260ms of real wall time
+      wallMs += 260;
+      vi.advanceTimersByTime(50);
+      expect(timer.getSnapshot().elapsedMs).toBe(260);
+      expect(tickDeltas).toEqual([0, 260]);
+
+      // Pause for 5000ms of wall time; resumed tick must not count paused time
+      timer.pause();
+      wallMs += 5000;
+      vi.advanceTimersByTime(500);
+      expect(timer.getSnapshot().elapsedMs).toBe(260);
+
+      timer.resume();
+      wallMs += 50;
+      vi.advanceTimersByTime(50);
+      expect(timer.getSnapshot().elapsedMs).toBe(310);
+      timer.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -17,6 +17,7 @@ export interface DomScoreTimerOptions {
   readonly tickIntervalMs?: number;
   readonly progressEmitIntervalMs?: number;
   readonly maxScore?: number;
+  readonly now?: () => number;
   readonly onEmit: (event: GameEvent) => void;
   readonly onTick?: (snapshot: ScoreTimerSnapshot, deltaMs: number) => void;
   readonly onFinish?: (snapshot: ScoreTimerSnapshot) => void;
@@ -31,6 +32,7 @@ export class DomScoreTimer {
   private readonly tickIntervalMs: number;
   private readonly progressEmitIntervalMs: number;
   private readonly maxScore: number;
+  private readonly now: () => number;
   private readonly onEmit: (event: GameEvent) => void;
   private readonly onTick?: (snapshot: ScoreTimerSnapshot, deltaMs: number) => void;
   private readonly onFinish?: (snapshot: ScoreTimerSnapshot) => void;
@@ -41,6 +43,7 @@ export class DomScoreTimer {
   private elapsedMs = 0;
   private sinceProgressEmitMs = 0;
   private intervalHandle: ReturnType<typeof setInterval> | null = null;
+  private lastIntervalWallMs: number | null = null;
   private destroyed = false;
 
   constructor(options: DomScoreTimerOptions) {
@@ -51,6 +54,7 @@ export class DomScoreTimer {
       Math.round(options.progressEmitIntervalMs ?? DEFAULT_PROGRESS_EMIT_MS),
     );
     this.maxScore = Math.max(1, Math.round(options.maxScore ?? DEFAULT_MAX_SCORE));
+    this.now = options.now ?? (() => Date.now());
     this.onEmit = options.onEmit;
     this.onTick = options.onTick;
     this.onFinish = options.onFinish;
@@ -215,8 +219,17 @@ export class DomScoreTimer {
     if (this.intervalHandle !== null) {
       return;
     }
+    this.lastIntervalWallMs = this.now();
     this.intervalHandle = setInterval(() => {
-      this.tick(this.tickIntervalMs);
+      const currentWallMs = this.now();
+      const prevWallMs = this.lastIntervalWallMs ?? currentWallMs;
+      this.lastIntervalWallMs = currentWallMs;
+      const wallDeltaMs = currentWallMs - prevWallMs;
+      const deltaMs =
+        Number.isFinite(wallDeltaMs) && wallDeltaMs > 0
+          ? wallDeltaMs
+          : this.tickIntervalMs;
+      this.tick(deltaMs);
     }, this.tickIntervalMs);
   }
 
@@ -225,6 +238,7 @@ export class DomScoreTimer {
       clearInterval(this.intervalHandle);
       this.intervalHandle = null;
     }
+    this.lastIntervalWallMs = null;
   }
 }
 

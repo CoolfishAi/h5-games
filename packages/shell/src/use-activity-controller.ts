@@ -11,7 +11,9 @@ import {
 import {
   EditorPreviewMessageSchema,
   type ActivityId,
+  type ActivityInitResponse,
   type ActivitySnapshot,
+  type ApiErrorCode,
   type GameEngineManifest,
   type GameEvent,
   type GameModule,
@@ -206,6 +208,103 @@ export function mountStageRuntime(params: MountStageRuntimeParams): () => void {
   };
 }
 
+export interface RunActivityReloadParams {
+  readonly activityId: ActivityId;
+  readonly isStale: () => boolean;
+  readonly authenticate: (activityId: ActivityId) => Promise<HostAuthResult>;
+  readonly initActivity: (
+    activityId: ActivityId,
+  ) => Promise<ActivityInitResponse>;
+  readonly refreshGuestToken: (
+    guestAuth: Extract<HostAuthResult, { readonly kind: "guest" }>,
+  ) => Promise<string | null>;
+  readonly resolveEngine: (
+    engineId: ActivitySnapshot["engineId"],
+  ) => Promise<GameModule | undefined>;
+  readonly configureShare: (input: {
+    readonly title: string;
+    readonly description: string;
+    readonly imageUrl: string;
+    readonly linkUrl: string;
+  }) => Promise<void>;
+  readonly currentHref: () => string;
+  readonly onStart: () => void;
+  readonly onAuthenticated: (auth: HostAuthResult) => void;
+  readonly onOAuthRedirect: (redirectUrl: string) => void;
+  readonly onSuccess: (
+    init: ActivityInitResponse,
+    engineModule: GameModule | null,
+  ) => void;
+  readonly onError: (message: string, code?: ApiErrorCode) => void;
+}
+
+export async function runActivityReload(
+  params: RunActivityReloadParams,
+): Promise<void> {
+  params.onStart();
+
+  try {
+    const auth = await params.authenticate(params.activityId);
+    if (params.isStale()) {
+      return;
+    }
+    params.onAuthenticated(auth);
+
+    if (auth.kind === "oauth_redirect") {
+      params.onOAuthRedirect(auth.redirectUrl);
+      return;
+    }
+
+    let initResp: ActivityInitResponse;
+    try {
+      initResp = await params.initActivity(params.activityId);
+    } catch (err) {
+      if (params.isStale()) {
+        return;
+      }
+      if (
+        auth.kind === "guest" &&
+        isGameApiError(err) &&
+        err.code === "UNAUTHORIZED"
+      ) {
+        await params.refreshGuestToken(auth);
+        if (params.isStale()) {
+          return;
+        }
+        initResp = await params.initActivity(params.activityId);
+      } else {
+        throw err;
+      }
+    }
+    if (params.isStale()) {
+      return;
+    }
+    const engineModule = await params.resolveEngine(initResp.activity.engineId);
+    if (params.isStale()) {
+      return;
+    }
+    params.onSuccess(initResp, engineModule ?? null);
+
+    const shareLink = initResp.activity.share.linkUrl ?? params.currentHref();
+    void params.configureShare({
+      title: initResp.activity.share.title,
+      description: initResp.activity.share.description,
+      imageUrl: initResp.activity.share.imageUrl,
+      linkUrl: shareLink,
+    });
+  } catch (err) {
+    if (params.isStale()) {
+      return;
+    }
+    const message = isGameApiError(err)
+      ? err.apiError.message
+      : err instanceof Error
+        ? err.message
+        : "活动初始化失败，请稍后重试";
+    params.onError(message, isGameApiError(err) ? err.code : undefined);
+  }
+}
+
 export function useActivityController(
   options: UseActivityControllerOptions,
 ): ActivityControllerHandle {
@@ -361,86 +460,48 @@ export function useActivityController(
     const isStale = (): boolean =>
       !mountedRef.current || seq !== reloadSeqRef.current;
 
-    inFlightActionRef.current = false;
-    authRef.current = null;
-    setOauthRedirectUrl(null);
-    dispatch({ type: "init_start", activityId });
-
-    try {
-      const auth = await hostBridge.authenticate(activityId);
-      if (isStale()) {
-        return;
-      }
-      authRef.current = auth;
-
-      if (auth.kind === "oauth_redirect") {
-        setOauthRedirectUrl(auth.redirectUrl);
+    await runActivityReload({
+      activityId,
+      isStale,
+      authenticate: (id) => hostBridge.authenticate(id),
+      initActivity: (id) => api.initActivity(id),
+      refreshGuestToken: (guestAuth) => ensureSignedGuestToken(guestAuth, true),
+      resolveEngine: (engineId) => registry.resolve(engineId),
+      configureShare: (payload) => hostBridge.configureShare(payload),
+      currentHref: () =>
+        typeof window !== "undefined" ? window.location.href : "/",
+      onStart: () => {
+        inFlightActionRef.current = false;
+        authRef.current = null;
+        setOauthRedirectUrl(null);
+        dispatch({ type: "init_start", activityId });
+      },
+      onAuthenticated: (auth) => {
+        authRef.current = auth;
+      },
+      onOAuthRedirect: (redirectUrl) => {
+        setOauthRedirectUrl(redirectUrl);
         dispatch({
           type: "init_error",
           activityId,
           message: "需要完成宿主授权后方可参与活动",
           code: "UNAUTHORIZED",
         });
-        return;
-      }
-
-      let initResp;
-      try {
-        initResp = await api.initActivity(activityId);
-      } catch (err) {
-        if (isStale()) {
-          return;
-        }
-        if (
-          auth.kind === "guest" &&
-          isGameApiError(err) &&
-          err.code === "UNAUTHORIZED"
-        ) {
-          await ensureSignedGuestToken(auth, true);
-          if (isStale()) {
-            return;
-          }
-          initResp = await api.initActivity(activityId);
-        } else {
-          throw err;
-        }
-      }
-      if (isStale()) {
-        return;
-      }
-      const engineModule = await registry.resolve(initResp.activity.engineId);
-      if (isStale()) {
-        return;
-      }
-      setResolvedModule(engineModule ?? null);
-      dispatch({ type: "init_success", init: initResp });
-      onSkinChangeRef.current?.(initResp.activity.skin);
-
-      const shareLink =
-        initResp.activity.share.linkUrl ??
-        (typeof window !== "undefined" ? window.location.href : "/");
-      void hostBridge.configureShare({
-        title: initResp.activity.share.title,
-        description: initResp.activity.share.description,
-        imageUrl: initResp.activity.share.imageUrl,
-        linkUrl: shareLink,
-      });
-    } catch (err) {
-      if (isStale()) {
-        return;
-      }
-      const message = isGameApiError(err)
-        ? err.apiError.message
-        : err instanceof Error
-          ? err.message
-          : "活动初始化失败，请稍后重试";
-      dispatch({
-        type: "init_error",
-        activityId,
-        message,
-        code: isGameApiError(err) ? err.code : undefined,
-      });
-    }
+      },
+      onSuccess: (initResp, engineModule) => {
+        setResolvedModule(engineModule);
+        dispatch({ type: "init_success", init: initResp });
+        onSkinChangeRef.current?.(initResp.activity.skin);
+      },
+      onError: (message, code) => {
+        dispatch({
+          type: "init_error",
+          activityId,
+          message,
+          code,
+        });
+      },
+    });
   }, [api, ensureSignedGuestToken, hostBridge, activityId, registry]);
 
   useEffect(() => {
