@@ -7,529 +7,376 @@ import {
 import type { GolfPuttSkinConfig } from "./manifest.js";
 import {
   BALL_RADIUS,
-  CUP_RADIUS,
-  GOLF_LOGICAL_HEIGHT,
-  GOLF_LOGICAL_WIDTH,
-  GREEN_BOTTOM,
-  GREEN_LEFT,
-  GREEN_RIGHT,
-  GREEN_TOP,
-  TEE_X,
-  TEE_Y,
-  type GolfAimGuide,
+  BUMPER_RADIUS,
+  COURSE_BOTTOM,
+  COURSE_LEFT,
+  COURSE_RIGHT,
+  COURSE_TOP,
+  HOLE_RADIUS,
   type GolfPuttState,
 } from "./simulation.js";
 
-export interface GolfPuttRenderOptions {
-  readonly particles?: ParticleSystem;
-  readonly images?: ReadonlyMap<string, AssetImageLike>;
-  readonly clockSec?: number;
-}
+export type GolfPuttBackdropMode = "transparent" | "gradient";
 
-function computeAimPreviewPoints(
-  ballX: number,
-  ballY: number,
-  aim: GolfAimGuide,
-): readonly { readonly x: number; readonly y: number }[] {
-  const totalDist = 110 + aim.power * 340;
-  const stepDist = 26;
-  const minX = GREEN_LEFT + BALL_RADIUS;
-  const maxX = GREEN_RIGHT - BALL_RADIUS;
-  const minY = GREEN_TOP + BALL_RADIUS;
-  const maxY = GREEN_BOTTOM - BALL_RADIUS;
-
-  const pts: { x: number; y: number }[] = [];
-  let px = ballX;
-  let py = ballY;
-  let dx = aim.dirX;
-  let dy = aim.dirY;
-  let traveled = 0;
-
-  while (traveled < totalDist && pts.length < 18) {
-    px += dx * stepDist;
-    py += dy * stepDist;
-    if (px < minX) {
-      px = minX + (minX - px);
-      dx = Math.abs(dx);
-    } else if (px > maxX) {
-      px = maxX - (px - maxX);
-      dx = -Math.abs(dx);
-    }
-    if (py < minY) {
-      py = minY + (minY - py);
-      dy = Math.abs(dy);
-    } else if (py > maxY) {
-      py = maxY - (py - maxY);
-      dy = -Math.abs(dy);
-    }
-    pts.push({ x: px, y: py });
-    traveled += stepDist;
-  }
-  return pts;
-}
-
-function drawGolfBall(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  radius: number,
-  angle: number,
-  alpha = 1,
-): void {
-  ctx.save();
-  ctx.globalAlpha = alpha;
-
-  // Ground contact shadow
-  ctx.beginPath();
-  ctx.ellipse(x + 4, y + 6, radius * 0.94, radius * 0.78, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(2, 24, 12, 0.42)";
-  ctx.fill();
-
-  // White dimpled ball body
-  ctx.translate(x, y);
-  const grad = ctx.createRadialGradient(
-    -radius * 0.34,
-    -radius * 0.34,
-    radius * 0.1,
-    0,
-    0,
-    radius,
-  );
-  grad.addColorStop(0, "#FFFFFF");
-  grad.addColorStop(0.68, "#F1F5F9");
-  grad.addColorStop(1, "#94A3B8");
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, Math.PI * 2);
-  ctx.fillStyle = grad;
-  ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = "#CBD5E1";
-  ctx.stroke();
-
-  // Subtle rotating dimple cluster
-  ctx.rotate(angle);
-  ctx.fillStyle = "rgba(148, 163, 184, 0.48)";
-  const dimples: readonly [number, number][] = [
-    [-6, -5],
-    [5, -7],
-    [7, 3],
-    [-4, 7],
-    [0, 0],
-  ];
-  for (const [dx, dy] of dimples) {
-    ctx.beginPath();
-    ctx.arc(dx * (radius / 20), dy * (radius / 20), 2.1 * (radius / 20), 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.restore();
+export function resolveGolfPuttBackdropMode(
+  skin: GolfPuttSkinConfig,
+): GolfPuttBackdropMode {
+  return skin.bgImage.trim().length > 0 ? "transparent" : "gradient";
 }
 
 export function renderGolfPutt(
   ctx: CanvasRenderingContext2D,
-  s: GolfPuttState,
+  state: GolfPuttState,
   skin: GolfPuttSkinConfig,
-  options: GolfPuttRenderOptions = {},
+  images?: ReadonlyMap<string, AssetImageLike>,
+  particles?: ParticleSystem,
 ): void {
-  const { particles, images } = options;
-  const clockSec = options.clockSec ?? s.elapsedSec;
-  const w = GOLF_LOGICAL_WIDTH;
-  const h = GOLF_LOGICAL_HEIGHT;
-
+  const w = 750;
+  const h = 900;
   ctx.clearRect(0, 0, w, h);
 
-  // Backdrop: transparent over GamePageFrame bgImage unless empty, or draw loaded bgImage
   const bgImg = images?.get("bgImage");
-  if (skin.bgImage.trim().length === 0) {
+  if (resolveGolfPuttBackdropMode(skin) === "gradient") {
     const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
     bgGrad.addColorStop(0, skin.themeBgTop);
     bgGrad.addColorStop(1, skin.themeBgBottom);
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
   } else if (isDrawableImage(bgImg)) {
-    // Keep subtle translucency harmonious with host page bg while supporting standalone canvas
+    // Host shell paints bgImage behind transparent canvas; keep outer canvas clear
+  }
+
+  ctx.save();
+
+  // Outer timber/gold rail frame
+  const courseW = COURSE_RIGHT - COURSE_LEFT;
+  const courseH = COURSE_BOTTOM - COURSE_TOP;
+  drawRoundedRectPath(
+    ctx,
+    COURSE_LEFT - 14,
+    COURSE_TOP - 14,
+    courseW + 28,
+    courseH + 28,
+    46,
+  );
+  const frameGrad = ctx.createLinearGradient(
+    COURSE_LEFT,
+    COURSE_TOP,
+    COURSE_RIGHT,
+    COURSE_BOTTOM,
+  );
+  frameGrad.addColorStop(0, skin.themeBgTop);
+  frameGrad.addColorStop(1, skin.themeBgBottom);
+  ctx.fillStyle = frameGrad;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = skin.accentColor;
+  ctx.stroke();
+
+  // Putting green turf
+  ctx.save();
+  drawRoundedRectPath(ctx, COURSE_LEFT, COURSE_TOP, courseW, courseH, 34);
+  const turfGrad = ctx.createLinearGradient(0, COURSE_TOP, 0, COURSE_BOTTOM);
+  turfGrad.addColorStop(0, skin.themePrimary);
+  turfGrad.addColorStop(1, skin.themeBgTop);
+  ctx.fillStyle = turfGrad;
+  ctx.fill();
+  ctx.clip();
+
+  // Mowed fairway stripes
+  ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+  const stripeH = 66;
+  for (let y = COURSE_TOP; y < COURSE_BOTTOM; y += stripeH * 2) {
+    ctx.fillRect(COURSE_LEFT, y, courseW, stripeH);
+  }
+
+  // 45-degree corner bevel blocks
+  ctx.fillStyle = skin.accentColor;
+  const corners: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly angle: number;
+  }[] = [
+    { x: COURSE_LEFT + 14, y: COURSE_TOP + 14, angle: -Math.PI / 4 },
+    { x: COURSE_RIGHT - 14, y: COURSE_TOP + 14, angle: Math.PI / 4 },
+    { x: COURSE_LEFT + 14, y: COURSE_BOTTOM - 14, angle: Math.PI / 4 },
+    { x: COURSE_RIGHT - 14, y: COURSE_BOTTOM - 14, angle: -Math.PI / 4 },
+  ];
+  for (const c of corners) {
     ctx.save();
-    ctx.globalAlpha = 0.16;
-    ctx.drawImage(bgImg, 0, 0, w, h);
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.angle);
+    drawRoundedRectPath(ctx, -34, -8, 68, 16, 6);
+    ctx.fill();
     ctx.restore();
   }
 
-  const outerX = GREEN_LEFT - 18;
-  const outerY = GREEN_TOP - 18;
-  const outerW = GREEN_RIGHT - GREEN_LEFT + 36;
-  const outerH = GREEN_BOTTOM - GREEN_TOP + 36;
-  const greenW = GREEN_RIGHT - GREEN_LEFT;
-  const greenH = GREEN_BOTTOM - GREEN_TOP;
-
-  ctx.save();
-
-  // Outer cushioned rail cabinet shadow & wood/emerald frame
-  drawRoundedRectPath(ctx, outerX, outerY, outerW, outerH, 42);
-  const railGrad = ctx.createLinearGradient(0, outerY, 0, outerY + outerH);
-  railGrad.addColorStop(0, skin.themeBgTop);
-  railGrad.addColorStop(1, skin.themeBgBottom);
-  ctx.fillStyle = railGrad;
+  // Tee pad marking
+  drawRoundedRectPath(ctx, 325, 742, 100, 36, 12);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
   ctx.fill();
-  ctx.lineWidth = 6;
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.32)";
+  ctx.stroke();
+
+  // Sand bunker hazard zone
+  const sand = state.sandZone;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(sand.x, sand.y, sand.radius + 5, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(120, 53, 15, 0.35)";
+  ctx.fill();
+  const sandGrad = ctx.createRadialGradient(
+    sand.x - 12,
+    sand.y - 12,
+    6,
+    sand.x,
+    sand.y,
+    sand.radius,
+  );
+  sandGrad.addColorStop(0, "#FEF3C7");
+  sandGrad.addColorStop(0.65, "#F59E0B");
+  sandGrad.addColorStop(1, "#B45309");
+  ctx.beginPath();
+  ctx.arc(sand.x, sand.y, sand.radius, 0, Math.PI * 2);
+  ctx.fillStyle = sandGrad;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(254, 243, 199, 0.75)";
+  ctx.stroke();
+  ctx.fillStyle = "rgba(120, 53, 15, 0.25)";
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i * Math.PI) / 3 + 0.4;
+    ctx.beginPath();
+    ctx.arc(
+      sand.x + Math.cos(a) * (sand.radius * 0.52),
+      sand.y + Math.sin(a) * (sand.radius * 0.45),
+      3,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+  }
+  ctx.restore();
+
+  ctx.restore(); // end turf clip
+
+  // Inner rail stroke
+  drawRoundedRectPath(ctx, COURSE_LEFT, COURSE_TOP, courseW, courseH, 34);
+  ctx.lineWidth = 5;
   ctx.strokeStyle = skin.accentColor;
   ctx.stroke();
 
-  // Clip inner putting green for mowed turf stripes
+  // Angled deflector wall
+  const wall = state.angledWall;
   ctx.save();
-  drawRoundedRectPath(ctx, GREEN_LEFT, GREEN_TOP, greenW, greenH, 28);
-  ctx.clip();
-
-  const turfGrad = ctx.createLinearGradient(0, GREEN_TOP, 0, GREEN_BOTTOM);
-  turfGrad.addColorStop(0, skin.themePrimary);
-  turfGrad.addColorStop(0.55, skin.themeBgTop);
-  turfGrad.addColorStop(1, skin.themeBgBottom);
-  ctx.fillStyle = turfGrad;
-  ctx.fillRect(GREEN_LEFT, GREEN_TOP, greenW, greenH);
-
-  // Mown horizontal grass stripes
-  const stripeH = 54;
-  for (let y = GREEN_TOP; y < GREEN_BOTTOM; y += stripeH) {
-    const idx = Math.floor((y - GREEN_TOP) / stripeH);
-    ctx.fillStyle =
-      idx % 2 === 0
-        ? "rgba(255, 255, 255, 0.08)"
-        : "rgba(0, 0, 0, 0.09)";
-    ctx.fillRect(GREEN_LEFT, y, greenW, stripeH);
-  }
-
-  // Subtle green apron contour rings around cup & tee
-  ctx.beginPath();
-  ctx.arc(s.holeX, s.holeY, 96, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
-  ctx.fill();
-
-  // Inner cushion bevel glow
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
-  ctx.lineWidth = 10;
+  ctx.translate(wall.x, wall.y);
+  ctx.rotate(wall.angle);
   drawRoundedRectPath(
     ctx,
-    GREEN_LEFT + 2,
-    GREEN_TOP + 2,
-    greenW - 4,
-    greenH - 4,
-    26,
+    -wall.width / 2 + 3,
+    -wall.height / 2 + 5,
+    wall.width,
+    wall.height,
+    8,
   );
+  ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+  ctx.fill();
+  drawRoundedRectPath(
+    ctx,
+    -wall.width / 2,
+    -wall.height / 2,
+    wall.width,
+    wall.height,
+    8,
+  );
+  const wallGrad = ctx.createLinearGradient(0, -wall.height / 2, 0, wall.height / 2);
+  wallGrad.addColorStop(0, "#FEF08A");
+  wallGrad.addColorStop(0.5, skin.accentColor);
+  wallGrad.addColorStop(1, "#B45309");
+  ctx.fillStyle = wallGrad;
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "#FFFFFF";
   ctx.stroke();
   ctx.restore();
 
-  // Crisp inner rail edge
-  drawRoundedRectPath(ctx, GREEN_LEFT, GREEN_TOP, greenW, greenH, 28);
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = "rgba(254, 240, 138, 0.42)";
-  ctx.stroke();
-
-  // Tee mat & brass tee markers
-  drawRoundedRectPath(ctx, TEE_X - 78, TEE_Y - 22, 156, 44, 14);
-  ctx.fillStyle = "rgba(5, 46, 22, 0.56)";
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(250, 204, 21, 0.42)";
-  ctx.stroke();
-
-  ctx.fillStyle = skin.accentColor;
+  // Center circular bumper
+  ctx.save();
   ctx.beginPath();
-  ctx.arc(TEE_X - 56, TEE_Y, 6, 0, Math.PI * 2);
-  ctx.arc(TEE_X + 56, TEE_Y, 6, 0, Math.PI * 2);
+  ctx.arc(state.bumperX + 4, state.bumperY + 6, BUMPER_RADIUS, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
   ctx.fill();
-
-  // Cup glow aura
-  const pulse = 0.5 + 0.5 * Math.sin(clockSec * 5.2);
-  ctx.beginPath();
-  ctx.arc(s.holeX, s.holeY, CUP_RADIUS + 10 + pulse * 5, 0, Math.PI * 2);
-  ctx.strokeStyle = skin.accentColor;
-  ctx.globalAlpha = 0.25 + pulse * 0.25;
-  ctx.lineWidth = 4;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-
-  // Recessed cup hole
-  const cupGrad = ctx.createRadialGradient(
-    s.holeX + 4,
-    s.holeY + 4,
+  const bumpGrad = ctx.createRadialGradient(
+    state.bumperX - 8,
+    state.bumperY - 8,
     4,
-    s.holeX,
-    s.holeY,
-    CUP_RADIUS,
+    state.bumperX,
+    state.bumperY,
+    BUMPER_RADIUS,
   );
-  cupGrad.addColorStop(0, "#020617");
-  cupGrad.addColorStop(0.75, "#052E16");
-  cupGrad.addColorStop(1, "#1E293B");
+  bumpGrad.addColorStop(0, "#FEF08A");
+  bumpGrad.addColorStop(0.55, "#EA580C");
+  bumpGrad.addColorStop(1, "#9A3412");
   ctx.beginPath();
-  ctx.arc(s.holeX, s.holeY, CUP_RADIUS, 0, Math.PI * 2);
-  ctx.fillStyle = cupGrad;
+  ctx.arc(state.bumperX, state.bumperY, BUMPER_RADIUS, 0, Math.PI * 2);
+  ctx.fillStyle = bumpGrad;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#FEF9C3";
+  ctx.stroke();
+  ctx.restore();
+
+  // Hole cup & flag
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(state.holeX, state.holeY, HOLE_RADIUS + 5, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(state.holeX, state.holeY, HOLE_RADIUS, 0, Math.PI * 2);
+  ctx.fillStyle = "#022C22";
   ctx.fill();
   ctx.lineWidth = 4;
   ctx.strokeStyle = "#F8FAFC";
   ctx.stroke();
 
-  // Angled bank deflector wedges (combo >= 2)
-  for (const def of s.deflectors) {
-    const flash = def.hitFlashSec > 0 ? Math.min(1, def.hitFlashSec / 0.28) : 0;
+  const waveOffset = Math.sin(state.elapsedSec * 5) * 4;
+  ctx.fillStyle = "#F8FAFC";
+  ctx.fillRect(state.holeX - 2, state.holeY - 94, 4, 94);
+  ctx.fillStyle = "#EF4444";
+  ctx.beginPath();
+  ctx.moveTo(state.holeX + 2, state.holeY - 94);
+  ctx.lineTo(state.holeX + 54, state.holeY - 76 + waveOffset);
+  ctx.lineTo(state.holeX + 2, state.holeY - 56);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Aiming guide line
+  if (!state.moving && state.phase === "playing") {
+    const guideTargetX = state.aiming ? state.aimX : state.holeX;
+    const guideTargetY = state.aiming ? state.aimY : state.holeY;
     ctx.save();
-    ctx.translate(def.x, def.y);
-    ctx.rotate(def.angle);
-    if (flash > 0) {
+    ctx.strokeStyle = state.aiming
+      ? skin.accentColor
+      : "rgba(254, 240, 138, 0.52)";
+    ctx.lineWidth = state.aiming ? 4.5 : 3.5;
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath();
+    ctx.moveTo(state.ballX, state.ballY);
+    ctx.lineTo(guideTargetX, guideTargetY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (state.aiming) {
+      drawRoundedRectPath(ctx, 215, 864, 320, 16, 8);
+      ctx.fillStyle = "rgba(5, 46, 22, 0.85)";
+      ctx.fill();
       drawRoundedRectPath(
         ctx,
-        -def.width / 2 - 6,
-        -def.height / 2 - 6,
-        def.width + 12,
-        def.height + 12,
-        14,
+        218,
+        867,
+        Math.max(12, 314 * state.aimPower),
+        10,
+        5,
       );
-      ctx.fillStyle = skin.accentColor;
-      ctx.globalAlpha = 0.48 * flash;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
-    drawRoundedRectPath(
-      ctx,
-      -def.width / 2,
-      -def.height / 2,
-      def.width,
-      def.height,
-      10,
-    );
-    ctx.fillStyle = flash > 0 ? "#FEF08A" : "#0F172A";
-    ctx.fill();
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = skin.accentColor;
-    ctx.stroke();
-
-    // Inner metallic stripe
-    drawRoundedRectPath(
-      ctx,
-      -def.width / 2 + 8,
-      -3,
-      def.width - 16,
-      6,
-      3,
-    );
-    ctx.fillStyle = skin.themePrimary;
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Metallic cylindrical elastic bumpers with hit glow flash
-  for (const b of s.bumpers) {
-    const flash = b.hitFlashSec > 0 ? Math.min(1, b.hitFlashSec / 0.28) : 0;
-    ctx.save();
-    if (flash > 0) {
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.radius + 12 * flash + 4, 0, Math.PI * 2);
-      ctx.fillStyle = skin.accentColor;
-      ctx.globalAlpha = 0.42 * flash;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
-
-    // Contact shadow
-    ctx.beginPath();
-    ctx.arc(b.x + 4, b.y + 6, b.radius, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(2, 24, 12, 0.42)";
-    ctx.fill();
-
-    // Outer metallic ring
-    const bGrad = ctx.createRadialGradient(
-      b.x - b.radius * 0.3,
-      b.y - b.radius * 0.3,
-      4,
-      b.x,
-      b.y,
-      b.radius,
-    );
-    bGrad.addColorStop(0, flash > 0 ? "#FEF9C3" : "#FDE68A");
-    bGrad.addColorStop(0.55, flash > 0 ? skin.accentColor : "#D97706");
-    bGrad.addColorStop(1, "#78350F");
-    ctx.beginPath();
-    ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
-    ctx.fillStyle = bGrad;
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = flash > 0 ? "#FFFFFF" : skin.accentColor;
-    ctx.stroke();
-
-    // Inner hub cap
-    ctx.beginPath();
-    ctx.arc(b.x, b.y, b.radius * 0.44, 0, Math.PI * 2);
-    ctx.fillStyle = skin.themeBgBottom;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Sinking ball ghost animation in old cup
-  if (s.sinkEffect) {
-    const t = Math.min(1, s.sinkEffect.ageSec / s.sinkEffect.maxAgeSec);
-    const shrinkR = Math.max(4, BALL_RADIUS * (1 - t * 0.72));
-    drawGolfBall(
-      ctx,
-      s.sinkEffect.x,
-      s.sinkEffect.y + t * 5,
-      shrinkR,
-      t * 6,
-      1 - t,
-    );
-  }
-
-  // Ball trail when moving
-  if (s.ballTrail.length > 1) {
-    for (let i = 0; i < s.ballTrail.length; i += 1) {
-      const pt = s.ballTrail[i]!;
-      const ratio = (i + 1) / s.ballTrail.length;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, BALL_RADIUS * 0.62 * ratio, 0, Math.PI * 2);
-      ctx.fillStyle = skin.accentColor;
-      ctx.globalAlpha = ratio * 0.28;
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  // Aim trajectory & power gauge
-  if (!s.moving) {
-    if (s.aim) {
-      // Dotted reflection preview trajectory
-      const previewPts = computeAimPreviewPoints(s.ballX, s.ballY, s.aim);
-      for (let i = 0; i < previewPts.length; i += 1) {
-        const pt = previewPts[i]!;
-        const frac = i / Math.max(1, previewPts.length);
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 6.5 - frac * 3, 0, Math.PI * 2);
-        ctx.fillStyle = skin.accentColor;
-        ctx.globalAlpha = 0.9 - frac * 0.55;
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      // Slingshot pullback band behind ball
-      const pullDist = 26 + s.aim.power * 86;
-      const tailX = s.ballX - s.aim.dirX * pullDist;
-      const tailY = s.ballY - s.aim.dirY * pullDist;
-      ctx.beginPath();
-      ctx.moveTo(s.ballX, s.ballY);
-      ctx.lineTo(tailX, tailY);
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = skin.accentColor;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(tailX, tailY, 9, 0, Math.PI * 2);
-      ctx.fillStyle = "#FFFFFF";
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = skin.accentColor;
-      ctx.stroke();
-
-      // Power gauge bar under tee
-      const barW = 240;
-      const barH = 16;
-      const barX = TEE_X - barW / 2;
-      const barY = GREEN_BOTTOM - 34;
-      drawRoundedRectPath(ctx, barX, barY, barW, barH, 8);
-      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.32)";
-      ctx.stroke();
-
-      const fillW = Math.max(14, (barW - 4) * s.aim.power);
-      drawRoundedRectPath(ctx, barX + 2, barY + 2, fillW, barH - 4, 6);
-      const pGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
+      const pGrad = ctx.createLinearGradient(218, 0, 532, 0);
       pGrad.addColorStop(0, skin.themePrimary);
-      pGrad.addColorStop(0.6, skin.accentColor);
-      pGrad.addColorStop(1, "#F97316");
+      pGrad.addColorStop(1, skin.accentColor);
       ctx.fillStyle = pGrad;
       ctx.fill();
-    } else {
-      // Subtle ready aim hint line toward hole
-      ctx.save();
-      ctx.strokeStyle = "rgba(254, 240, 138, 0.45)";
-      ctx.lineWidth = 3.5;
-      ctx.setLineDash([10, 12]);
-      ctx.beginPath();
-      ctx.moveTo(s.ballX, s.ballY);
-      ctx.lineTo(s.holeX, s.holeY);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
     }
+    ctx.restore();
   }
 
-  // Active golf ball
-  drawGolfBall(ctx, s.ballX, s.ballY, BALL_RADIUS, s.ballAngle);
-
-  // Flagstick & animated pennant drawn over cup/ball for depth
-  const wave = Math.sin(clockSec * 6.5) * 6;
-  ctx.fillStyle = "#F8FAFC";
-  ctx.fillRect(s.holeX - 2.5, s.holeY - 102, 5, 100);
-  ctx.beginPath();
-  ctx.arc(s.holeX, s.holeY - 104, 5.5, 0, Math.PI * 2);
-  ctx.fillStyle = skin.accentColor;
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(s.holeX + 2.5, s.holeY - 100);
-  ctx.quadraticCurveTo(
-    s.holeX + 34,
-    s.holeY - 92 + wave,
-    s.holeX + 60,
-    s.holeY - 78 + wave * 0.7,
-  );
-  ctx.lineTo(s.holeX + 2.5, s.holeY - 58);
-  ctx.closePath();
-  ctx.fillStyle = "#EF4444";
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = skin.accentColor;
-  ctx.stroke();
-
-  // Confetti & bumper spark particles
-  particles?.render(ctx);
-
-  // Floating score popups
-  for (const p of s.popups) {
-    const t = p.ageSec / p.maxAgeSec;
+  // Impact rings
+  for (const ring of state.rings) {
+    const t = 1 - ring.timer / ring.maxTimer;
     ctx.save();
     ctx.globalAlpha = Math.max(0, 1 - t);
-    drawRoundedRectPath(ctx, p.x - 84, p.y - 19, 168, 36, 18);
-    ctx.fillStyle = "rgba(5, 46, 22, 0.86)";
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = skin.accentColor;
+    ctx.beginPath();
+    ctx.arc(ring.x, ring.y, 20 + t * 38, 0, Math.PI * 2);
+    ctx.lineWidth = 4.5 * (1 - t) + 1;
+    ctx.strokeStyle = ring.color;
     ctx.stroke();
-    ctx.font = "900 21px 'PingFang SC', 'Microsoft YaHei', sans-serif";
-    ctx.fillStyle = p.color;
+    ctx.restore();
+  }
+
+  // Golf ball with dimple rotation
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(state.ballX + 4, state.ballY + 5, BALL_RADIUS, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
+  ctx.fill();
+
+  const ballGrad = ctx.createRadialGradient(
+    state.ballX - 5,
+    state.ballY - 6,
+    2,
+    state.ballX,
+    state.ballY,
+    BALL_RADIUS,
+  );
+  ballGrad.addColorStop(0, "#FFFFFF");
+  ballGrad.addColorStop(0.72, "#F1F5F9");
+  ballGrad.addColorStop(1, "#94A3B8");
+  ctx.beginPath();
+  ctx.arc(state.ballX, state.ballY, BALL_RADIUS, 0, Math.PI * 2);
+  ctx.fillStyle = ballGrad;
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = state.inSand ? "#F59E0B" : "#CBD5E1";
+  ctx.stroke();
+
+  ctx.translate(state.ballX, state.ballY);
+  ctx.rotate(state.ballAngle);
+  ctx.fillStyle = "rgba(148, 163, 184, 0.55)";
+  const dimples: readonly [number, number][] = [
+    [-6, -4],
+    [5, -6],
+    [7, 4],
+    [-4, 7],
+    [0, 0],
+  ];
+  for (const [dx, dy] of dimples) {
+    ctx.beginPath();
+    ctx.arc(dx, dy, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Particles
+  particles?.render(ctx);
+
+  // Popups
+  for (const p of state.popups) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.timer / (p.maxTimer * 0.45)));
+    ctx.font = "900 26px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
+    ctx.strokeStyle = "rgba(2, 44, 34, 0.85)";
+    ctx.lineWidth = 5;
+    ctx.strokeText(p.text, p.x, p.y);
+    ctx.fillStyle = p.color;
     ctx.fillText(p.text, p.x, p.y);
     ctx.restore();
   }
 
-  // Celebratory hole-in-one / bank-shot banner
-  if (s.bannerTimer > 0 && s.bannerText) {
-    const bannerAlpha = Math.min(1, s.bannerTimer * 2.5);
-    ctx.save();
-    ctx.globalAlpha = bannerAlpha;
-    drawRoundedRectPath(ctx, 205, 368, 340, 70, 24);
-    ctx.fillStyle = "rgba(5, 46, 22, 0.9)";
+  // Banner
+  if (state.bannerTimer > 0 && state.bannerText) {
+    drawRoundedRectPath(ctx, 205, 388, 340, 68, 22);
+    ctx.fillStyle = "rgba(5, 46, 22, 0.88)";
     ctx.fill();
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.5;
     ctx.strokeStyle = skin.accentColor;
     ctx.stroke();
     ctx.fillStyle = skin.accentColor;
-    ctx.font = "900 30px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+    ctx.font = "900 30px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(s.bannerText, 375, 403);
-    ctx.restore();
+    ctx.fillText(state.bannerText, 375, 423);
   }
 
   ctx.restore();

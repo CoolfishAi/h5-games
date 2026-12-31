@@ -24,7 +24,7 @@ import {
   type PenaltyKickStatus,
 } from "./simulation.js";
 
-const IGNORED_INPUT_TAGS: ReadonlySet<string> = new Set([
+const BLOCKED_INPUT_TAGS: ReadonlySet<string> = new Set([
   "INPUT",
   "TEXTAREA",
   "SELECT",
@@ -49,7 +49,7 @@ export function shouldAcceptPenaltyInput(
     const rawTag = Reflect.get(target, "tagName");
     if (
       typeof rawTag === "string" &&
-      IGNORED_INPUT_TAGS.has(rawTag.toUpperCase())
+      BLOCKED_INPUT_TAGS.has(rawTag.toUpperCase())
     ) {
       return false;
     }
@@ -77,10 +77,10 @@ export function shouldAcceptPenaltyInput(
 function collectPenaltyImages(
   skin: PenaltyKickSkinConfig,
 ): Record<string, string> {
-  return {
-    ballImage: skin.ballImage,
-    keeperImage: skin.keeperImage,
-  };
+  const out: Record<string, string> = {};
+  if (skin.ballImage) out.ballImage = skin.ballImage;
+  if (skin.keeperImage) out.keeperImage = skin.keeperImage;
+  return out;
 }
 
 export const penaltyKickModule: GameModule = {
@@ -96,7 +96,7 @@ export const penaltyKickModule: GameModule = {
     }
 
     const audio = new AudioController({ muted: context.muted });
-    const particles = new ParticleSystem({ maxParticles: 180 });
+    const particles = new ParticleSystem({ maxParticles: 160 });
 
     const durationSec = context.snapshot.rules.gameDurationSec ?? 25;
     const parsedParams = penaltyKickEngineParamsSchema.safeParse(
@@ -124,8 +124,8 @@ export const penaltyKickModule: GameModule = {
     let paused = false;
     let destroyed = false;
     let lastProgressEmitSec = -1;
+    let pointerDownId: number | null = null;
     let swipeStart: { readonly x: number; readonly y: number } | null = null;
-    let activePointerId: number | null = null;
 
     const renderFrame = (): void => {
       if (!stage.ctx || destroyed) return;
@@ -146,77 +146,24 @@ export const penaltyKickModule: GameModule = {
       },
     });
 
-    const syncSkinSprites = (targetSkin: PenaltyKickSkinConfig): void => {
-      void spriteBank.sync(collectPenaltyImages(targetSkin));
-    };
-
-    const spawnKickPuff = (): void => {
-      const snap = sim.getSnapshot();
-      particles.burst({
-        x: snap.logicalWidth * 0.5,
-        y: 822,
-        count: 8,
-        colors: [skin.themePrimary, skin.accentColor, "#FFFFFF"],
-        speedMin: 70,
-        speedMax: 190,
-        angleMin: -Math.PI * 0.82,
-        angleMax: -Math.PI * 0.18,
-        sizeMin: 4,
-        sizeMax: 8,
-        lifeMin: 0.18,
-        lifeMax: 0.36,
-        gravity: 260,
-        drag: 0.94,
-        shapes: ["circle", "rect"],
-      });
-    };
-
     const handleSimEvents = (events: readonly PenaltyKickEvent[]): void => {
       for (const ev of events) {
         if (destroyed) return;
         if (ev.kind === "goal") {
-          if (ev.corner) {
-            particles.burst({
-              x: ev.x,
-              y: ev.y,
-              count: ev.hatTrickBonus ? 38 : 28,
-              colors: [
-                skin.accentColor,
-                "#FDE047",
-                skin.goalAccent,
-                "#38BDF8",
-                "#F43F5E",
-                "#FFFFFF",
-              ],
-              speedMin: 120,
-              speedMax: 400,
-              sizeMin: 5,
-              sizeMax: 13,
-              lifeMin: 0.4,
-              lifeMax: 0.92,
-              gravity: 460,
-              drag: 0.95,
-              shapes: ["star", "rect", "circle"],
-            });
-            audio.play("win");
-          } else {
-            particles.burst({
-              x: ev.x,
-              y: ev.y,
-              count: 20,
-              colors: [skin.goalAccent, skin.accentColor, "#4ADE80", "#FFFFFF"],
-              speedMin: 100,
-              speedMax: 320,
-              sizeMin: 5,
-              sizeMax: 11,
-              lifeMin: 0.35,
-              lifeMax: 0.78,
-              gravity: 420,
-              drag: 0.95,
-              shapes: ["rect", "circle", "star"],
-            });
-            audio.play("catch");
-          }
+          audio.play(ev.corner || ev.offWoodwork ? "win" : "catch");
+          particles.burst({
+            x: ev.x,
+            y: ev.y,
+            count: ev.corner ? 24 : 16,
+            colors: ev.corner
+              ? [skin.accentColor, skin.goalAccent, "#FFFFFF"]
+              : [skin.themePrimary, skin.accentColor, "#FFFFFF"],
+            speedMin: 100,
+            speedMax: ev.corner ? 320 : 240,
+            gravity: 400,
+            drag: 0.95,
+            shapes: ev.corner ? ["star", "circle"] : ["circle", "rect"],
+          });
           context.emit({
             kind: "score",
             score: ev.score,
@@ -224,22 +171,37 @@ export const penaltyKickModule: GameModule = {
             combo: ev.combo,
           });
         } else if (ev.kind === "saved") {
+          audio.play("lose");
+          particles.burst({
+            x: ev.x,
+            y: ev.y,
+            count: 14,
+            colors: ["#94A3B8", "#FCA5A5", "#FFFFFF"],
+            speedMin: 80,
+            speedMax: 230,
+            gravity: 440,
+            drag: 0.94,
+            shapes: ["circle", "rect"],
+          });
+          context.emit({
+            kind: "score",
+            score: ev.score,
+            delta: 0,
+            combo: 0,
+          });
+        } else if (ev.kind === "post") {
+          audio.play("lose");
           particles.burst({
             x: ev.x,
             y: ev.y,
             count: 16,
-            colors: ["#E2E8F0", "#94A3B8", "#F87171", "#FFFFFF"],
+            colors: ["#FDBA74", skin.accentColor, "#FFFFFF"],
             speedMin: 90,
-            speedMax: 280,
-            sizeMin: 4,
-            sizeMax: 10,
-            lifeMin: 0.28,
-            lifeMax: 0.62,
-            gravity: 340,
-            drag: 0.93,
-            shapes: ["circle", "rect"],
+            speedMax: 260,
+            gravity: 460,
+            drag: 0.94,
+            shapes: ["star", "rect"],
           });
-          audio.play("lose");
           context.emit({
             kind: "score",
             score: ev.score,
@@ -271,70 +233,51 @@ export const penaltyKickModule: GameModule = {
       fit: "contain",
       ariaLabel: penaltyKickManifest.name,
       onResize: () => {
-        if (!destroyed) renderFrame();
+        renderFrame();
       },
       onPointerDown: (pt, event) => {
-        if (
-          destroyed ||
-          !shouldAcceptPenaltyInput(
-            sim.getSnapshot().status,
-            paused,
-            event.target,
-          )
-        ) {
-          return;
-        }
+        if (destroyed) return;
+        if (!shouldAcceptPenaltyInput(sim.getSnapshot().status, paused)) return;
         void audio.unlock();
+        pointerDownId = event.pointerId;
         swipeStart = pt;
-        activePointerId =
-          typeof event.pointerId === "number" ? event.pointerId : null;
-        if (activePointerId !== null) {
-          try {
-            stage.canvas.setPointerCapture?.(activePointerId);
-          } catch {
-            // Ignore synthetic PointerEvents without active capture pointerId
-          }
+        try {
+          stage.canvas.setPointerCapture?.(event.pointerId);
+        } catch {
+          // Ignore synthetic PointerEvents without active capture pointerId
         }
       },
       onPointerUp: (pt, event) => {
-        if (activePointerId !== null && event.pointerId !== activePointerId) {
-          return;
-        }
-        if (!swipeStart) return;
+        if (destroyed || !swipeStart) return;
+        if (pointerDownId !== null && event.pointerId !== pointerDownId) return;
         const start = swipeStart;
         swipeStart = null;
-        activePointerId = null;
-        if (
-          destroyed ||
-          !shouldAcceptPenaltyInput(sim.getSnapshot().status, paused)
-        ) {
-          return;
-        }
+        pointerDownId = null;
+        if (!shouldAcceptPenaltyInput(sim.getSnapshot().status, paused)) return;
+        const dx = pt.x - start.x;
         const dy = pt.y - start.y;
         if (dy < -36) {
-          // Flick up shoots in flick direction
-          const aimX = 375 + (pt.x - start.x) * 1.45;
-          if (sim.shoot(aimX, 298)) {
-            audio.play("tick");
-            spawnKickPuff();
-          }
+          // Flick up shoots in flick direction with swipe-derived power & curl
+          const aimX = 375 + dx * 1.45;
+          const power = Math.min(1.25, Math.max(0.85, Math.abs(dy) / 180));
+          const spin = Math.min(0.85, Math.max(-0.85, dx / 220));
+          if (sim.shoot(aimX, 298, { power, spin })) audio.play("tick");
         } else {
-          // Direct tap shoots toward tapped horizontal lane
+          // Direct tap shoots toward tapped goal zone
           if (sim.shoot(pt.x, pt.y <= 470 ? pt.y : 310)) {
             audio.play("tick");
-            spawnKickPuff();
           }
         }
       },
       onPointerCancel: (_pt, event) => {
-        if (activePointerId === null || event.pointerId === activePointerId) {
+        if (pointerDownId === null || event.pointerId === pointerDownId) {
           swipeStart = null;
-          activePointerId = null;
+          pointerDownId = null;
         }
       },
       onKeyDown: (event) => {
+        if (destroyed) return;
         if (
-          destroyed ||
           !shouldAcceptPenaltyInput(
             sim.getSnapshot().status,
             paused,
@@ -346,32 +289,23 @@ export const penaltyKickModule: GameModule = {
         if (event.code === "KeyA" || event.code === "ArrowLeft") {
           event.preventDefault();
           void audio.unlock();
-          if (sim.shootLane("left")) {
-            audio.play("tick");
-            spawnKickPuff();
-          }
+          if (sim.shootLane("left")) audio.play("tick");
         } else if (event.code === "KeyD" || event.code === "ArrowRight") {
           event.preventDefault();
           void audio.unlock();
-          if (sim.shootLane("right")) {
-            audio.play("tick");
-            spawnKickPuff();
-          }
+          if (sim.shootLane("right")) audio.play("tick");
         } else if (event.code === "KeyS" || event.code === "Space") {
           event.preventDefault();
           void audio.unlock();
-          if (sim.shootLane("center")) {
-            audio.play("tick");
-            spawnKickPuff();
-          }
+          if (sim.shootLane("center")) audio.play("tick");
         }
       },
     });
-    stage.canvas.style.position = "absolute";
-    stage.canvas.style.inset = "0";
+    stage.canvas.style.cursor = "pointer";
 
     const loop = new FixedTimestepLoop({
       update: (dt) => {
+        if (destroyed || paused) return;
         particles.update(dt);
         const events = sim.step(dt * 1000);
         handleSimEvents(events);
@@ -394,18 +328,13 @@ export const penaltyKickModule: GameModule = {
       },
       render: () => {
         renderFrame();
-        const status = sim.getSnapshot().status;
-        if (
-          status === "idle" ||
-          status === "paused" ||
-          (status === "finished" && particles.getActiveCount() === 0)
-        ) {
+        if (sim.getSnapshot().status !== "running") {
           loop.pause();
         }
       },
     });
 
-    syncSkinSprites(skin);
+    void spriteBank.sync(collectPenaltyImages(skin));
     renderFrame();
 
     return {
@@ -413,7 +342,7 @@ export const penaltyKickModule: GameModule = {
         if (destroyed) return;
         paused = false;
         swipeStart = null;
-        activePointerId = null;
+        pointerDownId = null;
         lastProgressEmitSec = -1;
         particles.clear();
         void audio.unlock();
@@ -429,9 +358,10 @@ export const penaltyKickModule: GameModule = {
         renderFrame();
       },
       pause(): void {
+        if (destroyed) return;
         paused = true;
         swipeStart = null;
-        activePointerId = null;
+        pointerDownId = null;
         sim.pause();
         loop.pause();
       },
@@ -445,7 +375,7 @@ export const penaltyKickModule: GameModule = {
         if (destroyed) return;
         paused = false;
         swipeStart = null;
-        activePointerId = null;
+        pointerDownId = null;
         lastProgressEmitSec = -1;
         particles.clear();
         sim.reset();
@@ -453,12 +383,13 @@ export const penaltyKickModule: GameModule = {
         renderFrame();
       },
       setMuted(muted: boolean): void {
+        if (destroyed) return;
         audio.setMuted(muted);
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
         if (destroyed) return;
         skin = resolvePenaltyKickSkin(nextSkin);
-        syncSkinSprites(skin);
+        void spriteBank.sync(collectPenaltyImages(skin));
         renderFrame();
       },
       dispatch(_command: ShellCommand): void {
@@ -468,10 +399,11 @@ export const penaltyKickModule: GameModule = {
         if (destroyed) return;
         destroyed = true;
         swipeStart = null;
-        activePointerId = null;
+        pointerDownId = null;
         loop.destroy();
         particles.clear();
         spriteBank.dispose();
+        sim.destroy();
         stage.destroy();
         void audio.dispose();
       },
@@ -489,8 +421,10 @@ export {
   type PenaltyKickSkinConfig,
 } from "./manifest.js";
 export {
+  renderPenaltyKickCanvas,
   resolvePenaltyBackdropMode,
   type PenaltyBackdropMode,
+  type PenaltyKickRenderArgs,
 } from "./renderer.js";
 export {
   DEFAULT_GOAL_BOUNDS,
@@ -504,6 +438,7 @@ export {
   type PenaltyKickSnapshot,
   type PenaltyKickStatus,
   type PenaltyPopup,
-  type PenaltySpark,
+  type PenaltyShotOptions,
   type ShotLane,
+  type WoodworkPart,
 } from "./simulation.js";

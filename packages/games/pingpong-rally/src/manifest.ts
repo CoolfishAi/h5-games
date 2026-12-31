@@ -43,6 +43,7 @@ export const pingpongRallyManifest: GameEngineManifest = {
   name: "极速乒乓对决",
   version: "1.0.0",
   mode: "score",
+  tier: "heavy",
   logicalWidth: 750,
   logicalHeight: 900,
   description: "滑动球拍对拉回球，触发金色扣杀连击满 60 分抽奖",

@@ -40,6 +40,7 @@ export const bubbleShooterManifest: GameEngineManifest = {
   name: "泡泡龙消消",
   version: "1.0.0",
   mode: "score",
+  tier: "heavy",
   logicalWidth: 750,
   logicalHeight: 900,
   description: "瞄准发射同色泡泡，3连爆破触发连击满 60 分抽奖",

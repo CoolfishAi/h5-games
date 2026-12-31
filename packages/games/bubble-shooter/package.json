@@ -21,8 +21,9 @@
     "build": "tsc --noEmit"
   },
   "dependencies": {
+    "@h5-games/canvas-kit": "workspace:*",
     "@h5-games/contract": "workspace:*",
-    "@h5-games/canvas-kit": "workspace:*"
+    "@h5-games/physics-2d": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.8.2",

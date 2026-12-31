@@ -1,9 +1,9 @@
 import {
-  AssetLoader,
   AudioController,
   FixedTimestepLoop,
-  ViewportScaler,
-  type AssetImageLike,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
 } from "@h5-games/canvas-kit";
 import type {
   GameModule,
@@ -27,6 +27,14 @@ import {
   type BrickBreakerStatus,
 } from "./simulation.js";
 
+const BLOCKED_INPUT_TAGS: ReadonlySet<string> = new Set([
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "BUTTON",
+  "A",
+]);
+
 export function shouldAssignBrickBreakerRelativePosition(
   computedPosition: string | undefined,
 ): boolean {
@@ -40,10 +48,29 @@ export function shouldAcceptBrickBreakerInput(
 ): boolean {
   if (status !== "running" || paused) return false;
   if (target && typeof target === "object") {
-    const el = target as { tagName?: string; isContentEditable?: boolean };
-    if (el.isContentEditable) return false;
-    const tag = (el.tagName ?? "").toUpperCase();
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+    if (Reflect.get(target, "isContentEditable") === true) return false;
+    const rawTag = Reflect.get(target, "tagName");
+    if (
+      typeof rawTag === "string" &&
+      BLOCKED_INPUT_TAGS.has(rawTag.toUpperCase())
+    ) {
+      return false;
+    }
+    const getAttr = Reflect.get(target, "getAttribute");
+    if (
+      typeof getAttr === "function" &&
+      String(getAttr.call(target, "role") ?? "").toLowerCase() === "button"
+    ) {
+      return false;
+    }
+    const closest = Reflect.get(target, "closest");
+    if (
+      typeof closest === "function" &&
+      closest.call(
+        target,
+        "button,a,[role='button'],input,textarea,select,[contenteditable]",
+      )
+    ) {
       return false;
     }
   }
@@ -70,27 +97,8 @@ export const brickBreakerModule: GameModule = {
       context.container.style.position = "relative";
     }
 
-    const canvas = doc.createElement("canvas");
-    canvas.style.position = "absolute";
-    canvas.style.inset = "0";
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    canvas.style.touchAction = "none";
-    canvas.style.userSelect = "none";
-    canvas.setAttribute("aria-label", brickBreakerManifest.name);
-
-    context.container.textContent = "";
-    context.container.appendChild(canvas);
-
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({
-      logicalWidth: brickBreakerManifest.logicalWidth,
-      logicalHeight: brickBreakerManifest.logicalHeight,
-      fit: "contain",
-    });
     const audio = new AudioController({ muted: context.muted });
-    const assetLoader = new AssetLoader({ timeoutMs: 4000 });
+    const particles = new ParticleSystem({ maxParticles: 160 });
 
     const durationSec = context.snapshot.rules.gameDurationSec ?? 30;
     const parsedParams = brickBreakerEngineParamsSchema.safeParse(
@@ -113,70 +121,122 @@ export const brickBreakerModule: GameModule = {
     let skin: BrickBreakerSkinConfig = resolveBrickBreakerSkin(
       context.snapshot.skin,
     );
-    let loadedImages: ReadonlyMap<string, AssetImageLike> = new Map();
-    let loadSeq = 0;
     let paused = false;
     let destroyed = false;
-    let dragging = false;
+    let pointerDownId: number | null = null;
     let leftHeld = false;
     let rightHeld = false;
     let lastProgressEmitSec = -1;
-    let lastMeasuredWidth = 0;
-    let lastMeasuredHeight = 0;
-    let lastMeasuredDpr = 0;
-    let pendingResizeRaf: number | null = null;
 
     const renderFrame = (): void => {
-      if (!ctx || destroyed) return;
+      if (!stage.ctx || destroyed) return;
+      stage.applyTransform();
       renderBrickBreakerCanvas({
-        ctx,
+        ctx: stage.ctx,
         snapshot: sim.getSnapshot(),
         skin,
-        images: loadedImages,
+        images: spriteBank.getAll(),
+        particles,
       });
     };
 
-    const loadSkinImages = (targetSkin: BrickBreakerSkinConfig): void => {
-      const seq = ++loadSeq;
-      const manifest = collectBrickImages(targetSkin);
-      if (Object.keys(manifest).length === 0) {
-        loadedImages = new Map();
+    const spriteBank = new SkinSpriteBank({
+      timeoutMs: 4000,
+      onUpdate: () => {
+        if (!destroyed) renderFrame();
+      },
+    });
+
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: brickBreakerManifest.logicalWidth,
+      logicalHeight: brickBreakerManifest.logicalHeight,
+      maxDpr: 2,
+      fit: "contain",
+      ariaLabel: brickBreakerManifest.name,
+      onResize: () => {
         renderFrame();
-        return;
-      }
-      void assetLoader.load(manifest).then((report) => {
-        if (!destroyed && seq === loadSeq) {
-          loadedImages = report.images;
-          renderFrame();
+      },
+      onPointerDown: (pt, event) => {
+        if (destroyed) return;
+        if (!shouldAcceptBrickBreakerInput(sim.getSnapshot().status, paused)) {
+          return;
         }
-      });
-    };
-
-    const syncCanvasSize = (): void => {
-      if (!ctx || destroyed) return;
-      const rect = context.container.getBoundingClientRect();
-      const width = Math.round(rect.width > 0 ? rect.width : 375);
-      const height = Math.round(rect.height > 0 ? rect.height : 560);
-      const rawDpr = win?.devicePixelRatio ?? 1;
-      const dpr = Number.isFinite(rawDpr) ? rawDpr : 1;
-      if (
-        width === lastMeasuredWidth &&
-        height === lastMeasuredHeight &&
-        dpr === lastMeasuredDpr
-      ) {
-        return;
-      }
-      lastMeasuredWidth = width;
-      lastMeasuredHeight = height;
-      lastMeasuredDpr = dpr;
-      scaler.applyToCanvas(canvas, ctx, width, height, dpr);
-    };
+        void audio.unlock();
+        pointerDownId = event.pointerId;
+        try {
+          stage.canvas.setPointerCapture?.(event.pointerId);
+        } catch {
+          // Ignore synthetic PointerEvents without active capture pointerId
+        }
+        sim.setPaddleX(pt.x);
+      },
+      onPointerMove: (pt, event) => {
+        if (destroyed || pointerDownId === null) return;
+        if (event.pointerId !== pointerDownId) return;
+        if (!shouldAcceptBrickBreakerInput(sim.getSnapshot().status, paused)) {
+          pointerDownId = null;
+          return;
+        }
+        sim.setPaddleX(pt.x);
+      },
+      onPointerUp: (_pt, event) => {
+        if (pointerDownId === null || event.pointerId === pointerDownId) {
+          pointerDownId = null;
+        }
+      },
+      onPointerCancel: (_pt, event) => {
+        if (pointerDownId === null || event.pointerId === pointerDownId) {
+          pointerDownId = null;
+        }
+      },
+      onKeyDown: (event) => {
+        if (destroyed) return;
+        if (
+          !shouldAcceptBrickBreakerInput(
+            sim.getSnapshot().status,
+            paused,
+            event.target,
+          )
+        ) {
+          return;
+        }
+        if (event.code === "ArrowLeft" || event.code === "KeyA") {
+          event.preventDefault();
+          leftHeld = true;
+          sim.movePaddleBy(-28);
+        } else if (event.code === "ArrowRight" || event.code === "KeyD") {
+          event.preventDefault();
+          rightHeld = true;
+          sim.movePaddleBy(28);
+        }
+      },
+      onKeyUp: (event) => {
+        if (event.code === "ArrowLeft" || event.code === "KeyA") leftHeld = false;
+        if (event.code === "ArrowRight" || event.code === "KeyD") rightHeld = false;
+      },
+    });
+    stage.canvas.style.cursor = "pointer";
 
     const handleSimEvents = (events: readonly BrickBreakerEvent[]): void => {
       for (const ev of events) {
         if (destroyed) return;
         if (ev.kind === "brick_hit") {
           audio.play(ev.brickKind === "gold" ? "win" : "catch");
+          particles.burst({
+            x: ev.x,
+            y: ev.y,
+            count: ev.brickKind === "gold" ? 18 : 12,
+            colors:
+              ev.brickKind === "gold"
+                ? [skin.accentColor, "#FEF08A", "#FFFFFF"]
+                : [skin.brickAccent, skin.paddleColor, "#FFFFFF"],
+            speedMin: 80,
+            speedMax: 270,
+            gravity: 260,
+            drag: 0.95,
+            shapes: ev.brickKind === "gold" ? ["star", "circle"] : ["circle", "rect"],
+          });
           context.emit({
             kind: "score",
             score: ev.score,
@@ -185,6 +245,17 @@ export const brickBreakerModule: GameModule = {
           });
         } else if (ev.kind === "wave_cleared") {
           audio.play("win");
+          particles.burst({
+            x: brickBreakerManifest.logicalWidth / 2,
+            y: 340,
+            count: 30,
+            colors: [skin.accentColor, skin.themePrimary, "#FFFFFF"],
+            speedMin: 120,
+            speedMax: 360,
+            gravity: 220,
+            drag: 0.94,
+            shapes: ["star", "circle"],
+          });
           context.emit({
             kind: "score",
             score: ev.score,
@@ -200,6 +271,19 @@ export const brickBreakerModule: GameModule = {
             combo: 0,
           });
         } else if (ev.kind === "paddle_bounce") {
+          audio.play("tick");
+          particles.burst({
+            x: ev.x,
+            y: ev.y,
+            count: 8,
+            colors: [skin.paddleColor, "#FFFFFF"],
+            speedMin: 60,
+            speedMax: 180,
+            gravity: 120,
+            drag: 0.94,
+            shapes: ["circle"],
+          });
+        } else if (ev.kind === "wall_bounce") {
           audio.play("tick");
         } else {
           context.emit({
@@ -218,21 +302,11 @@ export const brickBreakerModule: GameModule = {
       }
     };
 
-    const toLogical = (
-      event: PointerEvent,
-    ): { readonly x: number; readonly y: number } => {
-      const rect = canvas.getBoundingClientRect();
-      return scaler.toLogicalPoint(event.clientX, event.clientY, {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width || 375,
-        height: rect.height || 560,
-      });
-    };
-
     const loop = new FixedTimestepLoop({
       update: (dt) => {
-        if (sim.getSnapshot().status === "running" && !paused) {
+        if (destroyed || paused) return;
+        particles.update(dt);
+        if (sim.getSnapshot().status === "running") {
           const moveSpeed = 620 * dt;
           if (leftHeld) sim.movePaddleBy(-moveSpeed);
           if (rightHeld) sim.movePaddleBy(moveSpeed);
@@ -264,91 +338,18 @@ export const brickBreakerModule: GameModule = {
       },
     });
 
-    const handlePointerDown = (event: PointerEvent): void => {
-      if (!shouldAcceptBrickBreakerInput(sim.getSnapshot().status, paused)) {
-        return;
-      }
-      void audio.unlock();
-      dragging = true;
-      sim.setPaddleX(toLogical(event).x);
-    };
-
-    const handlePointerMove = (event: PointerEvent): void => {
-      if (!dragging) return;
-      if (!shouldAcceptBrickBreakerInput(sim.getSnapshot().status, paused)) {
-        dragging = false;
-        return;
-      }
-      sim.setPaddleX(toLogical(event).x);
-    };
-
-    const handlePointerEnd = (): void => {
-      dragging = false;
-    };
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (
-        !shouldAcceptBrickBreakerInput(
-          sim.getSnapshot().status,
-          paused,
-          event.target,
-        )
-      ) {
-        return;
-      }
-      if (event.code === "ArrowLeft") {
-        event.preventDefault();
-        leftHeld = true;
-        sim.movePaddleBy(-28);
-      } else if (event.code === "ArrowRight") {
-        event.preventDefault();
-        rightHeld = true;
-        sim.movePaddleBy(28);
-      }
-    };
-
-    const handleKeyUp = (event: KeyboardEvent): void => {
-      if (event.code === "ArrowLeft") leftHeld = false;
-      if (event.code === "ArrowRight") rightHeld = false;
-    };
-
-    canvas.addEventListener("pointerdown", handlePointerDown);
-    canvas.addEventListener("pointermove", handlePointerMove);
-    win?.addEventListener("pointerup", handlePointerEnd);
-    win?.addEventListener("pointercancel", handlePointerEnd);
-    win?.addEventListener("keydown", handleKeyDown);
-    win?.addEventListener("keyup", handleKeyUp);
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      resizeObserver = new ResizeObserver(() => {
-        if (destroyed || pendingResizeRaf !== null) return;
-        if (win && typeof win.requestAnimationFrame === "function") {
-          pendingResizeRaf = win.requestAnimationFrame(() => {
-            pendingResizeRaf = null;
-            syncCanvasSize();
-            renderFrame();
-          });
-        } else {
-          syncCanvasSize();
-          renderFrame();
-        }
-      });
-      resizeObserver.observe(context.container);
-    }
-
-    loadSkinImages(skin);
-    syncCanvasSize();
+    void spriteBank.sync(collectBrickImages(skin));
     renderFrame();
 
     return {
       start(): void {
         if (destroyed) return;
         paused = false;
-        dragging = false;
+        pointerDownId = null;
         leftHeld = false;
         rightHeld = false;
         lastProgressEmitSec = -1;
+        particles.clear();
         void audio.unlock();
         sim.start();
         if (loop.getState() === "idle") {
@@ -365,14 +366,16 @@ export const brickBreakerModule: GameModule = {
         renderFrame();
       },
       pause(): void {
+        if (destroyed) return;
         paused = true;
-        dragging = false;
+        pointerDownId = null;
         leftHeld = false;
         rightHeld = false;
         sim.pause();
         loop.pause();
       },
       resume(): void {
+        if (destroyed) return;
         paused = false;
         sim.resume();
         if (sim.getSnapshot().status === "running") {
@@ -380,20 +383,25 @@ export const brickBreakerModule: GameModule = {
         }
       },
       reset(): void {
+        if (destroyed) return;
         paused = false;
-        dragging = false;
+        pointerDownId = null;
         leftHeld = false;
         rightHeld = false;
         lastProgressEmitSec = -1;
+        particles.clear();
         sim.reset();
+        loop.pause();
         renderFrame();
       },
       setMuted(muted: boolean): void {
+        if (destroyed) return;
         audio.setMuted(muted);
       },
       applySkin(nextSkin: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
         skin = resolveBrickBreakerSkin(nextSkin);
-        loadSkinImages(skin);
+        void spriteBank.sync(collectBrickImages(skin));
         renderFrame();
       },
       dispatch(_command: ShellCommand): void {
@@ -402,30 +410,16 @@ export const brickBreakerModule: GameModule = {
       destroy(): void {
         if (destroyed) return;
         destroyed = true;
-        dragging = false;
+        paused = false;
+        pointerDownId = null;
         leftHeld = false;
         rightHeld = false;
         loop.destroy();
-        resizeObserver?.disconnect();
-        if (
-          pendingResizeRaf !== null &&
-          win &&
-          typeof win.cancelAnimationFrame === "function"
-        ) {
-          win.cancelAnimationFrame(pendingResizeRaf);
-          pendingResizeRaf = null;
-        }
-        canvas.removeEventListener("pointerdown", handlePointerDown);
-        canvas.removeEventListener("pointermove", handlePointerMove);
-        win?.removeEventListener("pointerup", handlePointerEnd);
-        win?.removeEventListener("pointercancel", handlePointerEnd);
-        win?.removeEventListener("keydown", handleKeyDown);
-        win?.removeEventListener("keyup", handleKeyUp);
-        assetLoader.clear();
+        particles.clear();
+        spriteBank.dispose();
+        sim.destroy();
+        stage.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) {
-          context.container.removeChild(canvas);
-        }
       },
     };
   },
@@ -446,6 +440,7 @@ export {
 } from "./renderer.js";
 export {
   createBrickBreakerSimulation,
+  MAX_SCORE,
   type Brick,
   type BrickBall,
   type BrickBreakerConfig,

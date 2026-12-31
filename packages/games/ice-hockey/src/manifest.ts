@@ -40,6 +40,7 @@ export const iceHockeyManifest: GameEngineManifest = {
   name: "桌面冰球",
   version: "1.0.0",
   mode: "score",
+  tier: "heavy",
   logicalWidth: 750,
   logicalHeight: 900,
   description: "拖动球拍击打发光冰球攻破球门，满 50 分解锁抽奖",

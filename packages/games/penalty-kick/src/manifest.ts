@@ -78,6 +78,7 @@ export const penaltyKickManifest: GameEngineManifest = {
   name: "绿茵点球大战",
   version: "1.0.0",
   mode: "score",
+  tier: "heavy",
   logicalWidth: 750,
   logicalHeight: 1000,
   description: "夜场灯光绿茵点球挑战，瞄准死角踢出弧线球突破门将防线",

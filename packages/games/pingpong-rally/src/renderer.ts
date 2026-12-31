@@ -1,4 +1,11 @@
-import type { AssetImageLike } from "@h5-games/canvas-kit";
+import {
+  drawBackdrop,
+  drawRoundedRectPath,
+  isDrawableImage,
+  type AssetImageLike,
+  type DrawableImageLike,
+  type ParticleSystem,
+} from "@h5-games/canvas-kit";
 import type { PingpongRallySkinConfig } from "./manifest.js";
 import {
   AI_PADDLE_W,
@@ -15,51 +22,67 @@ import {
   type PingpongRallyState,
 } from "./simulation.js";
 
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-): void {
-  const rad = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.lineTo(x + w - rad, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-  ctx.lineTo(x + w, y + h - rad);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-  ctx.lineTo(x + rad, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-  ctx.lineTo(x, y + rad);
-  ctx.quadraticCurveTo(x, y, x + rad, y);
-  ctx.closePath();
+export interface PingpongRenderImages {
+  readonly paddleImage?: AssetImageLike;
+  readonly bgImage?: AssetImageLike;
 }
 
 export function renderPingpongRally(
   ctx: CanvasRenderingContext2D,
   state: PingpongRallyState,
   skin: PingpongRallySkinConfig,
-  img?: AssetImageLike,
+  images?: AssetImageLike | PingpongRenderImages,
+  particles?: ParticleSystem,
 ): void {
   ctx.clearRect(0, 0, 750, 900);
+
+  let paddleImg: DrawableImageLike | undefined;
+  let bgImg: DrawableImageLike | undefined;
+  if (images && !isDrawableImage(images) && typeof images === "object") {
+    const maybePaddle = Reflect.get(images, "paddleImage");
+    const maybeBg = Reflect.get(images, "bgImage");
+    if (isDrawableImage(maybePaddle)) paddleImg = maybePaddle;
+    if (isDrawableImage(maybeBg)) bgImg = maybeBg;
+  } else if (isDrawableImage(images)) {
+    paddleImg = images;
+  }
+
+  drawBackdrop(ctx, {
+    width: 750,
+    height: 900,
+    topColor: skin.themeBgTop,
+    bottomColor: skin.themeBgBottom,
+    bgImage: bgImg ?? null,
+    overlayColor: bgImg ? "rgba(9, 21, 56, 0.42)" : undefined,
+  });
 
   const courtW = COURT_RIGHT - COURT_LEFT;
   const courtH = COURT_BOTTOM - COURT_TOP;
 
-  // Table base shadow
   ctx.save();
-  drawRoundedRectPath(ctx, COURT_LEFT - 12, COURT_TOP - 10, courtW + 24, courtH + 22, 26);
+  // Table base shadow
+  drawRoundedRectPath(
+    ctx,
+    COURT_LEFT - 12,
+    COURT_TOP - 10,
+    courtW + 24,
+    courtH + 22,
+    26,
+  );
   ctx.fillStyle = "rgba(2, 6, 23, 0.78)";
   ctx.fill();
 
-  // Blue table surface
+  // Blue table surface tinted by active skin
   drawRoundedRectPath(ctx, COURT_LEFT, COURT_TOP, courtW, courtH, 18);
-  const tableGrad = ctx.createLinearGradient(COURT_LEFT, COURT_TOP, COURT_RIGHT, COURT_BOTTOM);
+  const tableGrad = ctx.createLinearGradient(
+    COURT_LEFT,
+    COURT_TOP,
+    COURT_RIGHT,
+    COURT_BOTTOM,
+  );
   tableGrad.addColorStop(0, "#1D4ED8");
   tableGrad.addColorStop(0.5, skin.themeBgTop);
-  tableGrad.addColorStop(1, "#172554");
+  tableGrad.addColorStop(1, skin.themeBgBottom);
   ctx.fillStyle = tableGrad;
   ctx.fill();
 
@@ -91,7 +114,14 @@ export function renderPingpongRally(
   ctx.fillRect(COURT_RIGHT + 8, NET_Y - 12, 12, 24);
 
   // AI paddle (top)
-  drawRoundedRectPath(ctx, state.aiX - AI_PADDLE_W / 2, AI_Y - PADDLE_H / 2, AI_PADDLE_W, PADDLE_H, 11);
+  drawRoundedRectPath(
+    ctx,
+    state.aiX - AI_PADDLE_W / 2,
+    AI_Y - PADDLE_H / 2,
+    AI_PADDLE_W,
+    PADDLE_H,
+    11,
+  );
   ctx.fillStyle = "#38BDF8";
   ctx.fill();
   ctx.lineWidth = 3;
@@ -102,7 +132,12 @@ export function renderPingpongRally(
   const pLeft = state.playerX - PLAYER_PADDLE_W / 2;
   const pTop = PLAYER_Y - PADDLE_H / 2;
   drawRoundedRectPath(ctx, pLeft, pTop, PLAYER_PADDLE_W, PADDLE_H, 11);
-  const paddleGrad = ctx.createLinearGradient(pLeft, pTop, pLeft + PLAYER_PADDLE_W, pTop);
+  const paddleGrad = ctx.createLinearGradient(
+    pLeft,
+    pTop,
+    pLeft + PLAYER_PADDLE_W,
+    pTop,
+  );
   paddleGrad.addColorStop(0, skin.themePrimary);
   paddleGrad.addColorStop(0.5, "#FB7185");
   paddleGrad.addColorStop(1, skin.themePrimary);
@@ -114,13 +149,20 @@ export function renderPingpongRally(
 
   // Sweet spot golden center bar
   const sweetW = PLAYER_PADDLE_W * 0.35;
-  drawRoundedRectPath(ctx, state.playerX - sweetW / 2, pTop + 3, sweetW, PADDLE_H - 6, 6);
+  drawRoundedRectPath(
+    ctx,
+    state.playerX - sweetW / 2,
+    pTop + 3,
+    sweetW,
+    PADDLE_H - 6,
+    6,
+  );
   ctx.fillStyle = skin.accentColor;
   ctx.fill();
 
   // Optional paddle emblem badge right below player bar
-  if (img) {
-    ctx.drawImage(img as CanvasImageSource, state.playerX - 24, PLAYER_Y + 14, 48, 48);
+  if (isDrawableImage(paddleImg)) {
+    ctx.drawImage(paddleImg, state.playerX - 24, PLAYER_Y + 14, 48, 48);
   }
 
   // Impact shockwave rings
@@ -149,10 +191,17 @@ export function renderPingpongRally(
     ctx.restore();
   }
 
-  // Ping-pong ball
+  // Ping-pong ball with physical spin seam
   ctx.save();
   if (state.smashActive) {
-    const glow = ctx.createRadialGradient(state.ballX, state.ballY, 4, state.ballX, state.ballY, BALL_RADIUS * 2.4);
+    const glow = ctx.createRadialGradient(
+      state.ballX,
+      state.ballY,
+      4,
+      state.ballX,
+      state.ballY,
+      BALL_RADIUS * 2.4,
+    );
     glow.addColorStop(0, "rgba(253, 224, 71, 0.85)");
     glow.addColorStop(1, "rgba(253, 224, 71, 0)");
     ctx.fillStyle = glow;
@@ -186,7 +235,21 @@ export function renderPingpongRally(
   ctx.arc(state.ballX, state.ballY, BALL_RADIUS, 0, Math.PI * 2);
   ctx.fillStyle = bGrad;
   ctx.fill();
+
+  // Subtle rotating spin band
+  ctx.translate(state.ballX, state.ballY);
+  ctx.rotate(state.ballAngle);
+  ctx.strokeStyle = state.smashActive
+    ? "rgba(255, 255, 255, 0.72)"
+    : "rgba(15, 23, 42, 0.25)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, BALL_RADIUS * 0.62, -0.6, 0.8);
+  ctx.stroke();
   ctx.restore();
+
+  // Particle bursts
+  particles?.render(ctx);
 
   // Floating popups
   for (const p of state.popups) {
@@ -219,7 +282,7 @@ export function renderPingpongRally(
   }
 
   // Helper text
-  ctx.fillStyle = "rgba(226, 232, 240, 0.72)";
+  ctx.fillStyle = "rgba(226, 232, 240, 0.78)";
   ctx.font = "700 20px sans-serif";
   ctx.textAlign = "center";
   ctx.fillText("左右滑动球拍对拉 · 球拍金色甜区触发扣杀 +25", 375, 862);

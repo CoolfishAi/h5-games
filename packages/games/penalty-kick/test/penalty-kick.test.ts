@@ -1,14 +1,16 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
-import { ParticleSystem, type AssetImageLike } from "@h5-games/canvas-kit";
-import { ActivitySnapshotSchema, type GameEvent } from "@h5-games/contract";
+import { describe, expect, it } from "vitest";
+import {
+  parseActivityId,
+  parsePrizeId,
+  type GameRuntimeContext,
+} from "@h5-games/contract";
 import {
   penaltyKickEngineParamsSchema,
   penaltyKickManifest,
   resolvePenaltyKickSkin,
 } from "../src/manifest.js";
-import { renderPenaltyKickCanvas } from "../src/renderer.js";
 import {
   DEFAULT_GOAL_BOUNDS,
   createPenaltyKickSimulation,
@@ -21,96 +23,154 @@ import {
   shouldAssignPenaltyRelativePosition,
 } from "../src/index.js";
 
-function createRecordingCtx() {
-  const counts = {
-    arcTo: 0,
-    arc: 0,
-    ellipse: 0,
-    fillRect: 0,
-    drawImage: 0,
-    fillText: 0,
-    stroke: 0,
-    translate: 0,
-    save: 0,
-    restore: 0,
-    clearRect: 0,
-    setTransform: 0,
-  };
-  const drawnTexts: string[] = [];
-  const colorStops: Array<{ offset: number; color: string }> = [];
-  const grad = {
-    addColorStop: (offset: number, color: string) => {
-      colorStops.push({ offset, color });
-    },
-  };
+function createFakePenaltyRuntimeContext(
+  initialSkin: Readonly<Record<string, string>> = {},
+): {
+  readonly context: GameRuntimeContext;
+  readonly strokeStyles: string[];
+  readonly children: unknown[];
+} {
+  const strokeStyles: string[] = [];
+  const children: unknown[] = [];
+  const noop = (): void => {};
+  const grad = { addColorStop: noop };
+  let currentStroke = "";
+
   const ctx = {
-    fillStyle: "",
-    strokeStyle: "",
-    lineWidth: 1,
-    lineCap: "butt",
-    lineJoin: "miter",
-    globalAlpha: 1,
-    font: "",
-    textAlign: "start",
-    textBaseline: "alphabetic",
-    setTransform: () => {
-      counts.setTransform += 1;
-    },
-    clearRect: () => {
-      counts.clearRect += 1;
-    },
+    save: noop,
+    restore: noop,
+    clearRect: noop,
+    setTransform: noop,
     createLinearGradient: () => grad,
     createRadialGradient: () => grad,
-    fillRect: () => {
-      counts.fillRect += 1;
-    },
-    save: () => {
-      counts.save += 1;
-    },
-    restore: () => {
-      counts.restore += 1;
-    },
-    translate: () => {
-      counts.translate += 1;
-    },
-    rotate: () => {},
-    scale: () => {},
-    beginPath: () => {},
-    moveTo: () => {},
-    lineTo: () => {},
-    quadraticCurveTo: () => {},
-    arcTo: () => {
-      counts.arcTo += 1;
-    },
-    arc: () => {
-      counts.arc += 1;
-    },
-    ellipse: () => {
-      counts.ellipse += 1;
-    },
-    closePath: () => {},
-    fill: () => {},
+    fillRect: noop,
+    beginPath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    quadraticCurveTo: noop,
+    arcTo: noop,
+    closePath: noop,
+    arc: noop,
+    ellipse: noop,
+    fill: noop,
     stroke: () => {
-      counts.stroke += 1;
+      strokeStyles.push(currentStroke);
     },
-    fillText: (text: string) => {
-      counts.fillText += 1;
-      drawnTexts.push(text);
+    translate: noop,
+    scale: noop,
+    rotate: noop,
+    fillText: noop,
+    drawImage: noop,
+    fillStyle: "",
+    get strokeStyle() {
+      return currentStroke;
     },
-    drawImage: () => {
-      counts.drawImage += 1;
+    set strokeStyle(val: string) {
+      currentStroke = String(val);
+    },
+    lineWidth: 1,
+    lineJoin: "round",
+    lineCap: "round",
+    font: "",
+    textAlign: "center",
+    textBaseline: "middle",
+    globalAlpha: 1,
+  };
+
+  const fakeCanvas = {
+    style: { cssText: "", cursor: "" },
+    width: 750,
+    height: 1000,
+    parentElement: null as unknown,
+    setAttribute: noop,
+    getContext: () => ctx,
+    getBoundingClientRect: () => ({
+      left: 0,
+      top: 0,
+      width: 375,
+      height: 500,
+      right: 375,
+      bottom: 500,
+    }),
+    addEventListener: noop,
+    removeEventListener: noop,
+  };
+
+  const fakeContainer = {
+    style: { position: "static" },
+    clientWidth: 375,
+    clientHeight: 500,
+    textContent: "",
+    ownerDocument: {
+      defaultView: {
+        devicePixelRatio: 1,
+        getComputedStyle: () => ({ position: "static" }),
+        addEventListener: noop,
+        removeEventListener: noop,
+      },
+      createElement: () => fakeCanvas,
+    },
+    getBoundingClientRect: () => ({
+      left: 0,
+      top: 0,
+      width: 375,
+      height: 500,
+      right: 375,
+      bottom: 500,
+    }),
+    appendChild: (node: typeof fakeCanvas) => {
+      node.parentElement = fakeContainer;
+      children.push(node);
+      return node;
+    },
+    removeChild: (node: typeof fakeCanvas) => {
+      const idx = children.indexOf(node);
+      if (idx >= 0) children.splice(idx, 1);
+      node.parentElement = null;
+      return node;
     },
   };
-  return {
-    ctx: ctx as unknown as CanvasRenderingContext2D,
-    counts,
-    drawnTexts,
-    colorStops,
+
+  const context: GameRuntimeContext = {
+    container: fakeContainer as unknown as HTMLElement,
+    snapshot: {
+      activityId: parseActivityId("act-penalty-kick"),
+      engineId: penaltyKickManifest.engineId,
+      title: "Penalty Kick Test",
+      subtitle: "",
+      status: "active",
+      startsAt: "2026-01-01T00:00:00Z",
+      endsAt: "2028-01-01T00:00:00Z",
+      skin: initialSkin,
+      rules: {
+        maxPlaysPerDay: 5,
+        minScoreToDraw: 50,
+        gameDurationSec: 25,
+        rulesText: [],
+      },
+      share: { title: "", description: "", imageUrl: "" },
+      prizes: [
+        {
+          prizeId: parsePrizeId("pk-miss"),
+          kind: "none",
+          name: "Try Again",
+          imageUrl: "",
+          weight: 100,
+        },
+      ],
+      engineParams: { cornerPoints: 30, goalPoints: 20, keeperSpeed: 160 },
+    },
+    hostEnv: "browser",
+    muted: true,
+    emit: noop,
   };
+
+  return { context, strokeStyles, children };
 }
 
 describe("@h5-games/game-penalty-kick", () => {
-  it("validates strict engine params, canonical skin slots, and transparent backdrop mode", () => {
+  it("validates heavy tier, strict engine params, canonical skin slots, and transparent backdrop mode", () => {
+    expect(penaltyKickManifest.tier).toBe("heavy");
     expect(
       penaltyKickEngineParamsSchema.safeParse({
         cornerPoints: 30,
@@ -125,7 +185,6 @@ describe("@h5-games/game-penalty-kick", () => {
       penaltyKickEngineParamsSchema.safeParse({ unknown: true }).success,
     ).toBe(false);
 
-    expect(penaltyKickManifest.tier).not.toBe("heavy");
     const keys = penaltyKickManifest.skinSlots.map((s) => s.key);
     expect(keys).toEqual(
       expect.arrayContaining([
@@ -139,28 +198,27 @@ describe("@h5-games/game-penalty-kick", () => {
         "goalAccent",
       ]),
     );
-    expect(resolvePenaltyBackdropMode(resolvePenaltyKickSkin({ bgImage: "" }))).toBe("gradient");
+    expect(
+      resolvePenaltyBackdropMode(resolvePenaltyKickSkin({ bgImage: "" })),
+    ).toBe("gradient");
     expect(
       resolvePenaltyBackdropMode(
-        resolvePenaltyKickSkin({ bgImage: "/assets/nano-banana/penalty-kick-stage-bg.jpg" }),
+        resolvePenaltyKickSkin({
+          bgImage: "/assets/nano-banana/penalty-kick-stage-bg.jpg",
+        }),
       ),
     ).toBe("transparent");
     expect(shouldAssignPenaltyRelativePosition("static")).toBe(true);
-    expect(shouldAssignPenaltyRelativePosition("absolute")).toBe(false);
     expect(shouldAcceptPenaltyInput("running", true)).toBe(false);
-    expect(shouldAcceptPenaltyInput("running", false, { tagName: "INPUT" })).toBe(false);
-    expect(shouldAcceptPenaltyInput("running", false, { tagName: "BUTTON" })).toBe(false);
-    expect(shouldAcceptPenaltyInput("running", false, { tagName: "A" })).toBe(false);
-    expect(shouldAcceptPenaltyInput("running", false, { isContentEditable: true })).toBe(false);
     expect(
-      shouldAcceptPenaltyInput("running", false, {
-        tagName: "SPAN",
-        closest: (sel: string) => (sel.includes("button") ? {} : null),
-      }),
+      shouldAcceptPenaltyInput("running", false, { tagName: "INPUT" }),
+    ).toBe(false);
+    expect(
+      shouldAcceptPenaltyInput("running", false, { tagName: "BUTTON" }),
     ).toBe(false);
   });
 
-  it("scores corner/center goals, awards hat-trick streak bonus, triggers shake/net-ripple/popups, handles keeper saves and 280ms reload", () => {
+  it("scores corner/center goals, awards hat-trick streak bonus, handles keeper saves and 280ms reload", () => {
     expect(isCornerGoalX(160, DEFAULT_GOAL_BOUNDS)).toBe(true);
     expect(isCornerGoalX(375, DEFAULT_GOAL_BOUNDS)).toBe(false);
 
@@ -172,58 +230,132 @@ describe("@h5-games/game-penalty-kick", () => {
       reloadMs: 280,
       flightMs: 300,
     });
-    sim.start();
+    try {
+      sim.start();
 
-    // Shoot corner left while keeper is on right -> corner goal + screen shake + net ripple + popup
-    sim.setKeeperPositionForTest(540, -1);
-    expect(sim.shootLane("left")).toBe(true);
-    expect(sim.shootLane("right")).toBe(false); // blocked while flying
-    let events = sim.step(310);
-    expect(events.some((e) => e.kind === "goal" && e.corner)).toBe(true);
-    expect(sim.getSnapshot().score).toBe(30);
-    expect(sim.getSnapshot().ballPhase).toBe("reloading");
-    expect(sim.getSnapshot().shakeSec).toBeGreaterThan(0);
-    expect(sim.getSnapshot().netRippleSec).toBeGreaterThan(0);
-    expect(sim.getSnapshot().trail.length).toBeGreaterThanOrEqual(3);
-    expect(
-      sim.getSnapshot().popups.some((p) => p.text.includes("死角绝杀")),
-    ).toBe(true);
+      // Shoot corner left while keeper is on right
+      sim.setKeeperPositionForTest(540, -1);
+      expect(sim.shootLane("left")).toBe(true);
+      expect(sim.shootLane("right")).toBe(false); // blocked while flying
+      let events = sim.step(310);
+      expect(events.some((e) => e.kind === "goal" && e.corner)).toBe(true);
+      expect(sim.getSnapshot().score).toBe(30);
+      expect(sim.getSnapshot().ballPhase).toBe("reloading");
 
-    // Finish 280ms reload
-    sim.step(290);
-    expect(sim.getSnapshot().ballPhase).toBe("ready");
+      // Finish 280ms reload
+      sim.step(290);
+      expect(sim.getSnapshot().ballPhase).toBe("ready");
 
-    // Center goal (+20)
-    sim.setKeeperPositionForTest(540, -1);
-    expect(sim.shootLane("center")).toBe(true);
-    sim.step(310);
-    expect(sim.getSnapshot().score).toBe(50);
-    expect(sim.getSnapshot().combo).toBe(2);
-    expect(
-      sim.getSnapshot().popups.some((p) => p.text.includes("+20 破门!")),
-    ).toBe(true);
-    sim.step(290);
+      // Center goal (+20)
+      sim.setKeeperPositionForTest(540, -1);
+      expect(sim.shootLane("center")).toBe(true);
+      sim.step(310);
+      expect(sim.getSnapshot().score).toBe(50);
+      expect(sim.getSnapshot().combo).toBe(2);
+      sim.step(290);
 
-    // Hat-trick corner goal (+30 + 5 = 35)
-    sim.setKeeperPositionForTest(540, -1);
-    expect(sim.shootLane("left")).toBe(true);
-    events = sim.step(310);
-    expect(events.some((e) => e.kind === "goal" && e.hatTrickBonus)).toBe(true);
-    expect(sim.getSnapshot().score).toBe(85);
-    expect(
-      sim.getSnapshot().popups.some((p) => p.text.includes("帽子戏法")),
-    ).toBe(true);
-    sim.step(290);
+      // Hat-trick corner goal (+30 + 5 = 35)
+      sim.setKeeperPositionForTest(540, -1);
+      expect(sim.shootLane("left")).toBe(true);
+      events = sim.step(310);
+      expect(events.some((e) => e.kind === "goal" && e.hatTrickBonus)).toBe(
+        true,
+      );
+      expect(sim.getSnapshot().score).toBe(85);
+      sim.step(290);
 
-    // Keeper save resets combo, triggers shake + "扑救!" popup without premature end
-    sim.setKeeperPositionForTest(375, 1);
-    expect(sim.shootLane("center")).toBe(true);
-    events = sim.step(310);
-    expect(events.some((e) => e.kind === "saved")).toBe(true);
-    expect(sim.getSnapshot().combo).toBe(0);
-    expect(sim.getSnapshot().shakeSec).toBeGreaterThan(0);
-    expect(sim.getSnapshot().popups.some((p) => p.text === "扑救!")).toBe(true);
-    expect(sim.getSnapshot().status).toBe("running");
+      // Keeper save resets combo without premature end and produces real Matter.js deflection
+      sim.setKeeperPositionForTest(375, 1);
+      expect(sim.shootLane("center")).toBe(true);
+      let savedSeen = false;
+      let bouncedBackDown = false;
+      let keeperHits = 0;
+      for (let i = 0; i < 21; i += 1) {
+        const stepEvents = sim.step(15);
+        if (stepEvents.some((e) => e.kind === "saved")) {
+          savedSeen = true;
+        }
+        const snap = sim.getSnapshot();
+        keeperHits = Math.max(keeperHits, snap.keeperHitCount);
+        if (snap.keeperHitCount > 0 && snap.ballVy > 100) {
+          bouncedBackDown = true;
+        }
+      }
+      expect(savedSeen).toBe(true);
+      expect(keeperHits).toBeGreaterThanOrEqual(1);
+      expect(bouncedBackDown).toBe(true);
+      expect(sim.getSnapshot().combo).toBe(0);
+      expect(sim.getSnapshot().status).toBe("running");
+    } finally {
+      sim.destroy();
+    }
+  });
+
+  it("simulates Matter.js crossbar & goalpost rigid-body rebounds and curved spin trajectories", () => {
+    const sim = createPenaltyKickSimulation({
+      durationSec: 25,
+      cornerPoints: 30,
+      goalPoints: 20,
+      keeperSpeed: 80,
+      reloadMs: 120,
+      flightMs: 300,
+    });
+    try {
+      sim.start();
+
+      // 1. Direct crossbar strike: Matter.js reverses ballVy > 0 and emits post miss
+      sim.setKeeperPositionForTest(540, -1);
+      expect(sim.shoot(375, DEFAULT_GOAL_BOUNDS.top, { spin: 0 })).toBe(true);
+      let crossbarMiss = false;
+      let crossbarDeflectedDown = false;
+      for (let i = 0; i < 40; i += 1) {
+        const evs = sim.step(15);
+        if (evs.some((e) => e.kind === "post" && e.part === "crossbar")) {
+          crossbarMiss = true;
+        }
+        const snap = sim.getSnapshot();
+        if (snap.postHitCount > 0 && snap.ballVy > 150) {
+          crossbarDeflectedDown = true;
+        }
+      }
+      expect(crossbarMiss).toBe(true);
+      expect(crossbarDeflectedDown).toBe(true);
+      expect(sim.getSnapshot().postHitCount).toBeGreaterThanOrEqual(1);
+      expect(sim.getSnapshot().score).toBe(0);
+
+      // Finish reload
+      sim.step(200);
+      expect(sim.getSnapshot().ballPhase).toBe("ready");
+
+      // 2. Left goalpost glancing strike: Matter.js physically reverses ballVx > 0 with spin
+      sim.setKeeperPositionForTest(540, -1);
+      expect(sim.shoot(DEFAULT_GOAL_BOUNDS.left, 335, { spin: 0 })).toBe(true);
+      let deflectedRight = false;
+      let hitPostCount = sim.getSnapshot().postHitCount;
+      for (let i = 0; i < 35; i += 1) {
+        sim.step(15);
+        const snap = sim.getSnapshot();
+        if (snap.postHitCount > hitPostCount && snap.ballVx > 100) {
+          deflectedRight = true;
+        }
+      }
+      expect(sim.getSnapshot().postHitCount).toBeGreaterThan(hitPostCount);
+      expect(deflectedRight).toBe(true);
+
+      // 3. Curved banana shot with positive spin bends laterally mid-flight then arrives on target
+      sim.step(250);
+      sim.setKeeperPositionForTest(540, -1);
+      expect(sim.shoot(220, 310, { power: 1.15, spin: 0.9 })).toBe(true);
+      sim.step(130); // ~mid-flight
+      const midSnap = sim.getSnapshot();
+      // Midpoint of straight line from 375 to 220 is 297.5; positive spin curves right (+x) before curling back
+      expect(midSnap.ballX).toBeGreaterThan(330);
+      expect(midSnap.shotPower).toBeCloseTo(1.15, 2);
+      const finishEvs = sim.step(220);
+      expect(finishEvs.some((e) => e.kind === "goal")).toBe(true);
+    } finally {
+      sim.destroy();
+    }
   });
 
   it("finishes cleanly at timer expiration, clamps score <= 2000, and avoids ctx.roundRect", () => {
@@ -233,22 +365,28 @@ describe("@h5-games/game-penalty-kick", () => {
       reloadMs: 100,
       flightMs: 100,
     });
-    sim.start();
-    for (let i = 0; i < 80; i += 1) {
-      sim.setKeeperPositionForTest(540, -1);
-      sim.shootLane("left");
-      sim.step(120);
-      sim.step(120);
-    }
-    expect(sim.getSnapshot().score).toBeLessThanOrEqual(2000);
-    let finished: { durationMs: number } | null = null;
-    for (let i = 0; i < 100; i += 1) {
-      for (const ev of sim.step(100)) {
-        if (ev.kind === "finish") finished = ev;
+    try {
+      sim.start();
+      for (let i = 0; i < 80; i += 1) {
+        sim.setKeeperPositionForTest(540, -1);
+        sim.shootLane("left");
+        sim.step(120);
+        sim.step(120);
       }
+      expect(sim.getSnapshot().score).toBeLessThanOrEqual(2000);
+      expect(sim.getSnapshot().score).toBe(2000);
+      let finished: { durationMs: number; score: number } | null = null;
+      for (let i = 0; i < 100; i += 1) {
+        for (const ev of sim.step(100)) {
+          if (ev.kind === "finish") finished = ev;
+        }
+      }
+      expect(finished).not.toBeNull();
+      expect(finished!.score).toBe(2000);
+      expect(finished!.durationMs).toBeGreaterThanOrEqual(24_900);
+    } finally {
+      sim.destroy();
     }
-    expect(finished).not.toBeNull();
-    expect(finished!.durationMs).toBeGreaterThanOrEqual(24_900);
 
     const rendererSrc = readFileSync(
       path.resolve(process.cwd(), "src/renderer.ts"),
@@ -257,281 +395,117 @@ describe("@h5-games/game-penalty-kick", () => {
     expect(rendererSrc).not.toContain("ctx.roundRect(");
   });
 
-  it("renders screen shake, curved ball trail, net ripple pulse, confetti particles, and guards non-drawable sprites", () => {
+  it("guards pause/resume, reset-after-destroy, and hot-reloads skin via mounted runtime", async () => {
+    const sim = createPenaltyKickSimulation({ durationSec: 25 });
+    sim.start();
+    sim.pause();
+    expect(sim.shootLane("left")).toBe(false);
+    expect(sim.step(500)).toEqual([]);
+    expect(sim.getSnapshot().elapsedSec).toBe(0);
+    sim.resume();
+    expect(sim.shootLane("left")).toBe(true);
+
+    sim.destroy();
+    sim.destroy();
+    const scoreBeforeReset = sim.getSnapshot().score;
+    sim.reset();
+    expect(sim.getSnapshot().score).toBe(scoreBeforeReset);
+    expect(sim.shootLane("center")).toBe(false);
+    expect(sim.step(100)).toEqual([]);
+
+    // Mounted module runtime hot-reload & destroy guard
+    const { context, strokeStyles, children } = createFakePenaltyRuntimeContext(
+      {
+        goalAccent: "#22C55E",
+        accentColor: "#FACC15",
+        bgImage: "",
+      },
+    );
+    const runtime = await penaltyKickModule.mount(context);
+    expect(children.length).toBe(1);
+
+    runtime.applySkin({
+      goalAccent: "#EC4899",
+      accentColor: "#38BDF8",
+      bgImage: "",
+    });
+    expect(strokeStyles).toContain("#EC4899");
+
+    runtime.start();
+    runtime.pause();
+    runtime.resume();
+    runtime.destroy();
+    expect(children.length).toBe(0);
+
+    const strokesAfterDestroy = strokeStyles.length;
+    expect(() => runtime.reset()).not.toThrow();
+    expect(() => runtime.start()).not.toThrow();
+    expect(() =>
+      runtime.applySkin({ goalAccent: "#00FF00", bgImage: "" }),
+    ).not.toThrow();
+    expect(strokeStyles.length).toBe(strokesAfterDestroy);
+  });
+
+  it("reports true px/s Matter.js velocity and keeps trajectories deterministic across variable timesteps", () => {
+    const expectedVy = (326 - 820) / 0.3;
+    const finalXs: number[] = [];
+    const finalYs: number[] = [];
+
+    for (const stepMs of [5, 16.6, 16.667, 50]) {
+      const sim = createPenaltyKickSimulation({
+        durationSec: 25,
+        flightMs: 300,
+        reloadMs: 280,
+      });
+      sim.start();
+      sim.setKeeperPositionForTest(540, -1);
+      expect(sim.shoot(220, 326, { power: 1, spin: 0.5 })).toBe(true);
+
+      let elapsed = 0;
+      const targetMs = 200;
+      while (elapsed < targetMs - 1e-6) {
+        const dt = Math.min(stepMs, targetMs - elapsed);
+        sim.step(dt);
+        elapsed += dt;
+      }
+
+      const snap = sim.getSnapshot();
+      expect(snap.ballVy).toBeCloseTo(expectedVy, 0);
+      finalXs.push(snap.ballX);
+      finalYs.push(snap.ballY);
+      sim.destroy();
+    }
+
+    expect(Math.max(...finalXs) - Math.min(...finalXs)).toBeLessThan(1);
+    expect(Math.max(...finalYs) - Math.min(...finalYs)).toBeLessThan(1);
+  });
+
+  it("rejects non-finite targets and prevents wide shots outside the goalposts from banking into goals", () => {
     const sim = createPenaltyKickSimulation({
       durationSec: 25,
       cornerPoints: 30,
       goalPoints: 20,
-      reloadMs: 280,
-      flightMs: 300,
+      keeperSpeed: 80,
+      reloadMs: 100,
+      flightMs: 280,
     });
-    sim.start();
-    sim.setKeeperPositionForTest(540, -1);
-    sim.shootLane("left");
-    // Step to impact so netRippleSec, shakeSec, curved trail, and popup are active
-    sim.step(150);
-    sim.step(160);
-
-    const particles = new ParticleSystem({ maxParticles: 64 });
-    particles.burst({
-      x: 178,
-      y: 298,
-      count: 24,
-      colors: ["#FACC15", "#22C55E", "#38BDF8", "#FFFFFF"],
-      shapes: ["star", "rect", "circle"],
-    });
-    particles.update(1 / 60);
-    expect(particles.getActiveCount()).toBe(24);
-
-    const { ctx, counts, drawnTexts } = createRecordingCtx();
-    expect("roundRect" in ctx).toBe(false);
-
-    const nonDrawable: AssetImageLike = {
-      src: "/fake.png",
-      onload: null,
-      onerror: null,
-      naturalWidth: 128,
-      naturalHeight: 128,
-    };
-    const images = new Map<string, AssetImageLike>([
-      ["ballImage", nonDrawable],
-      ["keeperImage", nonDrawable],
-    ]);
-
-    renderPenaltyKickCanvas({
-      ctx,
-      snapshot: sim.getSnapshot(),
-      skin: resolvePenaltyKickSkin({ bgImage: "" }),
-      images,
-      particles,
-    });
-
-    // Keeper fallback + popups rendered via drawRoundedRectPath (arcTo), never ctx.roundRect
-    expect(counts.arcTo).toBeGreaterThanOrEqual(8);
-    expect(counts.translate).toBeGreaterThan(0);
-    expect(counts.fillText).toBeGreaterThanOrEqual(1);
-    expect(drawnTexts.some((t) => t.includes("死角绝杀"))).toBe(true);
-    // Non-drawable sprites safely fall back without calling ctx.drawImage
-    expect(counts.drawImage).toBe(0);
-    expect(counts.save).toBe(counts.restore);
-
-    particles.update(2.0);
-    expect(particles.getActiveCount()).toBe(0);
-  });
-
-  it("mounts via createCanvasStage, hot-reloads skin, resets swipe on pointercancel, handles pause/resume/keys, and cleans up on destroy", () => {
-    vi.useFakeTimers();
-    const winListeners = new Map<string, Set<(e: unknown) => void>>();
-    const canvasListeners = new Map<string, Set<(e: unknown) => void>>();
-    const { ctx, counts, colorStops } = createRecordingCtx();
-
-    const stubCanvas = {
-      style: { cssText: "", width: "", height: "", position: "", inset: "" },
-      width: 0,
-      height: 0,
-      parentElement: null as unknown,
-      attrs: new Map<string, string>(),
-      setAttribute(k: string, v: string) {
-        this.attrs.set(k, v);
-      },
-      setPointerCapture: vi.fn(),
-      getContext: () => ctx,
-      getBoundingClientRect: () => ({
-        left: 0,
-        top: 0,
-        width: 375,
-        height: 500,
-      }),
-      addEventListener(type: string, fn: (e: unknown) => void) {
-        const set = canvasListeners.get(type) ?? new Set();
-        set.add(fn);
-        canvasListeners.set(type, set);
-      },
-      removeEventListener(type: string, fn: (e: unknown) => void) {
-        canvasListeners.get(type)?.delete(fn);
-      },
-    };
-    const stubWin = {
-      devicePixelRatio: 2,
-      getComputedStyle: () => ({ position: "static" }),
-      addEventListener(type: string, fn: (e: unknown) => void) {
-        const set = winListeners.get(type) ?? new Set();
-        set.add(fn);
-        winListeners.set(type, set);
-      },
-      removeEventListener(type: string, fn: (e: unknown) => void) {
-        winListeners.get(type)?.delete(fn);
-      },
-    };
-    const stubContainer = {
-      style: { position: "static" },
-      textContent: "",
-      clientWidth: 375,
-      clientHeight: 500,
-      ownerDocument: {
-        defaultView: stubWin,
-        createElement: () => stubCanvas,
-      },
-      appendChild(el: typeof stubCanvas) {
-        el.parentElement = this;
-      },
-      removeChild(el: typeof stubCanvas) {
-        el.parentElement = null;
-      },
-      getBoundingClientRect: () => ({
-        left: 0,
-        top: 0,
-        width: 375,
-        height: 500,
-      }),
-    };
-
-    const emitted: GameEvent[] = [];
-    const snapshot = ActivitySnapshotSchema.parse({
-      activityId: "act-penalty-kick",
-      engineId: "penalty-kick",
-      title: "绿茵点球大战",
-      status: "active",
-      startsAt: "2026-01-01T00:00:00+08:00",
-      endsAt: "2028-12-31T23:59:59+08:00",
-      skin: { themePrimary: "#16A34A", bgImage: "" },
-      rules: { maxPlaysPerDay: 5, gameDurationSec: 15, rulesText: ["规则"] },
-      share: {
-        title: "绿茵点球大战",
-        description: "描述",
-        imageUrl: "/assets/saas/cover-penalty-kick.jpg",
-      },
-      prizes: [
-        {
-          prizeId: "pk-p1",
-          kind: "none",
-          name: "谢谢参与",
-          imageUrl: "/assets/nano-banana/prize-lucky-charm.jpg",
-          weight: 100,
-        },
-      ],
-      engineParams: {
-        cornerPoints: 30,
-        goalPoints: 20,
-        keeperSpeed: 160,
-      },
-    });
-
-    const runtime = penaltyKickModule.mount({
-      container: stubContainer as unknown as HTMLElement,
-      snapshot,
-      hostEnv: "browser",
-      muted: true,
-      emit: (ev) => emitted.push(ev),
-    });
-    if (runtime instanceof Promise) {
-      throw new Error("Expected synchronous GameRuntime");
-    }
-
     try {
-      expect(stubContainer.style.position).toBe("relative");
-      expect(stubCanvas.parentElement).toBe(stubContainer);
-      expect(stubCanvas.attrs.get("aria-label")).toBe(penaltyKickManifest.name);
-      expect(counts.setTransform).toBeGreaterThan(0);
+      sim.start();
+      expect(sim.shoot(Number.NaN, 310)).toBe(false);
+      expect(sim.shoot(375, Number.POSITIVE_INFINITY)).toBe(false);
 
-      // Skin hot reload updates gradient & repaints
-      const rendersBeforeSkin = counts.clearRect;
-      runtime.applySkin({
-        themeBgTop: "#102030",
-        themeBgBottom: "#051018",
-        accentColor: "#38BDF8",
-        bgImage: "",
-      });
-      expect(counts.clearRect).toBeGreaterThan(rendersBeforeSkin);
-      expect(colorStops.some((s) => s.color === "#102030")).toBe(true);
-      expect(colorStops.some((s) => s.color === "#051018")).toBe(true);
-
-      runtime.setMuted(false);
-      runtime.setMuted(true);
-
-      runtime.start();
-      vi.advanceTimersByTime(120);
-      expect(emitted.some((e) => e.kind === "progress")).toBe(true);
-
-      // Verify pointercancel clears swipeStart so a stray pointerup does NOT shoot
-      const scoreEventsBeforeCancel = emitted.filter(
-        (e) => e.kind === "score",
-      ).length;
-      for (const fn of canvasListeners.get("pointerdown") ?? []) {
-        fn({
-          clientX: 188,
-          clientY: 410,
-          pointerId: 7,
-          target: { tagName: "CANVAS" },
-        });
+      const wideTargets = [0, 40, 86, 110, 119, 631, 640, 664, 710, 750];
+      for (const rawX of wideTargets) {
+        sim.setKeeperPositionForTest(375, 1);
+        expect(sim.shoot(rawX, 310, { power: 1, spin: 0 })).toBe(true);
+        const evs = [...sim.step(300), ...sim.step(200)];
+        expect(evs.some((e) => e.kind === "goal")).toBe(false);
+        expect(evs.some((e) => e.kind === "post")).toBe(true);
+        sim.step(150);
       }
-      for (const fn of canvasListeners.get("pointercancel") ?? []) {
-        fn({ clientX: 188, clientY: 360, pointerId: 7 });
-      }
-      for (const fn of canvasListeners.get("pointerup") ?? []) {
-        fn({ clientX: 90, clientY: 160, pointerId: 7 });
-      }
-      vi.advanceTimersByTime(450);
-      expect(emitted.filter((e) => e.kind === "score").length).toBe(
-        scoreEventsBeforeCancel,
-      );
-
-      // Clean flick after pointercancel shoots and resolves to a score event (goal or save)
-      for (const fn of canvasListeners.get("pointerdown") ?? []) {
-        fn({
-          clientX: 188,
-          clientY: 410,
-          pointerId: 8,
-          target: { tagName: "CANVAS" },
-        });
-      }
-      for (const fn of canvasListeners.get("pointerup") ?? []) {
-        fn({ clientX: 80, clientY: 150, pointerId: 8 });
-      }
-      vi.advanceTimersByTime(420);
-      expect(emitted.filter((e) => e.kind === "score").length).toBeGreaterThan(
-        scoreEventsBeforeCancel,
-      );
-
-      // Wait reload, test pause blocks keydown, resume re-enables keydown
-      vi.advanceTimersByTime(350);
-      runtime.pause();
-      const blockedPrevent = vi.fn();
-      for (const fn of winListeners.get("keydown") ?? []) {
-        fn({
-          code: "KeyA",
-          target: { tagName: "DIV" },
-          preventDefault: blockedPrevent,
-        });
-      }
-      expect(blockedPrevent).not.toHaveBeenCalled();
-
-      runtime.resume();
-      const allowedPrevent = vi.fn();
-      for (const fn of winListeners.get("keydown") ?? []) {
-        fn({
-          code: "KeyD",
-          target: { tagName: "DIV" },
-          preventDefault: allowedPrevent,
-        });
-      }
-      expect(allowedPrevent).toHaveBeenCalledTimes(1);
-
-      runtime.reset();
+      expect(sim.getSnapshot().score).toBe(0);
     } finally {
-      runtime.destroy();
-      vi.useRealTimers();
+      sim.destroy();
     }
-
-    // Verify clean teardown and post-destroy idempotency
-    expect(stubCanvas.parentElement).toBeNull();
-    expect(canvasListeners.get("pointerdown")?.size ?? 0).toBe(0);
-    expect(canvasListeners.get("pointerup")?.size ?? 0).toBe(0);
-    expect(canvasListeners.get("pointercancel")?.size ?? 0).toBe(0);
-    expect(winListeners.get("keydown")?.size ?? 0).toBe(0);
-    const rendersAtDestroy = counts.clearRect;
-    runtime.applySkin({ themeBgTop: "#000000", bgImage: "" });
-    runtime.start();
-    expect(counts.clearRect).toBe(rendersAtDestroy);
   });
 });

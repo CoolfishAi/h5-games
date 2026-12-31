@@ -1,39 +1,154 @@
-import { AudioController, FixedTimestepLoop, ViewportScaler } from "@h5-games/canvas-kit";
-import type { GameModule, GameRuntime, GameRuntimeContext, ShellCommand } from "@h5-games/contract";
-import { iceHockeyEngineParamsSchema, iceHockeyManifest, resolveIceHockeySkin, type IceHockeySkinConfig } from "./manifest.js";
+import {
+  AudioController,
+  FixedTimestepLoop,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
+} from "@h5-games/canvas-kit";
+import type {
+  GameModule,
+  GameRuntime,
+  GameRuntimeContext,
+  ShellCommand,
+} from "@h5-games/contract";
+import {
+  iceHockeyManifest,
+  resolveIceHockeySkin,
+  type IceHockeySkinConfig,
+} from "./manifest.js";
 import { renderIceHockey } from "./renderer.js";
-import { createIceHockeyState, moveIcePaddle, startIceHockey, stepIceHockey } from "./simulation.js";
+import {
+  createIceHockeyState,
+  destroyIceHockey,
+  moveIcePaddle,
+  pauseIceHockey,
+  resetIceHockey,
+  resumeIceHockey,
+  startIceHockey,
+  stepIceHockey,
+} from "./simulation.js";
+
+function collectHockeyImages(
+  skin: IceHockeySkinConfig,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (skin.bgImage) out.bgImage = skin.bgImage;
+  return out;
+}
 
 export const iceHockeyModule: GameModule = {
   manifest: iceHockeyManifest,
   mount(context: GameRuntimeContext): GameRuntime {
-    const doc = context.container.ownerDocument;
-    const win = doc.defaultView;
-    if (!context.container.style.position || context.container.style.position === "static") context.container.style.position = "relative";
-    const canvas = doc.createElement("canvas");
-    canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer;";
-    canvas.setAttribute("aria-label", iceHockeyManifest.name);
-    context.container.textContent = "";
-    context.container.appendChild(canvas);
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({ logicalWidth: 750, logicalHeight: 900, maxDpr: 2, fit: "contain" });
     const audio = new AudioController({ muted: context.muted });
-    const state = createIceHockeyState(context.snapshot.rules.gameDurationSec ?? 30);
+    const particles = new ParticleSystem({ maxParticles: 140 });
+    const durationSec = context.snapshot.rules.gameDurationSec ?? 30;
+    const state = createIceHockeyState(durationSec);
     let skin: IceHockeySkinConfig = resolveIceHockeySkin(context.snapshot.skin);
-    let cachedRect = context.container.getBoundingClientRect();
     let destroyed = false;
     let paused = false;
-    const loadSprite = (_next: IceHockeySkinConfig): void => {};
-    const syncSize = (): void => {
-      if (!ctx || destroyed) return;
-      cachedRect = context.container.getBoundingClientRect();
-      const dpr = win && Number.isFinite(win.devicePixelRatio) ? win.devicePixelRatio : 1;
-      scaler.applyToCanvas(canvas, ctx, Math.max(1, Math.round(cachedRect.width || 340)), Math.max(1, Math.round(cachedRect.height || 400)), dpr);
+    let pointerDownId: number | null = null;
+    let leftHeld = false;
+    let rightHeld = false;
+    let upHeld = false;
+    let downHeld = false;
+
+    const render = (): void => {
+      if (stage.ctx && !destroyed) {
+        stage.applyTransform();
+        renderIceHockey(stage.ctx, state, skin, spriteBank.getAll(), particles);
+      }
     };
-    const render = (): void => { if (ctx && !destroyed) renderIceHockey(ctx, state, skin); };
+
+    const spriteBank = new SkinSpriteBank({
+      timeoutMs: 4000,
+      onUpdate: () => {
+        if (!destroyed) render();
+      },
+    });
+
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: iceHockeyManifest.logicalWidth,
+      logicalHeight: iceHockeyManifest.logicalHeight,
+      maxDpr: 2,
+      fit: "contain",
+      ariaLabel: iceHockeyManifest.name,
+      onResize: () => {
+        render();
+      },
+      onPointerDown: (pt, event) => {
+        if (destroyed || paused || state.phase !== "playing") return;
+        void audio.unlock();
+        pointerDownId = event.pointerId;
+        try {
+          stage.canvas.setPointerCapture?.(event.pointerId);
+        } catch {
+          // Ignore synthetic PointerEvents without active capture pointerId
+        }
+        moveIcePaddle(state, pt.x, pt.y);
+      },
+      onPointerMove: (pt, event) => {
+        if (destroyed || paused || state.phase !== "playing") return;
+        if (
+          pointerDownId !== null &&
+          event.pointerId !== pointerDownId
+        ) {
+          return;
+        }
+        if (pointerDownId !== null || event.pointerType === "mouse") {
+          moveIcePaddle(state, pt.x, pt.y);
+        }
+      },
+      onPointerUp: (_pt, event) => {
+        if (pointerDownId === null || event.pointerId === pointerDownId) {
+          pointerDownId = null;
+        }
+      },
+      onPointerCancel: (_pt, event) => {
+        if (pointerDownId === null || event.pointerId === pointerDownId) {
+          pointerDownId = null;
+        }
+      },
+      onKeyDown: (event) => {
+        if (destroyed || paused || state.phase !== "playing") return;
+        if (event.code === "ArrowLeft" || event.code === "KeyA") {
+          event.preventDefault();
+          leftHeld = true;
+          moveIcePaddle(state, state.targetPlayerX - 48, state.targetPlayerY);
+        } else if (event.code === "ArrowRight" || event.code === "KeyD") {
+          event.preventDefault();
+          rightHeld = true;
+          moveIcePaddle(state, state.targetPlayerX + 48, state.targetPlayerY);
+        } else if (event.code === "ArrowUp" || event.code === "KeyW") {
+          event.preventDefault();
+          upHeld = true;
+          moveIcePaddle(state, state.targetPlayerX, state.targetPlayerY - 40);
+        } else if (event.code === "ArrowDown" || event.code === "KeyS") {
+          event.preventDefault();
+          downHeld = true;
+          moveIcePaddle(state, state.targetPlayerX, state.targetPlayerY + 40);
+        }
+      },
+      onKeyUp: (event) => {
+        if (event.code === "ArrowLeft" || event.code === "KeyA") leftHeld = false;
+        if (event.code === "ArrowRight" || event.code === "KeyD") rightHeld = false;
+        if (event.code === "ArrowUp" || event.code === "KeyW") upHeld = false;
+        if (event.code === "ArrowDown" || event.code === "KeyS") downHeld = false;
+      },
+    });
+    stage.canvas.style.cursor = "pointer";
+
     const emitScore = (delta: number): void => {
-      if (delta !== 0 && !destroyed) context.emit({ kind: "score", score: state.score, delta, combo: state.combo });
+      if (delta !== 0 && !destroyed) {
+        context.emit({
+          kind: "score",
+          score: state.score,
+          delta,
+          combo: state.combo,
+        });
+      }
     };
+
     let lastProgressBucket = -1;
     const emitProgress = (): void => {
       if (destroyed) return;
@@ -49,67 +164,176 @@ export const iceHockeyModule: GameModule = {
         progress: Math.min(1, elapsedMs / totalMs),
       });
     };
+
     const loop = new FixedTimestepLoop({
       update: (dt) => {
+        if (destroyed || paused) return;
+        const keyMove = 640 * dt;
+        if (leftHeld || rightHeld || upHeld || downHeld) {
+          const dx = (rightHeld ? keyMove : 0) - (leftHeld ? keyMove : 0);
+          const dy = (downHeld ? keyMove : 0) - (upHeld ? keyMove : 0);
+          moveIcePaddle(
+            state,
+            state.targetPlayerX + dx,
+            state.targetPlayerY + dy,
+          );
+        }
+        particles.update(dt);
         const res = stepIceHockey(state, dt);
+        for (const pt of res.burstPoints) {
+          particles.burst({
+            x: pt.x,
+            y: pt.y,
+            count: pt.major ? 28 : 10,
+            colors: [pt.color, skin.accentColor, "#FFFFFF"],
+            gravity: 0,
+            drag: 0.94,
+            shapes: pt.major ? ["star", "circle"] : ["circle", "rect"],
+          });
+        }
+        if (res.scoredGoal) audio.play("win");
+        else if (res.concededGoal) audio.play("bomb");
+        else if (res.playerHit) audio.play("catch");
+        else if (res.aiHit || res.wallHit) audio.play("tick");
         emitScore(res.scoreDelta);
         emitProgress();
         if (res.ended && !destroyed) {
           audio.play("win");
-          context.emit({ kind: "finish", score: state.score, durationMs: Math.round(state.elapsedSec * 1000) });
+          context.emit({
+            kind: "finish",
+            score: state.score,
+            durationMs: Math.round(state.elapsedSec * 1000),
+          });
           loop.pause();
         }
       },
       render,
     });
-    const onPointerDown = (e: PointerEvent): void => {
-      if (destroyed || paused || state.phase !== "playing") return;
-      void audio.unlock();
-      const lx = ((e.clientX - cachedRect.left) / (cachedRect.width || 340)) * 750;
-      const ly = ((e.clientY - cachedRect.top) / (cachedRect.height || 400)) * 900;
-      void lx; void ly;
-      moveIcePaddle(state, lx);
-    };
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (destroyed || paused || state.phase !== "playing") return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (e.code === "ArrowLeft") moveIcePaddle(state, state.playerX - 60); else if (e.code === "ArrowRight") moveIcePaddle(state, state.playerX + 60);
-    };
-    canvas.addEventListener("pointerdown", onPointerDown);
-    canvas.addEventListener("pointermove", onPointerDown);
-    win?.addEventListener("keydown", onKeyDown);
-    loadSprite(skin);
-    syncSize();
+
+    void spriteBank.sync(collectHockeyImages(skin));
     render();
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") { ro = new ResizeObserver(() => { syncSize(); render(); }); ro.observe(context.container); }
+
     return {
       start(): void {
-        if (destroyed) return; paused = false; startIceHockey(state);
+        if (destroyed) return;
+        paused = false;
+        pointerDownId = null;
+        leftHeld = false;
+        rightHeld = false;
+        upHeld = false;
+        downHeld = false;
+        particles.clear();
+        startIceHockey(state);
         lastProgressBucket = -1;
         emitProgress();
         context.emit({ kind: "score", score: 0, delta: 0, combo: 0 });
-        if (loop.getState() === "idle") loop.start(); else loop.resume();
+        if (loop.getState() === "idle") loop.start();
+        else loop.resume();
         render();
       },
-      pause(): void { paused = true; loop.pause(); },
-      resume(): void { paused = false; if (state.phase === "playing") loop.resume(); },
-      reset(): void { startIceHockey(state); state.phase = "idle"; loop.pause(); render(); },
-      setMuted(m: boolean): void { audio.setMuted(m); },
-      applySkin(next: Readonly<Record<string, string>>): void { skin = resolveIceHockeySkin(next); loadSprite(skin); render(); },
+      pause(): void {
+        if (destroyed) return;
+        paused = true;
+        pointerDownId = null;
+        leftHeld = false;
+        rightHeld = false;
+        upHeld = false;
+        downHeld = false;
+        pauseIceHockey(state);
+        loop.pause();
+      },
+      resume(): void {
+        if (destroyed) return;
+        paused = false;
+        resumeIceHockey(state);
+        if (state.phase === "playing") loop.resume();
+      },
+      reset(): void {
+        if (destroyed) return;
+        paused = false;
+        pointerDownId = null;
+        leftHeld = false;
+        rightHeld = false;
+        upHeld = false;
+        downHeld = false;
+        particles.clear();
+        resetIceHockey(state);
+        lastProgressBucket = -1;
+        loop.pause();
+        render();
+      },
+      setMuted(m: boolean): void {
+        if (destroyed) return;
+        audio.setMuted(m);
+      },
+      applySkin(next: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
+        skin = resolveIceHockeySkin(next);
+        void spriteBank.sync(collectHockeyImages(skin));
+        render();
+      },
       dispatch(_cmd: ShellCommand): void {},
       destroy(): void {
-        if (destroyed) return; destroyed = true; loop.destroy(); ro?.disconnect();
-        canvas.removeEventListener("pointerdown", onPointerDown);
-        canvas.removeEventListener("pointermove", onPointerDown);
-        win?.removeEventListener("keydown", onKeyDown);
+        if (destroyed) return;
+        destroyed = true;
+        paused = false;
+        pointerDownId = null;
+        leftHeld = false;
+        rightHeld = false;
+        upHeld = false;
+        downHeld = false;
+        loop.destroy();
+        particles.clear();
+        spriteBank.dispose();
+        destroyIceHockey(state);
+        stage.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) context.container.removeChild(canvas);
       },
     };
   },
 };
 
-export { DEFAULT_ICE_HOCKEY_SKIN, iceHockeyEngineParamsSchema, engineParamsSchema, iceHockeyManifest, resolveIceHockeySkin, type IceHockeySkinConfig } from "./manifest.js";
-export { createIceHockeyState, startIceHockey, stepIceHockey } from "./simulation.js";
+export {
+  DEFAULT_ICE_HOCKEY_SKIN,
+  iceHockeyEngineParamsSchema,
+  engineParamsSchema,
+  iceHockeyManifest,
+  resolveIceHockeySkin,
+  type IceHockeyEngineParams,
+  type IceHockeySkinConfig,
+} from "./manifest.js";
+export {
+  resolveIceHockeyBackdropMode,
+  type IceHockeyBackdropMode,
+} from "./renderer.js";
+export {
+  AI_DEFAULT_Y,
+  AI_MALLET_RADIUS,
+  AI_MAX_Y,
+  AI_MIN_Y,
+  GOAL_LEFT,
+  GOAL_RIGHT,
+  MAX_SCORE,
+  PLAYER_DEFAULT_Y,
+  PLAYER_MALLET_RADIUS,
+  PLAYER_MAX_Y,
+  PLAYER_MIN_Y,
+  PUCK_RADIUS,
+  RINK_BOTTOM,
+  RINK_LEFT,
+  RINK_RIGHT,
+  RINK_TOP,
+  createIceHockeyState,
+  destroyIceHockey,
+  moveIcePaddle,
+  pauseIceHockey,
+  resetIceHockey,
+  resumeIceHockey,
+  startIceHockey,
+  stepIceHockey,
+  type IceHockeyBurstPoint,
+  type IceHockeyPopup,
+  type IceHockeyRing,
+  type IceHockeyState,
+  type IceHockeyStepResult,
+} from "./simulation.js";

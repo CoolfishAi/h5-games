@@ -1,13 +1,17 @@
 import {
-  AssetLoader,
-  type AssetImageLike,
   AudioController,
   FixedTimestepLoop,
-  ViewportScaler,
+  ParticleSystem,
+  SkinSpriteBank,
+  createCanvasStage,
 } from "@h5-games/canvas-kit";
-import type { GameModule, GameRuntime, GameRuntimeContext, ShellCommand } from "@h5-games/contract";
+import type {
+  GameModule,
+  GameRuntime,
+  GameRuntimeContext,
+  ShellCommand,
+} from "@h5-games/contract";
 import {
-  pingpongRallyEngineParamsSchema,
   pingpongRallyManifest,
   resolvePingpongRallySkin,
   type PingpongRallySkinConfig,
@@ -15,85 +19,135 @@ import {
 import { renderPingpongRally } from "./renderer.js";
 import {
   createPingpongRallyState,
+  destroyPingpongRally,
   movePlayerPaddle,
+  pausePingpongRally,
+  resetPingpongRally,
+  resumePingpongRally,
   setPingpongKeyDir,
   startPingpongRally,
   stepPingpongRally,
 } from "./simulation.js";
+
+function collectPingpongImages(
+  skin: PingpongRallySkinConfig,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (skin.paddleImage) out.paddleImage = skin.paddleImage;
+  if (skin.bgImage) out.bgImage = skin.bgImage;
+  return out;
+}
 
 export const pingpongRallyModule: GameModule = {
   manifest: pingpongRallyManifest,
   mount(context: GameRuntimeContext): GameRuntime {
     const doc = context.container.ownerDocument;
     const win = doc.defaultView;
-    if (!context.container.style.position || context.container.style.position === "static") {
+    const computedPosition =
+      win?.getComputedStyle?.(context.container).position ||
+      context.container.style.position;
+    if (!computedPosition || computedPosition === "static") {
       context.container.style.position = "relative";
     }
-    const canvas = doc.createElement("canvas");
-    canvas.style.cssText =
-      "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:ew-resize;";
-    canvas.setAttribute("aria-label", pingpongRallyManifest.name);
-    context.container.textContent = "";
-    context.container.appendChild(canvas);
 
-    const ctx = canvas.getContext("2d");
-    const scaler = new ViewportScaler({ logicalWidth: 750, logicalHeight: 900, maxDpr: 2, fit: "contain" });
     const audio = new AudioController({ muted: context.muted });
-    const loader = new AssetLoader({ timeoutMs: 4000 });
+    const particles = new ParticleSystem({ maxParticles: 160 });
     const durationSec = context.snapshot.rules.gameDurationSec ?? 30;
     const state = createPingpongRallyState(durationSec);
-    let skin: PingpongRallySkinConfig = resolvePingpongRallySkin(context.snapshot.skin);
-    let cachedRect = context.container.getBoundingClientRect();
+
+    let skin: PingpongRallySkinConfig = resolvePingpongRallySkin(
+      context.snapshot.skin,
+    );
     let destroyed = false;
     let paused = false;
-    let spriteImg: AssetImageLike | undefined;
-    let skinLoadSeq = 0;
+    let leftPressed = false;
+    let rightPressed = false;
 
-    const loadSprite = (next: PingpongRallySkinConfig): void => {
-      skinLoadSeq += 1;
-      const seq = skinLoadSeq;
-      if (!next.paddleImage) {
-        spriteImg = undefined;
-        return;
-      }
-      void loader.load({ s: next.paddleImage }).then((r) => {
-        if (!destroyed && seq === skinLoadSeq) {
-          spriteImg = r.images.get("s");
-          render();
-        }
-      });
-    };
-
-    const syncSize = (): void => {
-      if (!ctx || destroyed) return;
-      cachedRect = context.container.getBoundingClientRect();
-      const dpr = win && Number.isFinite(win.devicePixelRatio) ? win.devicePixelRatio : 1;
-      scaler.applyToCanvas(
-        canvas,
-        ctx,
-        Math.max(1, Math.round(cachedRect.width || 340)),
-        Math.max(1, Math.round(cachedRect.height || 400)),
-        dpr,
-      );
-    };
-
-    const toLogicalX = (e: PointerEvent): number => {
-      const rect = cachedRect.width > 0 && cachedRect.height > 0 ? cachedRect : context.container.getBoundingClientRect();
-      return scaler.toLogicalPoint(e.clientX, e.clientY, {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width || 340,
-        height: rect.height || 400,
-      }).x;
+    const syncKeyDir = (): void => {
+      const dir: -1 | 0 | 1 =
+        rightPressed === leftPressed ? 0 : rightPressed ? 1 : -1;
+      setPingpongKeyDir(state, dir);
     };
 
     const render = (): void => {
-      if (ctx && !destroyed) renderPingpongRally(ctx, state, skin, spriteImg);
+      if (stage.ctx && !destroyed) {
+        stage.applyTransform();
+        renderPingpongRally(
+          stage.ctx,
+          state,
+          skin,
+          {
+            paddleImage: spriteBank.get("paddleImage"),
+            bgImage: spriteBank.get("bgImage"),
+          },
+          particles,
+        );
+      }
     };
+
+    const spriteBank = new SkinSpriteBank({
+      timeoutMs: 4000,
+      onUpdate: () => {
+        if (!destroyed) render();
+      },
+    });
+
+    const stage = createCanvasStage({
+      container: context.container,
+      logicalWidth: pingpongRallyManifest.logicalWidth,
+      logicalHeight: pingpongRallyManifest.logicalHeight,
+      maxDpr: 2,
+      fit: "contain",
+      ariaLabel: pingpongRallyManifest.name,
+      onResize: () => {
+        render();
+      },
+      onPointerDown: (pt, event) => {
+        if (destroyed || paused || state.phase !== "playing") return;
+        void audio.unlock();
+        try {
+          stage.canvas.setPointerCapture?.(event.pointerId);
+        } catch {
+          // Ignore synthetic PointerEvents without active capture pointerId
+        }
+        movePlayerPaddle(state, pt.x);
+      },
+      onPointerMove: (pt) => {
+        if (destroyed || paused || state.phase !== "playing") return;
+        movePlayerPaddle(state, pt.x);
+      },
+      onKeyDown: (event) => {
+        if (destroyed || paused || state.phase !== "playing") return;
+        if (event.code === "ArrowLeft" || event.code === "KeyA") {
+          event.preventDefault();
+          leftPressed = true;
+          syncKeyDir();
+        } else if (event.code === "ArrowRight" || event.code === "KeyD") {
+          event.preventDefault();
+          rightPressed = true;
+          syncKeyDir();
+        }
+      },
+      onKeyUp: (event) => {
+        if (event.code === "ArrowLeft" || event.code === "KeyA") {
+          leftPressed = false;
+          syncKeyDir();
+        } else if (event.code === "ArrowRight" || event.code === "KeyD") {
+          rightPressed = false;
+          syncKeyDir();
+        }
+      },
+    });
+    stage.canvas.style.cursor = "ew-resize";
 
     const emitScore = (delta: number): void => {
       if (delta !== 0 && !destroyed) {
-        context.emit({ kind: "score", score: state.score, delta, combo: state.combo });
+        context.emit({
+          kind: "score",
+          score: state.score,
+          delta,
+          combo: state.combo,
+        });
       }
     };
 
@@ -115,75 +169,54 @@ export const pingpongRallyModule: GameModule = {
 
     const loop = new FixedTimestepLoop({
       update: (dt) => {
+        if (destroyed || paused) return;
+        particles.update(dt);
         const res = stepPingpongRally(state, dt);
+        for (const pt of res.burstPoints) {
+          particles.burst({
+            x: pt.x,
+            y: pt.y,
+            count: pt.major ? 22 : 10,
+            colors: [pt.color, skin.accentColor, "#FFFFFF"],
+            speedMin: pt.major ? 95 : 65,
+            speedMax: pt.major ? 280 : 190,
+            gravity: 260,
+            drag: 0.95,
+            shapes: pt.major ? ["star", "circle"] : ["circle", "rect"],
+          });
+        }
         if (res.smashTriggered || res.aiBeaten) audio.play("catch");
         else if (res.playerMissed) audio.play("bomb");
-        else if (res.playerReturned) audio.play("tick");
+        else if (res.playerReturned || res.aiReturned || res.wallBounced) {
+          audio.play("tick");
+        }
         emitScore(res.scoreDelta);
         emitProgress();
         if (res.ended && !destroyed) {
           audio.play("win");
-          context.emit({ kind: "finish", score: state.score, durationMs: Math.round(state.elapsedSec * 1000) });
+          context.emit({
+            kind: "finish",
+            score: state.score,
+            durationMs: Math.round(state.elapsedSec * 1000),
+            metrics: { maxCombo: state.maxCombo, maxRally: state.maxRally },
+          });
           loop.pause();
         }
       },
       render,
     });
 
-    const onPointerDown = (e: PointerEvent): void => {
-      if (destroyed || paused || state.phase !== "playing") return;
-      void audio.unlock();
-      movePlayerPaddle(state, toLogicalX(e));
-    };
-
-    const onPointerMove = (e: PointerEvent): void => {
-      if (destroyed || paused || state.phase !== "playing") return;
-      movePlayerPaddle(state, toLogicalX(e));
-    };
-
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (destroyed || paused || state.phase !== "playing") return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (e.code === "ArrowLeft" || e.code === "KeyA") {
-        e.preventDefault();
-        setPingpongKeyDir(state, -1);
-      } else if (e.code === "ArrowRight" || e.code === "KeyD") {
-        e.preventDefault();
-        setPingpongKeyDir(state, 1);
-      }
-    };
-
-    const onKeyUp = (e: KeyboardEvent): void => {
-      if (e.code === "ArrowLeft" || e.code === "KeyA") {
-        if (state.playerKeyDir === -1) setPingpongKeyDir(state, 0);
-      } else if (e.code === "ArrowRight" || e.code === "KeyD") {
-        if (state.playerKeyDir === 1) setPingpongKeyDir(state, 0);
-      }
-    };
-
-    canvas.addEventListener("pointerdown", onPointerDown);
-    canvas.addEventListener("pointermove", onPointerMove);
-    win?.addEventListener("keydown", onKeyDown);
-    win?.addEventListener("keyup", onKeyUp);
-
-    loadSprite(skin);
-    syncSize();
+    void spriteBank.sync(collectPingpongImages(skin));
     render();
-
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver === "function") {
-      ro = new ResizeObserver(() => {
-        syncSize();
-        render();
-      });
-      ro.observe(context.container);
-    }
 
     return {
       start(): void {
         if (destroyed) return;
         paused = false;
+        leftPressed = false;
+        rightPressed = false;
+        particles.clear();
+        void audio.unlock();
         startPingpongRally(state);
         lastProgressBucket = -1;
         emitProgress();
@@ -193,42 +226,54 @@ export const pingpongRallyModule: GameModule = {
         render();
       },
       pause(): void {
+        if (destroyed) return;
         paused = true;
+        leftPressed = false;
+        rightPressed = false;
+        syncKeyDir();
+        pausePingpongRally(state);
         loop.pause();
       },
       resume(): void {
+        if (destroyed) return;
         paused = false;
+        resumePingpongRally(state);
         if (state.phase === "playing") loop.resume();
       },
       reset(): void {
-        startPingpongRally(state);
-        state.phase = "idle";
+        if (destroyed) return;
+        paused = false;
+        leftPressed = false;
+        rightPressed = false;
+        particles.clear();
+        resetPingpongRally(state);
         loop.pause();
         render();
       },
       setMuted(m: boolean): void {
+        if (destroyed) return;
         audio.setMuted(m);
       },
       applySkin(next: Readonly<Record<string, string>>): void {
+        if (destroyed) return;
         skin = resolvePingpongRallySkin(next);
-        loadSprite(skin);
+        void spriteBank.sync(collectPingpongImages(skin));
         render();
       },
-      dispatch(_cmd: ShellCommand): void {},
+      dispatch(_cmd: ShellCommand): void {
+        // Score mode
+      },
       destroy(): void {
         if (destroyed) return;
         destroyed = true;
+        leftPressed = false;
+        rightPressed = false;
         loop.destroy();
-        ro?.disconnect();
-        canvas.removeEventListener("pointerdown", onPointerDown);
-        canvas.removeEventListener("pointermove", onPointerMove);
-        win?.removeEventListener("keydown", onKeyDown);
-        win?.removeEventListener("keyup", onKeyUp);
-        loader.clear();
+        particles.clear();
+        spriteBank.dispose();
+        destroyPingpongRally(state);
+        stage.destroy();
         void audio.dispose();
-        if (canvas.parentElement === context.container) {
-          context.container.removeChild(canvas);
-        }
       },
     };
   },
@@ -236,25 +281,45 @@ export const pingpongRallyModule: GameModule = {
 
 export {
   DEFAULT_PINGPONG_RALLY_SKIN,
-  pingpongRallyEngineParamsSchema,
   engineParamsSchema,
+  pingpongRallyEngineParamsSchema,
   pingpongRallyManifest,
   resolvePingpongRallySkin,
   type PingpongRallyEngineParams,
   type PingpongRallySkinConfig,
 } from "./manifest.js";
 export {
+  renderPingpongRally,
+  type PingpongRenderImages,
+} from "./renderer.js";
+export {
+  AI_PADDLE_W,
   AI_Y,
+  BALL_RADIUS,
   COURT_BOTTOM,
   COURT_LEFT,
   COURT_RIGHT,
   COURT_TOP,
+  MAX_SCORE,
+  NET_Y,
+  PADDLE_H,
+  PLAYER_PADDLE_W,
   PLAYER_Y,
   createPingpongRallyState,
+  destroyPingpongRally,
+  isPingpongRallyDestroyed,
   movePlayerPaddle,
+  pausePingpongRally,
+  resetPingpongRally,
+  resumePingpongRally,
   setPingpongKeyDir,
   startPingpongRally,
   stepPingpongRally,
+  type PingpongBurstPoint,
+  type PingpongPopup,
+  type PingpongRallyPhase,
   type PingpongRallyState,
+  type PingpongRing,
   type PingpongStepResult,
+  type PingpongTrailPoint,
 } from "./simulation.js";

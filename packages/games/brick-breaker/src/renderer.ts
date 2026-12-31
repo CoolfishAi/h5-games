@@ -1,4 +1,9 @@
-import type { AssetImageLike } from "@h5-games/canvas-kit";
+import {
+  drawRoundedRectPath,
+  isDrawableImage,
+  type AssetImageLike,
+  type ParticleSystem,
+} from "@h5-games/canvas-kit";
 import type { BrickBreakerSkinConfig } from "./manifest.js";
 import type { BrickBreakerSnapshot } from "./simulation.js";
 
@@ -10,37 +15,16 @@ export function resolveBrickBreakerBackdropMode(
   return skin.bgImage.trim().length > 0 ? "transparent" : "gradient";
 }
 
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-): void {
-  const r = Math.min(radius, width / 2, height / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + width - r, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-  ctx.lineTo(x + width, y + height - r);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-  ctx.lineTo(x + r, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
 export interface BrickBreakerRenderArgs {
   readonly ctx: CanvasRenderingContext2D;
   readonly snapshot: BrickBreakerSnapshot;
   readonly skin: BrickBreakerSkinConfig;
   readonly images: ReadonlyMap<string, AssetImageLike>;
+  readonly particles?: ParticleSystem;
 }
 
 export function renderBrickBreakerCanvas(args: BrickBreakerRenderArgs): void {
-  const { ctx, snapshot, skin, images } = args;
+  const { ctx, snapshot, skin, images, particles } = args;
   const { logicalWidth: w, logicalHeight: h } = snapshot;
 
   ctx.clearRect(0, 0, w, h);
@@ -63,7 +47,7 @@ export function renderBrickBreakerCanvas(args: BrickBreakerRenderArgs): void {
   }
 
   // Subtle arena border rails
-  ctx.strokeStyle = "rgba(56, 189, 248, 0.32)";
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.36)";
   ctx.lineWidth = 3;
   drawRoundedRectPath(ctx, 16, 96, w - 32, h - 130, 22);
   ctx.stroke();
@@ -84,8 +68,8 @@ export function renderBrickBreakerCanvas(args: BrickBreakerRenderArgs): void {
       g.addColorStop(1, "#D97706");
       ctx.fillStyle = g;
       ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = "#FFFBEB";
+      ctx.lineWidth = brick.hp > 1 ? 3.5 : 2.5;
+      ctx.strokeStyle = brick.hp > 1 ? "#FFFFFF" : "#FFFBEB";
       ctx.stroke();
     } else {
       const g = ctx.createLinearGradient(
@@ -98,8 +82,9 @@ export function renderBrickBreakerCanvas(args: BrickBreakerRenderArgs): void {
       g.addColorStop(1, "#581C87");
       ctx.fillStyle = g;
       ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "rgba(232, 121, 249, 0.72)";
+      ctx.lineWidth = brick.hp > 1 ? 3 : 2;
+      ctx.strokeStyle =
+        brick.hp > 1 ? "#E0F2FE" : "rgba(232, 121, 249, 0.72)";
       ctx.stroke();
     }
 
@@ -114,18 +99,21 @@ export function renderBrickBreakerCanvas(args: BrickBreakerRenderArgs): void {
     );
     ctx.fillStyle = "rgba(255, 255, 255, 0.34)";
     ctx.fill();
+
+    // Multi-hit crack or armor indicator
+    if (brick.maxHp > 1 && brick.hp === 1) {
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(brick.x + brick.width * 0.32, brick.y + 6);
+      ctx.lineTo(brick.x + brick.width * 0.5, brick.y + brick.height * 0.52);
+      ctx.lineTo(brick.x + brick.width * 0.68, brick.y + brick.height - 6);
+      ctx.stroke();
+    }
   }
 
   // Particles
-  for (const p of snapshot.particles) {
-    const alpha = Math.max(0, 1 - p.ageSec / p.maxAgeSec);
-    ctx.globalAlpha = alpha;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.radius * (0.4 + alpha * 0.6), 0, Math.PI * 2);
-    ctx.fillStyle = p.color;
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
+  particles?.render(ctx);
 
   // Paddle
   const pLeft = snapshot.paddleX - snapshot.paddleWidth / 2;
@@ -141,7 +129,12 @@ export function renderBrickBreakerCanvas(args: BrickBreakerRenderArgs): void {
     snapshot.paddleHeight,
     11,
   );
-  const pGrad = ctx.createLinearGradient(pLeft, pTop, pLeft, pTop + snapshot.paddleHeight);
+  const pGrad = ctx.createLinearGradient(
+    pLeft,
+    pTop,
+    pLeft,
+    pTop + snapshot.paddleHeight,
+  );
   pGrad.addColorStop(0, "#E0F2FE");
   pGrad.addColorStop(0.5, skin.paddleColor);
   pGrad.addColorStop(1, "#0369A1");
@@ -154,11 +147,12 @@ export function renderBrickBreakerCanvas(args: BrickBreakerRenderArgs): void {
   const orbImg = images.get("orbImage");
   ctx.save();
   ctx.translate(orb.x, orb.y);
+  ctx.rotate(orb.angle);
   ctx.shadowColor = skin.accentColor;
   ctx.shadowBlur = 20;
-  if (orbImg && (orbImg.naturalWidth ?? 0) > 0 && (orbImg.naturalHeight ?? 0) > 0) {
+  if (isDrawableImage(orbImg)) {
     const size = orb.radius * 2.4;
-    ctx.drawImage(orbImg as CanvasImageSource, -size / 2, -size / 2, size, size);
+    ctx.drawImage(orbImg, -size / 2, -size / 2, size, size);
   } else {
     ctx.beginPath();
     ctx.arc(0, 0, orb.radius, 0, Math.PI * 2);
