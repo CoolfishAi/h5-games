@@ -1,4 +1,5 @@
 import type { GameModule, GameRuntime, GameRuntimeContext, ShellCommand } from "@h5-games/contract";
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import {
   CAKE_SLOT_COUNT,
   CAKE_TARGET_COUNT,
@@ -113,6 +114,12 @@ export const cakeDecorModule: GameModule = {
     root.append(headerCard, stageWrap, statusBar, controlsWrap);
 
     const applySkinToDom = (): void => {
+      bindSkinCssVars(root, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
       headerCard.style.borderColor = skin.accentColor;
       controlsWrap.style.borderColor = skin.accentColor;
       turntableRing.style.border = `4px solid ${skin.accentColor}`;

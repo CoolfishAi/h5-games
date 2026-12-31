@@ -6,6 +6,12 @@ import type {
   ShellCommand,
 } from "@h5-games/contract";
 import {
+  bindSkinCssVars,
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
+import {
   DEFAULT_TANGRAM_FIT_SKIN,
   engineParamsSchema,
   resolveTangramFitSkin,
@@ -469,29 +475,53 @@ export function findSnapPlacement(
 }
 
 export class TangramFitController {
-  score = 0;
-  combo = 0;
-  elapsedMs = 0;
   puzzleIndex = 0;
   clearedCount = 0;
   pieces: TangramPieceState[] = [];
   selectedPieceId: string | null = null;
   statusMessage = "选彩块、按需旋转并轻触剪影吸附";
-  phase: "idle" | "playing" | "paused" | "ended" = "idle";
 
   private silhouetteSet = new Set<number>();
   private scoredPieceIds = new Set<string>();
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private lastWallMs: number | null = null;
-  private destroyed = false;
+  private readonly timer: DomScoreTimer;
 
   constructor(
-    private readonly durSec: number,
-    private readonly onEmit: (e: GameEvent) => void,
+    durSec: number,
+    onEmit: (e: GameEvent) => void,
     private readonly onUi?: () => void,
-    private readonly now: () => number = () => Date.now(),
+    now: () => number = () => Date.now(),
   ) {
+    this.timer = createScoreTimer({
+      durationSec: durSec,
+      tickIntervalMs: 100,
+      progressEmitIntervalMs: 100,
+      maxScore: MAX_TANGRAM_SCORE,
+      now,
+      onEmit,
+      getFinishMetrics: () => ({ clearedSilhouettes: this.clearedCount }),
+      onFinish: () => this.onUi?.(),
+    });
     this.loadPuzzle(0);
+  }
+
+  get phase(): ScoreTimerPhase {
+    return this.timer.getSnapshot().phase;
+  }
+
+  get score(): number {
+    return this.timer.getSnapshot().score;
+  }
+
+  set score(value: number) {
+    this.timer.setScore(value);
+  }
+
+  get combo(): number {
+    return this.timer.getSnapshot().combo;
+  }
+
+  get elapsedMs(): number {
+    return this.timer.getSnapshot().elapsedMs;
   }
 
   currentPuzzle(): TangramPuzzleDef {
@@ -536,53 +566,17 @@ export class TangramFitController {
     this.selectedPieceId = next?.def.id ?? null;
   }
 
-  private startInterval(): void {
-    if (this.destroyed || this.timer !== null) return;
-    this.lastWallMs = this.now();
-    this.timer = setInterval(() => {
-      if (this.destroyed || this.phase !== "playing") return;
-      const cur = this.now();
-      const prev = this.lastWallMs ?? cur;
-      this.lastWallMs = cur;
-      const wallDelta = cur - prev;
-      if (Number.isFinite(wallDelta) && wallDelta > 0) {
-        this.tick(wallDelta);
-      }
-    }, 100);
-  }
-
-  private syncWallClock(): void {
-    if (this.destroyed || this.phase !== "playing" || this.lastWallMs === null) {
-      return;
-    }
-    const cur = this.now();
-    const wallDelta = cur - this.lastWallMs;
-    this.lastWallMs = cur;
-    if (Number.isFinite(wallDelta) && wallDelta > 0) {
-      this.tick(wallDelta);
-    }
-  }
-
   start(): void {
-    if (this.destroyed) return;
-    this.stop();
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.clearedCount = 0;
     this.loadPuzzle(0);
     this.statusMessage = `当前剪影：${this.currentPuzzle().name}，轻触拼合`;
-    this.phase = "playing";
-    const totalMs = Math.max(1, this.durSec * 1000);
-    this.onEmit({ kind: "progress", remainingMs: totalMs, elapsedMs: 0, progress: 0 });
-    this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.startInterval();
+    this.timer.start();
     this.onUi?.();
   }
 
   selectPiece(pieceId: string): boolean {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     const piece = this.pieces.find((p) => p.def.id === pieceId);
     if (!piece || piece.placedIndices !== null) return false;
     this.selectedPieceId = pieceId;
@@ -592,8 +586,7 @@ export class TangramFitController {
   }
 
   rotateSelected(): boolean {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing" || !this.selectedPieceId) return false;
+    if (!this.timer.syncClock() || !this.selectedPieceId) return false;
     const piece = this.pieces.find((p) => p.def.id === this.selectedPieceId);
     if (!piece || piece.placedIndices !== null) return false;
     piece.rotation = (piece.rotation + 1) % 4;
@@ -603,8 +596,7 @@ export class TangramFitController {
   }
 
   tapBoardCell(index: number): boolean {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     if (index < 0 || index >= TANGRAM_CELL_COUNT) return false;
 
     const occupied = this.getOccupiedMap();
@@ -652,6 +644,7 @@ export class TangramFitController {
 
     piece.placedIndices = snap;
     let gained = 0;
+    let nextCombo = this.combo;
     if (!this.scoredPieceIds.has(piece.def.id)) {
       this.scoredPieceIds.add(piece.def.id);
       gained += TANGRAM_PIECE_POINTS;
@@ -661,8 +654,8 @@ export class TangramFitController {
     const filledCount = this.getOccupiedMap().size;
     if (allPlaced && filledCount === this.silhouetteSet.size) {
       this.clearedCount += 1;
-      this.combo += 1;
-      const comboBonus = Math.min(20, (this.combo - 1) * 5);
+      nextCombo += 1;
+      const comboBonus = Math.min(20, (nextCombo - 1) * 5);
       gained += TANGRAM_CLEAR_BONUS + comboBonus;
       const solvedName = this.currentPuzzle().name;
       this.loadPuzzle(this.puzzleIndex + 1);
@@ -673,15 +666,7 @@ export class TangramFitController {
     }
 
     if (gained > 0) {
-      const nextScore = clampTangramScore(this.score + gained);
-      const delta = nextScore - this.score;
-      this.score = nextScore;
-      this.onEmit({
-        kind: "score",
-        score: this.score,
-        delta,
-        combo: this.combo,
-      });
+      this.timer.addScore(gained, nextCombo);
     }
 
     this.onUi?.();
@@ -689,88 +674,49 @@ export class TangramFitController {
   }
 
   resetCurrentPuzzle(): boolean {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing") return false;
-    const hadCombo = this.combo > 0;
+    if (!this.timer.syncClock()) return false;
     for (const piece of this.pieces) {
       piece.placedIndices = null;
       piece.rotation = piece.def.initialRotation;
     }
-    this.combo = 0;
     this.selectedPieceId = this.pieces[0]?.def.id ?? null;
     this.statusMessage = `已重置「${this.currentPuzzle().name}」`;
-    if (hadCombo) {
-      this.onEmit({ kind: "score", score: this.score, delta: 0, combo: 0 });
-    }
+    this.timer.resetCombo({ emit: true });
     this.onUi?.();
     return true;
   }
 
   tick(ms: number): void {
-    if (this.destroyed || this.phase !== "playing") return;
-    this.elapsedMs += ms;
-    const totalMs = Math.max(1, this.durSec * 1000);
-    const clampedElapsed = Math.min(totalMs, this.elapsedMs);
-    this.onEmit({
-      kind: "progress",
-      remainingMs: Math.max(0, totalMs - clampedElapsed),
-      elapsedMs: clampedElapsed,
-      progress: Math.min(1, clampedElapsed / totalMs),
-    });
-    if (this.elapsedMs >= totalMs) {
-      this.elapsedMs = totalMs;
-      this.phase = "ended";
-      this.stop();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: totalMs,
-        metrics: { clearedSilhouettes: this.clearedCount },
-      });
-      this.onUi?.();
-    }
+    this.timer.tick(ms);
   }
 
   pause(): void {
-    if (this.destroyed || this.phase !== "playing") return;
-    this.syncWallClock();
-    if (this.phase !== "playing") return;
-    this.phase = "paused";
-    this.stop();
+    if (this.timer.isDestroyed || this.phase !== "playing") return;
+    this.timer.pause();
     this.onUi?.();
   }
 
   resume(): void {
-    if (this.destroyed || this.phase !== "paused") return;
-    this.phase = "playing";
-    this.startInterval();
+    if (this.timer.isDestroyed || this.phase !== "paused") return;
+    this.timer.resume();
     this.onUi?.();
   }
 
   reset(): void {
-    if (this.destroyed) return;
-    this.stop();
-    this.phase = "idle";
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.clearedCount = 0;
     this.loadPuzzle(0);
     this.statusMessage = "选彩块、按需旋转并轻触剪影吸附";
+    this.timer.reset();
     this.onUi?.();
   }
 
   stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
-    this.lastWallMs = null;
+    this.timer.stop();
   }
 
   destroy(): void {
-    this.destroyed = true;
-    this.stop();
+    this.timer.destroy();
   }
 }
 
@@ -820,6 +766,12 @@ export const tangramFitModule: GameModule = {
       "width:100%;max-width:304px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:nowrap;";
 
     const sync = () => {
+      bindSkinCssVars(root, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
       const puzzle = ctrl.currentPuzzle();
       const silhouette = ctrl.getSilhouetteSet();
       const occupied = ctrl.getOccupiedMap();

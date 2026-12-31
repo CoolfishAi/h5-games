@@ -147,6 +147,10 @@ export class DomScoreTimer {
     this.stopInterval();
   }
 
+  get isDestroyed(): boolean {
+    return this.destroyed;
+  }
+
   syncClock(): boolean {
     this.syncWallClock();
     return !this.destroyed && this.phase === "playing";

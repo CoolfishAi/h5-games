@@ -1,4 +1,5 @@
 import type { GameEvent } from "@h5-games/contract";
+import { createScoreTimer, type DomScoreTimer, type ScoreTimerPhase } from "@h5-games/dom-kit";
 
 export type CellCoord = readonly [number, number];
 
@@ -359,16 +360,8 @@ export const LUGGAGE_PUZZLES: readonly LuggagePuzzle[] = [
 const MAX_SCORE = 2000;
 const TICK_INTERVAL_MS = 100;
 
-function clampScore(value: number): number {
-  return Math.max(0, Math.min(MAX_SCORE, Math.round(value)));
-}
-
 export class LuggagePackController {
-  phase: "idle" | "playing" | "paused" | "ended" = "idle";
-  score = 0;
-  combo = 0;
   suitcasesPacked = 0;
-  elapsedMs = 0;
   puzzleIndex = 0;
   grid: (string | null)[][] = [];
   items: RuntimeLuggageItem[] = [];
@@ -377,18 +370,44 @@ export class LuggagePackController {
   statusTone: "neutral" | "good" | "bad" = "neutral";
 
   private scoredItemIds = new Set<string>();
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private lastWallMs: number | null = null;
-  private lastProgressBucket = -1;
-  private destroyed = false;
+  private readonly timer: DomScoreTimer;
 
   constructor(
-    private readonly durationSec: number,
-    private readonly onEmit: (event: GameEvent) => void,
+    durationSec: number,
+    onEmit: (event: GameEvent) => void,
     private readonly onUi?: () => void,
-    private readonly now: () => number = () => Date.now(),
+    now: () => number = () => Date.now(),
   ) {
+    this.timer = createScoreTimer({
+      durationSec,
+      tickIntervalMs: TICK_INTERVAL_MS,
+      progressEmitIntervalMs: 100,
+      maxScore: MAX_SCORE,
+      now,
+      onEmit,
+      onFinish: () => this.onUi?.(),
+    });
     this.loadPuzzle(0);
+  }
+
+  get phase(): ScoreTimerPhase {
+    return this.timer.getSnapshot().phase;
+  }
+
+  get score(): number {
+    return this.timer.getSnapshot().score;
+  }
+
+  set score(value: number) {
+    this.timer.setScore(value);
+  }
+
+  get combo(): number {
+    return this.timer.getSnapshot().combo;
+  }
+
+  get elapsedMs(): number {
+    return this.timer.getSnapshot().elapsedMs;
   }
 
   get currentPuzzle(): LuggagePuzzle {
@@ -431,54 +450,18 @@ export class LuggagePackController {
     this.scoredItemIds.clear();
   }
 
-  private startInterval(): void {
-    if (this.destroyed || this.timer !== null) return;
-    this.lastWallMs = this.now();
-    this.timer = setInterval(() => {
-      if (this.destroyed || this.phase !== "playing") return;
-      const cur = this.now();
-      const prev = this.lastWallMs ?? cur;
-      this.lastWallMs = cur;
-      const wallDelta = cur - prev;
-      if (Number.isFinite(wallDelta) && wallDelta > 0) {
-        this.tick(wallDelta);
-      }
-    }, TICK_INTERVAL_MS);
-  }
-
-  private syncWallClock(): void {
-    if (this.destroyed || this.phase !== "playing" || this.lastWallMs === null) {
-      return;
-    }
-    const cur = this.now();
-    const wallDelta = cur - this.lastWallMs;
-    this.lastWallMs = cur;
-    if (Number.isFinite(wallDelta) && wallDelta > 0) {
-      this.tick(wallDelta);
-    }
-  }
-
   start(): void {
-    if (this.destroyed) return;
-    this.stop();
-    this.phase = "playing";
-    this.score = 0;
-    this.combo = 0;
+    if (this.timer.isDestroyed) return;
     this.suitcasesPacked = 0;
-    this.elapsedMs = 0;
     this.loadPuzzle(0);
     this.statusText = `正在打包：${this.currentPuzzle.destination}，填满 16 格封箱 +45！`;
     this.statusTone = "neutral";
-    this.lastProgressBucket = -1;
-    this.emitProgress();
-    this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.startInterval();
+    this.timer.start();
     this.onUi?.();
   }
 
   selectItem(itemId: string): boolean {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     const item = this.getItemById(itemId);
     if (!item) return false;
     if (item.placed) {
@@ -492,8 +475,7 @@ export class LuggagePackController {
   }
 
   rotateSelected(): boolean {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     const item = this.getItemById(this.selectedItemId);
     if (!item || item.placed) return false;
     item.rotation = (item.rotation + 1) % 4;
@@ -504,8 +486,7 @@ export class LuggagePackController {
   }
 
   clearBoard(): void {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing") return;
+    if (!this.timer.syncClock()) return;
     this.grid = Array.from({ length: GRID_SIZE }, () =>
       Array.from({ length: GRID_SIZE }, () => null),
     );
@@ -546,8 +527,7 @@ export class LuggagePackController {
   }
 
   tapCell(row: number, col: number): boolean {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     if (row < 0 || row >= GRID_SIZE || col < 0 || col >= GRID_SIZE) return false;
 
     const existingId = this.grid[row]?.[col];
@@ -567,8 +547,7 @@ export class LuggagePackController {
   }
 
   placeSelectedAt(row: number, col: number, allowSmartAnchor = false): boolean {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     const item = this.getItemById(this.selectedItemId);
     if (!item || item.placed) return false;
 
@@ -611,14 +590,14 @@ export class LuggagePackController {
     let itemGained = 0;
     if (!this.scoredItemIds.has(item.spec.id)) {
       this.scoredItemIds.add(item.spec.id);
-      itemGained = this.addScore(ITEM_PLACE_POINTS);
+      itemGained = this.timer.addScore(ITEM_PLACE_POINTS);
     }
 
     // Check 100% suitcase completion (16/16 cells)
     if (this.filledCellCount >= GRID_SIZE * GRID_SIZE) {
-      this.combo += 1;
+      const nextCombo = this.combo + 1;
       this.suitcasesPacked += 1;
-      const bonusGained = this.addScore(SUITCASE_COMPLETE_BONUS);
+      const bonusGained = this.timer.addScore(SUITCASE_COMPLETE_BONUS, nextCombo);
       const nextIdx = (this.puzzleIndex + 1) % LUGGAGE_PUZZLES.length;
       this.loadPuzzle(nextIdx);
       this.statusText = `拉链封箱成功 +${itemGained + bonusGained}！下一站：${this.currentPuzzle.destination}`;
@@ -640,87 +619,36 @@ export class LuggagePackController {
   }
 
   tick(ms: number): void {
-    if (this.destroyed || this.phase !== "playing") return;
-    this.elapsedMs += ms;
-    this.emitProgress();
-
-    const totalMs = Math.max(1, Math.round(this.durationSec * 1000));
-    if (this.elapsedMs >= totalMs) {
-      this.phase = "ended";
-      this.stop();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: Math.min(totalMs, Math.round(this.elapsedMs)),
-      });
-    }
-    this.onUi?.();
+    this.timer.tick(ms);
   }
 
   pause(): void {
-    if (this.destroyed || this.phase !== "playing") return;
-    this.syncWallClock();
-    if (this.phase !== "playing") return;
-    this.phase = "paused";
-    this.stop();
+    if (this.timer.isDestroyed || this.phase !== "playing") return;
+    this.timer.pause();
     this.onUi?.();
   }
 
   resume(): void {
-    if (this.destroyed || this.phase !== "paused") return;
-    this.phase = "playing";
-    this.startInterval();
+    if (this.timer.isDestroyed || this.phase !== "paused") return;
+    this.timer.resume();
     this.onUi?.();
   }
 
   reset(): void {
-    if (this.destroyed) return;
-    this.stop();
-    this.phase = "idle";
-    this.score = 0;
-    this.combo = 0;
+    if (this.timer.isDestroyed) return;
     this.suitcasesPacked = 0;
-    this.elapsedMs = 0;
     this.loadPuzzle(0);
     this.statusText = "选择下方物品，可点击“旋转90°”后点格装入 4×4 行李箱";
     this.statusTone = "neutral";
+    this.timer.reset();
     this.onUi?.();
   }
 
   stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
-    this.lastWallMs = null;
+    this.timer.stop();
   }
 
   destroy(): void {
-    this.destroyed = true;
-    this.stop();
-  }
-
-  private addScore(points: number): number {
-    const next = clampScore(this.score + points);
-    const delta = next - this.score;
-    this.score = next;
-    if (delta !== 0) {
-      this.onEmit({ kind: "score", score: this.score, delta, combo: this.combo });
-    }
-    return delta;
-  }
-
-  private emitProgress(): void {
-    const totalMs = Math.max(1, Math.round(this.durationSec * 1000));
-    const clampedElapsed = Math.min(totalMs, Math.round(this.elapsedMs));
-    const bucket = Math.floor(clampedElapsed / 100);
-    if (bucket === this.lastProgressBucket && clampedElapsed < totalMs) return;
-    this.lastProgressBucket = bucket;
-    this.onEmit({
-      kind: "progress",
-      remainingMs: Math.max(0, totalMs - clampedElapsed),
-      elapsedMs: clampedElapsed,
-      progress: Math.min(1, clampedElapsed / totalMs),
-    });
+    this.timer.destroy();
   }
 }

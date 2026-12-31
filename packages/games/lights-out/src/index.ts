@@ -6,6 +6,12 @@ import type {
   ShellCommand,
 } from "@h5-games/contract";
 import {
+  bindSkinCssVars,
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
+import {
   DEFAULT_LIGHTS_OUT_SKIN,
   engineParamsSchema,
   lightsOutEngineParamsSchema,
@@ -143,30 +149,54 @@ export function generateLightsOutPuzzle(
 }
 
 export class LightsOutController {
-  score = 0;
-  combo = 0;
-  elapsedMs = 0;
   levelIndex = 0;
   clearedBoards = 0;
   moves = 0;
   puzzle: LightsOutPuzzle;
   board: boolean[] = [];
   statusMessage = "轻触灯泡，点亮全盘霓虹灯珠";
-  phase: "idle" | "playing" | "paused" | "ended" = "idle";
 
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private lastWallMs: number | null = null;
-  private destroyed = false;
+  private readonly timer: DomScoreTimer;
 
   constructor(
-    private readonly durSec: number,
-    private readonly onEmit: (e: GameEvent) => void,
+    durSec: number,
+    onEmit: (e: GameEvent) => void,
     private readonly onUi?: () => void,
     private readonly baseSeed = 202620,
-    private readonly now: () => number = () => Date.now(),
+    now: () => number = () => Date.now(),
   ) {
+    this.timer = createScoreTimer({
+      durationSec: durSec,
+      tickIntervalMs: 100,
+      progressEmitIntervalMs: 100,
+      maxScore: MAX_LIGHTS_OUT_SCORE,
+      now,
+      onEmit,
+      getFinishMetrics: () => ({ clearedBoards: this.clearedBoards }),
+      onFinish: () => this.onUi?.(),
+    });
     this.puzzle = generateLightsOutPuzzle(0, this.baseSeed);
     this.board = [...this.puzzle.initialBoard];
+  }
+
+  get phase(): ScoreTimerPhase {
+    return this.timer.getSnapshot().phase;
+  }
+
+  get score(): number {
+    return this.timer.getSnapshot().score;
+  }
+
+  set score(value: number) {
+    this.timer.setScore(value);
+  }
+
+  get combo(): number {
+    return this.timer.getSnapshot().combo;
+  }
+
+  get elapsedMs(): number {
+    return this.timer.getSnapshot().elapsedMs;
   }
 
   private loadLevel(level: number): void {
@@ -184,53 +214,17 @@ export class LightsOutController {
     return count;
   }
 
-  private startInterval(): void {
-    if (this.destroyed || this.timer !== null) return;
-    this.lastWallMs = this.now();
-    this.timer = setInterval(() => {
-      if (this.destroyed || this.phase !== "playing") return;
-      const cur = this.now();
-      const prev = this.lastWallMs ?? cur;
-      this.lastWallMs = cur;
-      const wallDelta = cur - prev;
-      if (Number.isFinite(wallDelta) && wallDelta > 0) {
-        this.tick(wallDelta);
-      }
-    }, 100);
-  }
-
-  private syncWallClock(): void {
-    if (this.destroyed || this.phase !== "playing" || this.lastWallMs === null) {
-      return;
-    }
-    const cur = this.now();
-    const wallDelta = cur - this.lastWallMs;
-    this.lastWallMs = cur;
-    if (Number.isFinite(wallDelta) && wallDelta > 0) {
-      this.tick(wallDelta);
-    }
-  }
-
   start(): void {
-    if (this.destroyed) return;
-    this.stop();
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.clearedBoards = 0;
     this.loadLevel(0);
     this.statusMessage = `目标：全部点亮 (${this.puzzle.parMoves} 步可解)`;
-    this.phase = "playing";
-    const totalMs = Math.max(1, this.durSec * 1000);
-    this.onEmit({ kind: "progress", remainingMs: totalMs, elapsedMs: 0, progress: 0 });
-    this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.startInterval();
+    this.timer.start();
     this.onUi?.();
   }
 
   toggleCell(index: number): boolean {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     if (index < 0 || index >= this.board.length) return false;
 
     this.board = toggleLightsOutBoard(this.board, this.puzzle.size, index);
@@ -238,22 +232,13 @@ export class LightsOutController {
 
     if (isLightsOutSolved(this.board)) {
       this.clearedBoards += 1;
-      this.combo += 1;
+      const nextCombo = this.combo + 1;
       const effBonus = computeLightsOutEfficiencyBonus(this.moves, this.puzzle.parMoves);
-      const comboBonus = Math.min(20, (this.combo - 1) * 5);
+      const comboBonus = Math.min(20, (nextCombo - 1) * 5);
       const gained = LIGHTS_OUT_CLEAR_BONUS + effBonus + comboBonus;
-      const nextScore = clampLightsOutScore(this.score + gained);
-      const delta = nextScore - this.score;
-      this.score = nextScore;
-
       this.loadLevel(this.levelIndex + 1);
       this.statusMessage = `全亮通关 +${gained}！挑战第 ${this.levelIndex + 1} 关`;
-      this.onEmit({
-        kind: "score",
-        score: this.score,
-        delta,
-        combo: this.combo,
-      });
+      this.timer.addScore(gained, nextCombo);
     } else {
       const remainingOff = this.board.length - this.litCount();
       this.statusMessage = `还差 ${remainingOff} 盏灯珠亮起`;
@@ -264,85 +249,46 @@ export class LightsOutController {
   }
 
   resetCurrentBoard(): boolean {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing") return false;
-    const hadCombo = this.combo > 0;
+    if (!this.timer.syncClock()) return false;
     this.board = [...this.puzzle.initialBoard];
     this.moves = 0;
-    this.combo = 0;
     this.statusMessage = `已重置本盘（参考 ${this.puzzle.parMoves} 步）`;
-    if (hadCombo) {
-      this.onEmit({ kind: "score", score: this.score, delta: 0, combo: 0 });
-    }
+    this.timer.resetCombo({ emit: true });
     this.onUi?.();
     return true;
   }
 
   tick(ms: number): void {
-    if (this.destroyed || this.phase !== "playing") return;
-    this.elapsedMs += ms;
-    const totalMs = Math.max(1, this.durSec * 1000);
-    const clampedElapsed = Math.min(totalMs, this.elapsedMs);
-    this.onEmit({
-      kind: "progress",
-      remainingMs: Math.max(0, totalMs - clampedElapsed),
-      elapsedMs: clampedElapsed,
-      progress: Math.min(1, clampedElapsed / totalMs),
-    });
-    if (this.elapsedMs >= totalMs) {
-      this.elapsedMs = totalMs;
-      this.phase = "ended";
-      this.stop();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: totalMs,
-        metrics: { clearedBoards: this.clearedBoards },
-      });
-      this.onUi?.();
-    }
+    this.timer.tick(ms);
   }
 
   pause(): void {
-    if (this.destroyed || this.phase !== "playing") return;
-    this.syncWallClock();
-    if (this.phase !== "playing") return;
-    this.phase = "paused";
-    this.stop();
+    if (this.timer.isDestroyed || this.phase !== "playing") return;
+    this.timer.pause();
     this.onUi?.();
   }
 
   resume(): void {
-    if (this.destroyed || this.phase !== "paused") return;
-    this.phase = "playing";
-    this.startInterval();
+    if (this.timer.isDestroyed || this.phase !== "paused") return;
+    this.timer.resume();
     this.onUi?.();
   }
 
   reset(): void {
-    if (this.destroyed) return;
-    this.stop();
-    this.phase = "idle";
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.clearedBoards = 0;
     this.loadLevel(0);
     this.statusMessage = "轻触灯泡，点亮全盘霓虹灯珠";
+    this.timer.reset();
     this.onUi?.();
   }
 
   stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
-    this.lastWallMs = null;
+    this.timer.stop();
   }
 
   destroy(): void {
-    this.destroyed = true;
-    this.stop();
+    this.timer.destroy();
   }
 }
 
@@ -384,6 +330,12 @@ export const lightsOutModule: GameModule = {
     controlsRow.appendChild(resetBtn);
 
     const sync = () => {
+      bindSkinCssVars(root, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
       const size = ctrl.puzzle.size;
       const total = size * size;
       const cellPx = size === 3 ? 76 : 58;

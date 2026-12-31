@@ -1,4 +1,5 @@
 import type { GameEvent } from "@h5-games/contract";
+import { createScoreTimer, type DomScoreTimer, type ScoreTimerPhase } from "@h5-games/dom-kit";
 
 export type CakeTopping = "🍓" | "🧁" | "⭐" | "🍒";
 
@@ -50,18 +51,10 @@ export const CAKE_ORDERS: readonly CakeOrderTemplate[] = [
 const MAX_SCORE = 2000;
 const TICK_INTERVAL_MS = 40;
 
-function clampScore(value: number): number {
-  return Math.max(0, Math.min(MAX_SCORE, Math.round(value)));
-}
-
 export type PipeDecorOutcome = "placed" | "deluxe" | "duplicate" | "miss" | "ignored";
 
 export class CakeDecorController {
-  phase: "idle" | "playing" | "paused" | "ended" = "idle";
-  score = 0;
-  combo = 0;
   cakesServed = 0;
-  elapsedMs = 0;
   orderIndex = 0;
   cursorAngleDeg = 0;
   nozzleIndex = 0;
@@ -70,18 +63,53 @@ export class CakeDecorController {
   statusText = "看准旋转裱花嘴对准发光槽，点击“点缀装饰”或按空格键";
   statusTone: "neutral" | "good" | "bad" = "neutral";
 
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private lastWallMs: number | null = null;
-  private lastProgressBucket = -1;
-  private destroyed = false;
+  private readonly timer: DomScoreTimer;
 
   constructor(
-    private readonly durationSec: number,
-    private readonly onEmit: (event: GameEvent) => void,
+    durationSec: number,
+    onEmit: (event: GameEvent) => void,
     private readonly onUi?: () => void,
-    private readonly now: () => number = () => Date.now(),
+    now: () => number = () => Date.now(),
   ) {
+    this.timer = createScoreTimer({
+      durationSec,
+      tickIntervalMs: TICK_INTERVAL_MS,
+      progressEmitIntervalMs: 100,
+      maxScore: MAX_SCORE,
+      now,
+      onEmit,
+      onTick: (_snap, deltaMs) => {
+        if (deltaMs > 0) {
+          const dtSec = deltaMs / 1000;
+          const degPerSec = 112 + Math.min(72, this.cakesServed * 12);
+          this.cursorAngleDeg = (this.cursorAngleDeg + degPerSec * dtSec) % 360;
+          this.nozzleIndex =
+            Math.floor(this.cursorAngleDeg / (360 / CAKE_SLOT_COUNT)) % CAKE_SLOT_COUNT;
+        }
+        this.onUi?.();
+      },
+    });
     this.loadOrder(0);
+  }
+
+  get phase(): ScoreTimerPhase {
+    return this.timer.getSnapshot().phase;
+  }
+
+  get score(): number {
+    return this.timer.getSnapshot().score;
+  }
+
+  set score(value: number) {
+    this.timer.setScore(value);
+  }
+
+  get combo(): number {
+    return this.timer.getSnapshot().combo;
+  }
+
+  get elapsedMs(): number {
+    return this.timer.getSnapshot().elapsedMs;
   }
 
   get currentOrder(): CakeOrderTemplate {
@@ -109,96 +137,34 @@ export class CakeDecorController {
     this.nextToppingCursor = 0;
   }
 
-  private startInterval(): void {
-    if (this.destroyed || this.timer !== null) return;
-    this.lastWallMs = this.now();
-    this.timer = setInterval(() => {
-      if (this.destroyed || this.phase !== "playing") return;
-      const cur = this.now();
-      const prev = this.lastWallMs ?? cur;
-      this.lastWallMs = cur;
-      const wallDelta = cur - prev;
-      if (Number.isFinite(wallDelta) && wallDelta > 0) {
-        this.tick(wallDelta);
-      }
-    }, TICK_INTERVAL_MS);
-  }
-
-  private syncWallClock(): void {
-    if (this.destroyed || this.phase !== "playing" || this.lastWallMs === null) {
-      return;
-    }
-    const cur = this.now();
-    const wallDelta = cur - this.lastWallMs;
-    this.lastWallMs = cur;
-    if (Number.isFinite(wallDelta) && wallDelta > 0) {
-      this.tick(wallDelta);
-    }
-  }
-
-  private expireIfPastDeadline(): void {
-    if (this.destroyed || this.phase !== "playing" || this.lastWallMs === null) {
-      return;
-    }
-    const cur = this.now();
-    const wallDelta = cur - this.lastWallMs;
-    const totalMs = Math.max(1, Math.round(this.durationSec * 1000));
-    if (
-      Number.isFinite(wallDelta) &&
-      wallDelta > 0 &&
-      this.elapsedMs + wallDelta >= totalMs
-    ) {
-      this.lastWallMs = cur;
-      this.tick(wallDelta);
-    }
-  }
-
   start(): void {
-    if (this.destroyed) return;
-    this.stop();
-    this.phase = "playing";
-    this.score = 0;
-    this.combo = 0;
+    if (this.timer.isDestroyed) return;
     this.cakesServed = 0;
-    this.elapsedMs = 0;
     this.cursorAngleDeg = 0;
     this.nozzleIndex = 0;
     this.loadOrder(0);
     this.statusText = "对准发光裱花槽点缀草莓马卡龙，集齐 6 颗出炉豪华蛋糕！";
     this.statusTone = "neutral";
-    this.lastProgressBucket = -1;
-    this.emitProgress();
-    this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.startInterval();
-    this.onUi?.();
+    this.timer.start();
   }
 
   pipeCurrentSlot(): PipeDecorOutcome {
-    this.expireIfPastDeadline();
-    if (this.destroyed || this.phase !== "playing") return "ignored";
+    if (!this.timer.expireIfPastDeadline()) return "ignored";
     const slot = this.slots[this.nozzleIndex];
     if (!slot) return "ignored";
 
     if (slot.topping !== null) {
-      const hadCombo = this.combo > 0;
-      this.combo = 0;
       this.statusText = "该槽已点缀，重复裱花重置连击！";
       this.statusTone = "bad";
-      if (hadCombo) {
-        this.onEmit({ kind: "score", score: this.score, delta: 0, combo: 0 });
-      }
+      this.timer.resetCombo({ emit: true, syncClock: false });
       this.onUi?.();
       return "duplicate";
     }
 
     if (!slot.isTarget) {
-      const hadCombo = this.combo > 0;
-      this.combo = 0;
       this.statusText = "非发光裱花槽，连击重置！瞄准亮起槽位";
       this.statusTone = "bad";
-      if (hadCombo) {
-        this.onEmit({ kind: "score", score: this.score, delta: 0, combo: 0 });
-      }
+      this.timer.resetCombo({ emit: true, syncClock: false });
       this.onUi?.();
       return "miss";
     }
@@ -206,12 +172,18 @@ export class CakeDecorController {
     const topping = this.nextTopping;
     slot.topping = topping;
     this.nextToppingCursor += 1;
-    this.combo += 1;
-    const stepGain = this.addScore(PIPE_BASE_POINTS + Math.min(20, this.combo));
+    const nextCombo = this.combo + 1;
+    const stepGain = this.timer.addScore(
+      PIPE_BASE_POINTS + Math.min(20, nextCombo),
+      nextCombo,
+      { syncClock: false },
+    );
 
     if (this.filledTargetCount >= CAKE_TARGET_COUNT) {
       this.cakesServed += 1;
-      const bonusGain = this.addScore(DELUXE_CAKE_BONUS);
+      const bonusGain = this.timer.addScore(DELUXE_CAKE_BONUS, nextCombo, {
+        syncClock: false,
+      });
       const nextIdx = (this.orderIndex + 1) % CAKE_ORDERS.length;
       this.loadOrder(nextIdx);
       this.statusText = `豪华蛋糕出炉 +${stepGain + bonusGain}！新订单：${this.currentOrder.name}`;
@@ -227,96 +199,37 @@ export class CakeDecorController {
   }
 
   tick(ms: number): void {
-    if (this.destroyed || this.phase !== "playing") return;
-    this.elapsedMs += ms;
-    const dtSec = ms / 1000;
-
-    // Smooth circular turntable rotation (deg/s) gently ramping with cakesServed
-    const degPerSec = 112 + Math.min(72, this.cakesServed * 12);
-    this.cursorAngleDeg = (this.cursorAngleDeg + degPerSec * dtSec) % 360;
-    this.nozzleIndex = Math.floor(this.cursorAngleDeg / (360 / CAKE_SLOT_COUNT)) % CAKE_SLOT_COUNT;
-
-    this.emitProgress();
-
-    const totalMs = Math.max(1, Math.round(this.durationSec * 1000));
-    if (this.elapsedMs >= totalMs) {
-      this.phase = "ended";
-      this.stop();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: Math.min(totalMs, Math.round(this.elapsedMs)),
-      });
-    }
-    this.onUi?.();
+    this.timer.tick(ms);
   }
 
   pause(): void {
-    if (this.destroyed || this.phase !== "playing") return;
-    this.syncWallClock();
-    if (this.phase !== "playing") return;
-    this.phase = "paused";
-    this.stop();
+    if (this.timer.isDestroyed || this.phase !== "playing") return;
+    this.timer.pause();
     this.onUi?.();
   }
 
   resume(): void {
-    if (this.destroyed || this.phase !== "paused") return;
-    this.phase = "playing";
-    this.startInterval();
+    if (this.timer.isDestroyed || this.phase !== "paused") return;
+    this.timer.resume();
     this.onUi?.();
   }
 
   reset(): void {
-    if (this.destroyed) return;
-    this.stop();
-    this.phase = "idle";
-    this.score = 0;
-    this.combo = 0;
+    if (this.timer.isDestroyed) return;
     this.cakesServed = 0;
-    this.elapsedMs = 0;
     this.cursorAngleDeg = 0;
     this.nozzleIndex = 0;
     this.loadOrder(0);
     this.statusText = "看准旋转裱花嘴对准发光槽，点击“点缀装饰”或按空格键";
     this.statusTone = "neutral";
-    this.onUi?.();
+    this.timer.reset();
   }
 
   stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
-    this.lastWallMs = null;
+    this.timer.stop();
   }
 
   destroy(): void {
-    this.destroyed = true;
-    this.stop();
-  }
-
-  private addScore(points: number): number {
-    const next = clampScore(this.score + points);
-    const delta = next - this.score;
-    this.score = next;
-    if (delta !== 0) {
-      this.onEmit({ kind: "score", score: this.score, delta, combo: this.combo });
-    }
-    return delta;
-  }
-
-  private emitProgress(): void {
-    const totalMs = Math.max(1, Math.round(this.durationSec * 1000));
-    const clampedElapsed = Math.min(totalMs, Math.round(this.elapsedMs));
-    const bucket = Math.floor(clampedElapsed / 100);
-    if (bucket === this.lastProgressBucket && clampedElapsed < totalMs) return;
-    this.lastProgressBucket = bucket;
-    this.onEmit({
-      kind: "progress",
-      remainingMs: Math.max(0, totalMs - clampedElapsed),
-      elapsedMs: clampedElapsed,
-      progress: Math.min(1, clampedElapsed / totalMs),
-    });
+    this.timer.destroy();
   }
 }

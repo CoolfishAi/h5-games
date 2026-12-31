@@ -6,6 +6,12 @@ import type {
   ShellCommand,
 } from "@h5-games/contract";
 import {
+  bindSkinCssVars,
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
+import {
   chessKnightEngineParamsSchema,
   chessKnightManifest,
   DEFAULT_CHESS_KNIGHT_SKIN,
@@ -151,30 +157,54 @@ export function verifyKnightBoardSolvable(board: ChessKnightBoardDef): boolean {
 }
 
 export class ChessKnightController {
-  score = 0;
-  combo = 0;
-  elapsedMs = 0;
   boardIndex = 0;
   clearedBoards = 0;
   knightPos = 12;
   visited = new Set<number>();
   remainingTreasures = new Set<number>();
   statusMessage = "沿发光日字格跃动，收集全部皇家皇冠";
-  phase: "idle" | "playing" | "paused" | "ended" = "idle";
 
   private scoredJumps = new Set<number>();
   private scoredTreasures = new Set<number>();
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private lastWallMs: number | null = null;
-  private destroyed = false;
+  private readonly timer: DomScoreTimer;
 
   constructor(
-    private readonly durSec: number,
-    private readonly onEmit: (e: GameEvent) => void,
+    durSec: number,
+    onEmit: (e: GameEvent) => void,
     private readonly onUi?: () => void,
-    private readonly now: () => number = () => Date.now(),
+    now: () => number = () => Date.now(),
   ) {
+    this.timer = createScoreTimer({
+      durationSec: durSec,
+      tickIntervalMs: 100,
+      progressEmitIntervalMs: 100,
+      maxScore: MAX_CHESS_KNIGHT_SCORE,
+      now,
+      onEmit,
+      getFinishMetrics: () => ({ clearedBoards: this.clearedBoards }),
+      onFinish: () => this.onUi?.(),
+    });
     this.loadBoard(0);
+  }
+
+  get phase(): ScoreTimerPhase {
+    return this.timer.getSnapshot().phase;
+  }
+
+  get score(): number {
+    return this.timer.getSnapshot().score;
+  }
+
+  set score(value: number) {
+    this.timer.setScore(value);
+  }
+
+  get combo(): number {
+    return this.timer.getSnapshot().combo;
+  }
+
+  get elapsedMs(): number {
+    return this.timer.getSnapshot().elapsedMs;
   }
 
   currentBoard(): ChessKnightBoardDef {
@@ -195,57 +225,22 @@ export class ChessKnightController {
     this.scoredTreasures.clear();
   }
 
-  private startInterval(): void {
-    if (this.destroyed || this.timer !== null) return;
-    this.lastWallMs = this.now();
-    this.timer = setInterval(() => {
-      if (this.destroyed || this.phase !== "playing") return;
-      const cur = this.now();
-      const prev = this.lastWallMs ?? cur;
-      this.lastWallMs = cur;
-      const wallDelta = cur - prev;
-      if (Number.isFinite(wallDelta) && wallDelta > 0) {
-        this.tick(wallDelta);
-      }
-    }, 100);
-  }
-
-  private syncWallClock(): void {
-    if (this.destroyed || this.phase !== "playing" || this.lastWallMs === null) {
-      return;
-    }
-    const cur = this.now();
-    const wallDelta = cur - this.lastWallMs;
-    this.lastWallMs = cur;
-    if (Number.isFinite(wallDelta) && wallDelta > 0) {
-      this.tick(wallDelta);
-    }
-  }
-
   start(): void {
-    if (this.destroyed) return;
-    this.stop();
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.clearedBoards = 0;
     this.loadBoard(0);
     this.statusMessage = `${this.currentBoard().name} · 收集 ${this.remainingTreasures.size} 顶皇冠`;
-    this.phase = "playing";
-    const totalMs = Math.max(1, this.durSec * 1000);
-    this.onEmit({ kind: "progress", remainingMs: totalMs, elapsedMs: 0, progress: 0 });
-    this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.startInterval();
+    this.timer.start();
     this.onUi?.();
   }
 
   moveTo(targetIndex: number): boolean {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     if (this.visited.has(targetIndex)) return false;
     if (!isKnightStep(this.knightPos, targetIndex)) return false;
 
     const prevCombo = this.combo;
+    let nextCombo = prevCombo;
     this.knightPos = targetIndex;
     this.visited.add(targetIndex);
 
@@ -257,10 +252,10 @@ export class ChessKnightController {
 
     const grabbedTreasure = this.remainingTreasures.delete(targetIndex);
     if (grabbedTreasure) {
-      this.combo += 1;
+      nextCombo += 1;
       if (!this.scoredTreasures.has(targetIndex)) {
         this.scoredTreasures.add(targetIndex);
-        const comboBonus = Math.min(20, Math.max(0, this.combo - 1) * 4);
+        const comboBonus = Math.min(20, Math.max(0, nextCombo - 1) * 4);
         gained += KNIGHT_TREASURE_POINTS + comboBonus;
       }
     }
@@ -272,7 +267,7 @@ export class ChessKnightController {
       this.loadBoard(this.boardIndex + 1);
       this.statusMessage = `「${clearedName}」皇冠全清 +${KNIGHT_BOARD_CLEAR_BONUS}！`;
     } else if (this.getValidMoves().length === 0) {
-      this.combo = 0;
+      nextCombo = 0;
       this.statusMessage = "陷入死角！点击「重置本盘」继续夺宝";
     } else if (grabbedTreasure) {
       this.statusMessage = `夺得皇冠！还剩 ${this.remainingTreasures.size} 顶`;
@@ -280,16 +275,8 @@ export class ChessKnightController {
       this.statusMessage = `日字奇袭 +${KNIGHT_JUMP_POINTS}，锁定下一顶皇冠`;
     }
 
-    if (gained > 0 || this.combo !== prevCombo) {
-      const nextScore = clampChessKnightScore(this.score + gained);
-      const delta = nextScore - this.score;
-      this.score = nextScore;
-      this.onEmit({
-        kind: "score",
-        score: this.score,
-        delta,
-        combo: this.combo,
-      });
+    if (gained > 0 || nextCombo !== prevCombo) {
+      this.timer.addScore(gained, nextCombo);
     }
 
     this.onUi?.();
@@ -297,87 +284,48 @@ export class ChessKnightController {
   }
 
   resetCurrentBoard(): boolean {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     const def = this.currentBoard();
-    const hadCombo = this.combo > 0;
     this.knightPos = def.start;
     this.visited = new Set<number>([def.start]);
     this.remainingTreasures = new Set<number>(def.treasures);
-    this.combo = 0;
     this.statusMessage = `已重置「${def.name}」，重新规划路线`;
-    if (hadCombo) {
-      this.onEmit({ kind: "score", score: this.score, delta: 0, combo: 0 });
-    }
+    this.timer.resetCombo({ emit: true });
     this.onUi?.();
     return true;
   }
 
   tick(ms: number): void {
-    if (this.destroyed || this.phase !== "playing") return;
-    this.elapsedMs += ms;
-    const totalMs = Math.max(1, this.durSec * 1000);
-    const clampedElapsed = Math.min(totalMs, this.elapsedMs);
-    this.onEmit({
-      kind: "progress",
-      remainingMs: Math.max(0, totalMs - clampedElapsed),
-      elapsedMs: clampedElapsed,
-      progress: Math.min(1, clampedElapsed / totalMs),
-    });
-    if (this.elapsedMs >= totalMs) {
-      this.elapsedMs = totalMs;
-      this.phase = "ended";
-      this.stop();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: totalMs,
-        metrics: { clearedBoards: this.clearedBoards },
-      });
-      this.onUi?.();
-    }
+    this.timer.tick(ms);
   }
 
   pause(): void {
-    if (this.destroyed || this.phase !== "playing") return;
-    this.syncWallClock();
-    if (this.phase !== "playing") return;
-    this.phase = "paused";
-    this.stop();
+    if (this.timer.isDestroyed || this.phase !== "playing") return;
+    this.timer.pause();
     this.onUi?.();
   }
 
   resume(): void {
-    if (this.destroyed || this.phase !== "paused") return;
-    this.phase = "playing";
-    this.startInterval();
+    if (this.timer.isDestroyed || this.phase !== "paused") return;
+    this.timer.resume();
     this.onUi?.();
   }
 
   reset(): void {
-    if (this.destroyed) return;
-    this.stop();
-    this.phase = "idle";
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.clearedBoards = 0;
     this.loadBoard(0);
     this.statusMessage = "沿发光日字格跃动，收集全部皇家皇冠";
+    this.timer.reset();
     this.onUi?.();
   }
 
   stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
-    this.lastWallMs = null;
+    this.timer.stop();
   }
 
   destroy(): void {
-    this.destroyed = true;
-    this.stop();
+    this.timer.destroy();
   }
 }
 
@@ -419,6 +367,12 @@ export const chessKnightModule: GameModule = {
     controlsRow.appendChild(resetBtn);
 
     const sync = () => {
+      bindSkinCssVars(root, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
       const def = ctrl.currentBoard();
       const totalTreasures = def.treasures.length;
       const collected = totalTreasures - ctrl.remainingTreasures.size;

@@ -1,4 +1,5 @@
 import type { GameModule, GameRuntime, GameRuntimeContext, ShellCommand } from "@h5-games/contract";
+import { bindSkinCssVars } from "@h5-games/dom-kit";
 import {
   GRID_SIZE,
   LuggagePackController,
@@ -155,6 +156,12 @@ export const luggagePackModule: GameModule = {
     root.append(headerCard, suitcaseWrap, statusBar, trayWrap);
 
     const applySkinToDom = (): void => {
+      bindSkinCssVars(root, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
       headerCard.style.borderColor = skin.accentColor;
       trayWrap.style.borderColor = skin.accentColor;
       handleBar.style.borderColor = skin.accentColor;

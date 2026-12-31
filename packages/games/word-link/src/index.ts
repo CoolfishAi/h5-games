@@ -6,6 +6,12 @@ import type {
   ShellCommand,
 } from "@h5-games/contract";
 import {
+  bindSkinCssVars,
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
+import {
   DEFAULT_WORD_LINK_SKIN,
   engineParamsSchema,
   resolveWordLinkSkin,
@@ -155,30 +161,57 @@ export function buildShuffledBambooTiles(
 }
 
 export class WordLinkController {
-  score = 0;
-  combo = 0;
-  elapsedMs = 0;
   verseIndex = 0;
   clearedVerses = 0;
   progress = 0;
   tiles: WordLinkTile[] = [];
   wrongTileIndex: number | null = null;
   statusMessage = "依序轻点竹简，诵出五言佳句";
-  phase: "idle" | "playing" | "paused" | "ended" = "idle";
 
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private lastWallMs: number | null = null;
   private flashTimer: ReturnType<typeof setTimeout> | null = null;
-  private destroyed = false;
+  private readonly timer: DomScoreTimer;
 
   constructor(
-    private readonly durSec: number,
-    private readonly onEmit: (e: GameEvent) => void,
+    durSec: number,
+    onEmit: (e: GameEvent) => void,
     private readonly onUi?: () => void,
     private readonly baseSeed = 202619,
-    private readonly now: () => number = () => Date.now(),
+    now: () => number = () => Date.now(),
   ) {
+    this.timer = createScoreTimer({
+      durationSec: durSec,
+      tickIntervalMs: 100,
+      progressEmitIntervalMs: 100,
+      maxScore: MAX_WORD_LINK_SCORE,
+      now,
+      onEmit,
+      getFinishMetrics: () => ({ clearedVerses: this.clearedVerses }),
+      onFinish: () => {
+        this.clearFlashTimer();
+        this.onUi?.();
+      },
+    });
     this.loadVerse(0);
+  }
+
+  get phase(): ScoreTimerPhase {
+    return this.timer.getSnapshot().phase;
+  }
+
+  get score(): number {
+    return this.timer.getSnapshot().score;
+  }
+
+  set score(value: number) {
+    this.timer.setScore(value);
+  }
+
+  get combo(): number {
+    return this.timer.getSnapshot().combo;
+  }
+
+  get elapsedMs(): number {
+    return this.timer.getSnapshot().elapsedMs;
   }
 
   currentVerse(): WordLinkVerse {
@@ -207,70 +240,30 @@ export class WordLinkController {
     );
   }
 
-  private startInterval(): void {
-    if (this.destroyed || this.timer !== null) return;
-    this.lastWallMs = this.now();
-    this.timer = setInterval(() => {
-      if (this.destroyed || this.phase !== "playing") return;
-      const cur = this.now();
-      const prev = this.lastWallMs ?? cur;
-      this.lastWallMs = cur;
-      const wallDelta = cur - prev;
-      if (Number.isFinite(wallDelta) && wallDelta > 0) {
-        this.tick(wallDelta);
-      }
-    }, 100);
-  }
-
-  private syncWallClock(): void {
-    if (this.destroyed || this.phase !== "playing" || this.lastWallMs === null) {
-      return;
-    }
-    const cur = this.now();
-    const wallDelta = cur - this.lastWallMs;
-    this.lastWallMs = cur;
-    if (Number.isFinite(wallDelta) && wallDelta > 0) {
-      this.tick(wallDelta);
-    }
-  }
-
   start(): void {
-    if (this.destroyed) return;
-    this.stop();
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.clearedVerses = 0;
     this.loadVerse(0);
     this.statusMessage = "按诗句顺序点选竹简文字";
-    this.phase = "playing";
-    const totalMs = Math.max(1, this.durSec * 1000);
-    this.onEmit({ kind: "progress", remainingMs: totalMs, elapsedMs: 0, progress: 0 });
-    this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.startInterval();
+    this.timer.start();
     this.onUi?.();
   }
 
   tapTile(tileIndex: number): boolean {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing") return false;
+    if (!this.timer.syncClock()) return false;
     const tile = this.tiles[tileIndex];
     if (!tile || tile.used) return false;
 
     const target = this.expectedChar();
     if (tile.char !== target) {
-      const hadCombo = this.combo > 0;
-      this.combo = 0;
       this.wrongTileIndex = tileIndex;
       this.statusMessage = "字序有误，细品提示再接龙";
-      if (hadCombo) {
-        this.onEmit({ kind: "score", score: this.score, delta: 0, combo: 0 });
-      }
+      this.timer.resetCombo({ emit: true });
       this.clearFlashTimer();
       this.flashTimer = setTimeout(() => {
         this.flashTimer = null;
         this.wrongTileIndex = null;
-        if (!this.destroyed) this.onUi?.();
+        if (!this.timer.isDestroyed) this.onUi?.();
       }, 320);
       this.onUi?.();
       return false;
@@ -280,12 +273,12 @@ export class WordLinkController {
     this.wrongTileIndex = null;
     this.clearFlashTimer();
     this.progress += 1;
-    this.combo += 1;
+    const nextCombo = this.combo + 1;
 
     let gained = WORD_CHAR_POINTS;
     if (this.progress >= WORD_VERSE_LENGTH) {
       this.clearedVerses += 1;
-      const comboBonus = Math.min(20, Math.max(0, this.combo - 1) * 2);
+      const comboBonus = Math.min(20, Math.max(0, nextCombo - 1) * 2);
       gained += WORD_VERSE_BONUS + comboBonus;
       const completed = this.currentVerse().verse;
       this.loadVerse(this.verseIndex + 1);
@@ -294,87 +287,47 @@ export class WordLinkController {
       this.statusMessage = `接龙「${tile.char}」+${WORD_CHAR_POINTS} (${this.progress}/${WORD_VERSE_LENGTH})`;
     }
 
-    const nextScore = clampWordLinkScore(this.score + gained);
-    const delta = nextScore - this.score;
-    this.score = nextScore;
-    this.onEmit({
-      kind: "score",
-      score: this.score,
-      delta,
-      combo: this.combo,
-    });
+    this.timer.addScore(gained, nextCombo);
 
     this.onUi?.();
     return true;
   }
 
   tick(ms: number): void {
-    if (this.destroyed || this.phase !== "playing") return;
-    this.elapsedMs += ms;
-    const totalMs = Math.max(1, this.durSec * 1000);
-    const clampedElapsed = Math.min(totalMs, this.elapsedMs);
-    this.onEmit({
-      kind: "progress",
-      remainingMs: Math.max(0, totalMs - clampedElapsed),
-      elapsedMs: clampedElapsed,
-      progress: Math.min(1, clampedElapsed / totalMs),
-    });
-    if (this.elapsedMs >= totalMs) {
-      this.elapsedMs = totalMs;
-      this.phase = "ended";
-      this.stop();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: totalMs,
-        metrics: { clearedVerses: this.clearedVerses },
-      });
-      this.onUi?.();
-    }
+    this.timer.tick(ms);
   }
 
   pause(): void {
-    if (this.destroyed || this.phase !== "playing") return;
-    this.syncWallClock();
-    if (this.phase !== "playing") return;
-    this.phase = "paused";
+    if (this.timer.isDestroyed || this.phase !== "playing") return;
+    this.timer.pause();
     this.wrongTileIndex = null;
-    this.stop();
+    this.clearFlashTimer();
     this.onUi?.();
   }
 
   resume(): void {
-    if (this.destroyed || this.phase !== "paused") return;
-    this.phase = "playing";
-    this.startInterval();
+    if (this.timer.isDestroyed || this.phase !== "paused") return;
+    this.timer.resume();
     this.onUi?.();
   }
 
   reset(): void {
-    if (this.destroyed) return;
-    this.stop();
-    this.phase = "idle";
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
     this.clearedVerses = 0;
     this.loadVerse(0);
     this.statusMessage = "依序轻点竹简，诵出五言佳句";
+    this.timer.reset();
     this.onUi?.();
   }
 
   stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
-    this.lastWallMs = null;
+    this.timer.stop();
     this.clearFlashTimer();
   }
 
   destroy(): void {
-    this.destroyed = true;
-    this.stop();
+    this.timer.destroy();
+    this.clearFlashTimer();
   }
 }
 
@@ -405,6 +358,12 @@ export const wordLinkModule: GameModule = {
     statusLine.style.cssText = "font-size:12px;font-weight:700;text-align:center;";
 
     const sync = () => {
+      bindSkinCssVars(root, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
       const entry = ctrl.currentVerse();
       const verseChars = [...entry.verse];
 

@@ -6,6 +6,12 @@ import type {
   ShellCommand,
 } from "@h5-games/contract";
 import {
+  bindSkinCssVars,
+  createScoreTimer,
+  type DomScoreTimer,
+  type ScoreTimerPhase,
+} from "@h5-games/dom-kit";
+import {
   DEFAULT_REVERSI_BLITZ_SKIN,
   engineParamsSchema,
   resolveReversiBlitzSkin,
@@ -164,9 +170,6 @@ export function chooseAiReversiMove(
 }
 
 export class ReversiBlitzController {
-  score = 0;
-  combo = 0;
-  elapsedMs = 0;
   boardNumber = 1;
   boardsWon = 0;
   boardsCompleted = 0;
@@ -174,21 +177,59 @@ export class ReversiBlitzController {
   turn: ReversiPlayer = 1;
   lastFlipped = new Set<number>();
   statusMessage = "执金先手，点选发光格夹击翻转黑子";
-  phase: "idle" | "playing" | "paused" | "ended" = "idle";
 
   private aiTurnCount = 0;
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private lastWallMs: number | null = null;
   private aiTimer: ReturnType<typeof setTimeout> | null = null;
-  private destroyed = false;
+  private readonly timer: DomScoreTimer;
 
   constructor(
-    private readonly durSec: number,
-    private readonly onEmit: (e: GameEvent) => void,
+    durSec: number,
+    onEmit: (e: GameEvent) => void,
     private readonly onUi?: () => void,
     private readonly aiDelayMs = 240,
-    private readonly now: () => number = () => Date.now(),
-  ) {}
+    now: () => number = () => Date.now(),
+  ) {
+    this.timer = createScoreTimer({
+      durationSec: durSec,
+      tickIntervalMs: 100,
+      progressEmitIntervalMs: 100,
+      maxScore: MAX_REVERSI_SCORE,
+      now,
+      onEmit,
+      getFinishMetrics: () => ({
+        boardsWon: this.boardsWon,
+        boardsCompleted: this.boardsCompleted,
+      }),
+      onFinish: () => {
+        this.clearAiTimer();
+        this.onUi?.();
+      },
+    });
+  }
+
+  get phase(): ScoreTimerPhase {
+    return this.timer.getSnapshot().phase;
+  }
+
+  get score(): number {
+    return this.timer.getSnapshot().score;
+  }
+
+  set score(value: number) {
+    this.timer.setScore(value);
+  }
+
+  get combo(): number {
+    return this.timer.getSnapshot().combo;
+  }
+
+  set combo(value: number) {
+    this.timer.setScore(this.score, value);
+  }
+
+  get elapsedMs(): number {
+    return this.timer.getSnapshot().elapsedMs;
+  }
 
   getValidPlayerMoves(): Map<number, number[]> {
     return this.turn === 1 ? getValidReversiMoves(this.board, 1) : new Map();
@@ -214,61 +255,22 @@ export class ReversiBlitzController {
     }, this.aiDelayMs);
   }
 
-  private awardScore(gained: number): void {
-    if (gained <= 0) return;
-    const nextScore = clampReversiScore(this.score + gained);
-    const delta = nextScore - this.score;
-    this.score = nextScore;
-    this.onEmit({
-      kind: "score",
-      score: this.score,
-      delta,
-      combo: this.combo,
-    });
-  }
-
-  private startInterval(): void {
-    if (this.destroyed || this.timer !== null) return;
-    this.lastWallMs = this.now();
-    this.timer = setInterval(() => {
-      if (this.destroyed || this.phase !== "playing") return;
-      const cur = this.now();
-      const prev = this.lastWallMs ?? cur;
-      this.lastWallMs = cur;
-      const wallDelta = cur - prev;
-      if (Number.isFinite(wallDelta) && wallDelta > 0) {
-        this.tick(wallDelta);
-      }
-    }, 100);
-  }
-
-  private syncWallClock(): void {
-    if (this.destroyed || this.phase !== "playing" || this.lastWallMs === null) {
-      return;
-    }
-    const cur = this.now();
-    const wallDelta = cur - this.lastWallMs;
-    this.lastWallMs = cur;
-    if (Number.isFinite(wallDelta) && wallDelta > 0) {
-      this.tick(wallDelta);
-    }
-  }
-
   private finishCurrentBoard(): void {
     const counts = countReversiDiscs(this.board);
     this.boardsCompleted += 1;
     let bonus = 0;
-    const hadCombo = this.combo > 0;
+    let nextCombo = this.combo;
+    let resetCombo = false;
     if (counts.gold > counts.obsidian) {
       this.boardsWon += 1;
-      this.combo += 1;
+      nextCombo += 1;
       bonus = REVERSI_WIN_BONUS;
       this.statusMessage = `金子胜出 (${counts.gold}:${counts.obsidian}) +${bonus}！开启第 ${this.boardNumber + 1} 盘`;
     } else if (counts.gold === counts.obsidian) {
       bonus = REVERSI_TIE_BONUS;
       this.statusMessage = `势均力敌 (${counts.gold}:${counts.obsidian}) +${bonus}！开启第 ${this.boardNumber + 1} 盘`;
     } else {
-      this.combo = 0;
+      resetCombo = true;
       this.statusMessage = `黑子险胜 (${counts.gold}:${counts.obsidian})，换新盘再战！`;
     }
 
@@ -278,9 +280,9 @@ export class ReversiBlitzController {
     this.lastFlipped.clear();
     this.clearAiTimer();
     if (bonus > 0) {
-      this.awardScore(bonus);
-    } else if (hadCombo) {
-      this.onEmit({ kind: "score", score: this.score, delta: 0, combo: 0 });
+      this.timer.addScore(bonus, nextCombo);
+    } else if (resetCombo) {
+      this.timer.resetCombo({ emit: true });
     }
   }
 
@@ -312,11 +314,8 @@ export class ReversiBlitzController {
   }
 
   start(): void {
-    if (this.destroyed) return;
-    this.stop();
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
+    this.clearAiTimer();
     this.boardNumber = 1;
     this.boardsWon = 0;
     this.boardsCompleted = 0;
@@ -325,27 +324,22 @@ export class ReversiBlitzController {
     this.turn = 1;
     this.lastFlipped.clear();
     this.statusMessage = "执金先手，点选发光格夹击翻转黑子";
-    this.phase = "playing";
-    const totalMs = Math.max(1, this.durSec * 1000);
-    this.onEmit({ kind: "progress", remainingMs: totalMs, elapsedMs: 0, progress: 0 });
-    this.onEmit({ kind: "score", score: 0, delta: 0, combo: 0 });
-    this.startInterval();
+    this.timer.start();
     this.onUi?.();
   }
 
   placePlayerDisc(index: number): boolean {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing" || this.turn !== 1) return false;
+    if (!this.timer.syncClock() || this.turn !== 1) return false;
     const result = applyReversiMove(this.board, index, 1);
     if (!result) return false;
 
     this.board = result.board;
     this.lastFlipped = new Set(result.flipped);
-    this.combo += 1;
-    const comboBonus = Math.min(18, Math.max(0, this.combo - 1) * 3);
+    const nextCombo = this.combo + 1;
+    const comboBonus = Math.min(18, Math.max(0, nextCombo - 1) * 3);
     const gained = result.flipped.length * REVERSI_FLIP_POINTS + comboBonus;
     this.statusMessage = `翻转 ${result.flipped.length} 子 +${gained}`;
-    this.awardScore(gained);
+    this.timer.addScore(gained, nextCombo);
 
     this.advanceTurnAfter(1);
     this.onUi?.();
@@ -353,8 +347,7 @@ export class ReversiBlitzController {
   }
 
   stepAiTurn(): boolean {
-    this.syncWallClock();
-    if (this.destroyed || this.phase !== "playing" || this.turn !== 2) return false;
+    if (!this.timer.syncClock() || this.turn !== 2) return false;
     this.clearAiTimer();
     const aiMove = chooseAiReversiMove(this.board, this.aiTurnCount);
     this.aiTurnCount += 1;
@@ -375,59 +368,32 @@ export class ReversiBlitzController {
   }
 
   tick(ms: number): void {
-    if (this.destroyed || this.phase !== "playing") return;
-    this.elapsedMs += ms;
-    const totalMs = Math.max(1, this.durSec * 1000);
-    const clampedElapsed = Math.min(totalMs, this.elapsedMs);
-    this.onEmit({
-      kind: "progress",
-      remainingMs: Math.max(0, totalMs - clampedElapsed),
-      elapsedMs: clampedElapsed,
-      progress: Math.min(1, clampedElapsed / totalMs),
-    });
-    if (this.elapsedMs >= totalMs) {
-      this.elapsedMs = totalMs;
-      this.phase = "ended";
-      this.stop();
-      this.onEmit({
-        kind: "finish",
-        score: this.score,
-        durationMs: totalMs,
-        metrics: {
-          boardsWon: this.boardsWon,
-          boardsCompleted: this.boardsCompleted,
-        },
-      });
-      this.onUi?.();
-    }
+    this.timer.tick(ms);
   }
 
   pause(): void {
-    if (this.destroyed || this.phase !== "playing") return;
-    this.syncWallClock();
-    if (this.phase !== "playing") return;
-    this.phase = "paused";
-    this.stop();
+    if (this.timer.isDestroyed || this.phase !== "playing") return;
+    this.timer.pause();
+    this.clearAiTimer();
     this.onUi?.();
   }
 
   resume(): void {
-    if (this.destroyed || this.phase !== "paused") return;
-    this.phase = "playing";
-    this.startInterval();
-    if (this.turn === 2 && this.aiTimer === null) {
+    if (this.timer.isDestroyed || this.phase !== "paused") return;
+    this.timer.resume();
+    if (
+      this.timer.getSnapshot().phase === "playing" &&
+      this.turn === 2 &&
+      this.aiTimer === null
+    ) {
       this.scheduleAiMove();
     }
     this.onUi?.();
   }
 
   reset(): void {
-    if (this.destroyed) return;
-    this.stop();
-    this.phase = "idle";
-    this.score = 0;
-    this.combo = 0;
-    this.elapsedMs = 0;
+    if (this.timer.isDestroyed) return;
+    this.clearAiTimer();
     this.boardNumber = 1;
     this.boardsWon = 0;
     this.boardsCompleted = 0;
@@ -435,21 +401,18 @@ export class ReversiBlitzController {
     this.turn = 1;
     this.lastFlipped.clear();
     this.statusMessage = "执金先手，点选发光格夹击翻转黑子";
+    this.timer.reset();
     this.onUi?.();
   }
 
   stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
-    this.lastWallMs = null;
+    this.timer.stop();
     this.clearAiTimer();
   }
 
   destroy(): void {
-    this.destroyed = true;
-    this.stop();
+    this.timer.destroy();
+    this.clearAiTimer();
   }
 }
 
@@ -488,6 +451,12 @@ export const reversiBlitzModule: GameModule = {
     legendRow.appendChild(winTag);
 
     const sync = () => {
+      bindSkinCssVars(root, {
+        themePrimary: skin.themePrimary,
+        accentColor: skin.accentColor,
+        themeBgTop: skin.themeBgTop,
+        themeBgBottom: skin.themeBgBottom,
+      });
       const counts = countReversiDiscs(ctrl.board);
       const validMoves = ctrl.getValidPlayerMoves();
 
