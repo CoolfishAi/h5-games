@@ -125,7 +125,7 @@ describe("Figma v2.2.1 Code Connect templates", () => {
     expect(tsxFiles).toEqual([]);
 
     const templateFiles = allFiles.filter((file) => file.endsWith(".figma.ts"));
-    expect(templateFiles.length).toBeGreaterThanOrEqual(10);
+    expect(templateFiles.length).toBeGreaterThanOrEqual(13);
 
     const seenIds = new Set<string>();
     const seenNodeIds = new Set<string>();
@@ -193,6 +193,21 @@ describe("Figma v2.2.1 Code Connect templates", () => {
         relPath: "figma/workbench/PricingCard.figma.ts",
         propName: "Tier",
         options: ["Standard", "Featured"],
+      },
+      {
+        relPath: "figma/workbench/SkinPreviewDrawer.figma.ts",
+        propName: "Preset",
+        options: ["Light", "Dark"],
+      },
+      {
+        relPath: "figma/workbench/RedeemVerifyDesk.figma.ts",
+        propName: "Status",
+        options: ["Idle", "Success", "Error"],
+      },
+      {
+        relPath: "figma/shell/LeadCaptureForm.figma.ts",
+        propName: "State",
+        options: ["Default", "ValidationError", "Submitting"],
       },
     ];
 
