@@ -98,5 +98,17 @@ describe("PhysicsWorld2D", () => {
     expect(after.y).toBe(before.y);
     expect(after.vy).toBe(before.vy);
     world.destroy();
+
+    const nanConfigWorld = createPhysicsWorld2D({
+      gravityY: 1,
+      fixedDtMs: Number.NaN,
+    });
+    const ball2 = nanConfigWorld.addCircle({ x: 100, y: 100, radius: 16 });
+    nanConfigWorld.step(1 / 60);
+    const snap2 = nanConfigWorld.getBody(ball2)!;
+    expect(Number.isFinite(snap2.x)).toBe(true);
+    expect(Number.isFinite(snap2.y)).toBe(true);
+    expect(snap2.y).toBeGreaterThan(100);
+    nanConfigWorld.destroy();
   });
 });

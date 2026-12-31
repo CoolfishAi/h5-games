@@ -412,6 +412,43 @@ function collectStaticAssetGraph(
   return { jsFiles, cssFiles, dynamicImports };
 }
 
+function collectReachableEngineDynamicKeys(
+  manifest: Readonly<Record<string, ViteManifestEntry>>,
+  entryKey: string,
+): ReadonlySet<string> {
+  const engineKeys = new Set<string>();
+  const visited = new Set<string>();
+  const queue: string[] = [entryKey];
+
+  while (queue.length > 0) {
+    const key = queue.shift();
+    if (key === undefined || visited.has(key)) {
+      continue;
+    }
+    visited.add(key);
+    const entry = manifest[key];
+    if (entry === undefined) {
+      continue;
+    }
+    for (const imp of entry.imports ?? []) {
+      if (!visited.has(imp)) {
+        queue.push(imp);
+      }
+    }
+    for (const dyn of entry.dynamicImports ?? []) {
+      const sourcePath = manifest[dyn]?.src ?? dyn;
+      if (/packages\/games\/([^/]+)\//.test(sourcePath)) {
+        engineKeys.add(dyn);
+      }
+      if (!visited.has(dyn)) {
+        queue.push(dyn);
+      }
+    }
+  }
+
+  return engineKeys;
+}
+
 async function measureAssetSizes(params: {
   readonly root: string;
   readonly distDir: string;
@@ -519,8 +556,21 @@ async function checkBundleBudget(params: {
     };
   }
 
+  const workbenchHtmlPath = path.join(
+    params.root,
+    "apps",
+    "h5-player",
+    "workbench.html",
+  );
+  const hasWorkbenchSource = await pathExists(workbenchHtmlPath);
+
   if (await pathExists(viteManifestPath)) {
-    const rawManifest = JSON.parse(await readFile(viteManifestPath, "utf8"));
+    let rawManifest: unknown;
+    try {
+      rawManifest = JSON.parse(await readFile(viteManifestPath, "utf8"));
+    } catch {
+      rawManifest = null;
+    }
     const parsedManifest = ViteManifestSchema.safeParse(rawManifest);
     if (parsedManifest.success) {
       const manifest = parsedManifest.data;
@@ -530,7 +580,6 @@ async function checkBundleBudget(params: {
           : Object.entries(manifest).find(([, entry]) => entry.isEntry)?.[0];
 
       if (entryKey !== undefined) {
-        const entry = manifest[entryKey];
         const cEndGraph = collectStaticAssetGraph(manifest, entryKey);
         const jsMeasured = await measureAssetSizes({
           root: params.root,
@@ -545,9 +594,22 @@ async function checkBundleBudget(params: {
 
         const lazyEngines: EngineChunkBudget[] = [];
         const engineChunkErrors: ValidationIssue<ValidationErrorCode>[] = [];
-        for (const dynKey of cEndGraph.dynamicImports) {
-          const sourcePath = manifest[dynKey]?.src ?? dynKey;
-          if (!/packages\/games\/([^/]+)\//.test(sourcePath)) {
+        const measuredEngineIds = new Set<string>();
+        const reachableEngineKeys = collectReachableEngineDynamicKeys(
+          manifest,
+          entryKey,
+        );
+
+        for (const dynKey of reachableEngineKeys) {
+          const entryRecord = manifest[dynKey];
+          const engineId = extractEngineIdFromManifestKey(dynKey, entryRecord);
+          if (entryRecord === undefined) {
+            engineChunkErrors.push({
+              code: "ENGINE_CHUNK_BUDGET_EXCEEDED",
+              file: toPosixRelative(params.root, viteManifestPath),
+              path: `lazyEngines.${engineId}`,
+              message: `Lazy engine chunk entry "${dynKey}" is referenced by the bundle graph but missing from Vite manifest.`,
+            });
             continue;
           }
           const dynGraph = collectStaticAssetGraph(manifest, dynKey);
@@ -559,10 +621,7 @@ async function checkBundleBudget(params: {
             distDir,
             relativePaths: incrementalJs,
           });
-          const engineId = extractEngineIdFromManifestKey(
-            dynKey,
-            manifest[dynKey],
-          );
+          measuredEngineIds.add(engineId);
           const loadedManifest = params.loadedByEngineId.get(engineId);
           const tier = loadedManifest?.manifest.tier ?? "standard";
           const maxGzipKb =
@@ -589,16 +648,20 @@ async function checkBundleBudget(params: {
             });
           }
         }
+        for (const engineId of params.loadedByEngineId.keys()) {
+          if (!measuredEngineIds.has(engineId)) {
+            engineChunkErrors.push({
+              code: "ENGINE_CHUNK_BUDGET_EXCEEDED",
+              file: toPosixRelative(params.root, viteManifestPath),
+              path: `lazyEngines.${engineId}`,
+              message: `Engine "${engineId}" was not found in the C-end Vite manifest lazy chunk graph.`,
+            });
+          }
+        }
         lazyEngines.sort((a, b) => a.engineId.localeCompare(b.engineId));
 
         let workbenchJsGzipKb: number | null = null;
         const workbenchErrors: ValidationIssue<ValidationErrorCode>[] = [];
-        const workbenchHtmlPath = path.join(
-          params.root,
-          "apps",
-          "h5-player",
-          "workbench.html",
-        );
         if (manifest["workbench.html"] !== undefined) {
           const wbGraph = collectStaticAssetGraph(manifest, "workbench.html");
           const wbMeasured = await measureAssetSizes({
@@ -615,7 +678,7 @@ async function checkBundleBudget(params: {
               message: `Workbench initial JS gzip size ${workbenchJsGzipKb} KB exceeds budget of ${params.maxWorkbenchJsGzipKb} KB`,
             });
           }
-        } else if (await pathExists(workbenchHtmlPath)) {
+        } else if (hasWorkbenchSource) {
           workbenchErrors.push({
             code: "WORKBENCH_BUDGET_EXCEEDED",
             file: toPosixRelative(params.root, viteManifestPath),
@@ -673,6 +736,37 @@ async function checkBundleBudget(params: {
         };
       }
     }
+  }
+
+  if (hasWorkbenchSource) {
+    return {
+      budget: {
+        checked: true,
+        mode: "assets-scan",
+        distAssetsDir: displayDir,
+        maxJsGzipKb: params.maxJsGzipKb,
+        totalGzipBytes: 0,
+        totalGzipKb: 0,
+        entryCssGzipBytes: 0,
+        entryCssGzipKb: 0,
+        entryTotalGzipKb: 0,
+        workbenchJsGzipKb: null,
+        maxEngineChunkGzipKb: null,
+        lazyEngines: [],
+        maxTemplateJsonKb,
+        withinBudget: false,
+        files: [],
+        cssFiles: [],
+      },
+      errors: [
+        {
+          code: "BUDGET_DIST_MISSING",
+          file: toPosixRelative(params.root, viteManifestPath),
+          message:
+            'Valid Vite manifest ".vite/manifest.json" is required when apps/h5-player/workbench.html exists. Run `pnpm --filter @h5-games/h5-player build`.',
+        },
+      ],
+    };
   }
 
   const entries = await readdir(distAssetsDir, { withFileTypes: true });

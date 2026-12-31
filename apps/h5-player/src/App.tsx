@@ -165,8 +165,10 @@ export function App() {
   };
 
   const handleOpenActivity = (activityId: ActivityId): void => {
-    setSelectedActivityId(activityId);
-    setActiveSkin({});
+    if (activityId !== selectedActivityId) {
+      setSelectedActivityId(activityId);
+      setActiveSkin({});
+    }
     setView("player");
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
@@ -220,8 +222,10 @@ export function App() {
   );
 
   useEffect(() => {
-    if (!activeEngineId) {
-      setActiveManifest(undefined);
+    if (view !== "player" || !activeEngineId) {
+      if (!activeEngineId) {
+        setActiveManifest(undefined);
+      }
       return;
     }
     const cached = registry.getManifest(activeEngineId);
@@ -246,7 +250,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [activeEngineId, registry]);
+  }, [activeEngineId, registry, view]);
 
   return (
     <div className="app-root">

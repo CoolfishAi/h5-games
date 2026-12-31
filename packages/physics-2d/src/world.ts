@@ -96,7 +96,11 @@ export class PhysicsWorld2D {
         scale: options.gravityScale ?? 0.001,
       },
     });
-    this.fixedDtMs = Math.max(4, options.fixedDtMs ?? DEFAULT_FIXED_DT_MS);
+    const rawFixedDt = options.fixedDtMs;
+    this.fixedDtMs =
+      rawFixedDt !== undefined && Number.isFinite(rawFixedDt) && rawFixedDt > 0
+        ? Math.max(4, rawFixedDt)
+        : DEFAULT_FIXED_DT_MS;
 
     this.handleCollisionStart = (event): void => {
       if (this.destroyed || this.collisionListeners.size === 0) {

@@ -79,20 +79,7 @@ export function createSafeImage(
 
   let currentSrc = "";
   let hasFailed = false;
-
-  const handleLoad = (): void => {
-    hasFailed = false;
-    img.style.display = "block";
-    fallback.style.display = "none";
-  };
-
-  const handleError = (): void => {
-    hasFailed = true;
-    showFallback();
-  };
-
-  img.onload = handleLoad;
-  img.onerror = handleError;
+  let loadSeq = 0;
 
   return {
     img,
@@ -100,8 +87,12 @@ export function createSafeImage(
     setSrc(url: string): void {
       const trimmed = url.trim();
       if (trimmed.length === 0) {
+        loadSeq += 1;
         currentSrc = "";
         hasFailed = false;
+        img.onload = null;
+        img.onerror = null;
+        img.src = "";
         showFallback();
         return;
       }
@@ -114,8 +105,25 @@ export function createSafeImage(
         }
         return;
       }
+      loadSeq += 1;
+      const seq = loadSeq;
       currentSrc = trimmed;
       hasFailed = false;
+      img.onload = () => {
+        if (seq !== loadSeq || currentSrc !== trimmed) {
+          return;
+        }
+        hasFailed = false;
+        img.style.display = "block";
+        fallback.style.display = "none";
+      };
+      img.onerror = () => {
+        if (seq !== loadSeq || currentSrc !== trimmed) {
+          return;
+        }
+        hasFailed = true;
+        showFallback();
+      };
       img.style.display = "block";
       fallback.style.display = "none";
       img.src = trimmed;

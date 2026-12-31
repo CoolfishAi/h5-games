@@ -70,7 +70,7 @@ describe("melon-merge score engine", () => {
 
   it("ignores pointercancel and stray pointerup without an active pointerdown", async () => {
     const listeners = new Map<string, Set<(event: unknown) => void>>();
-    let arcCalls = 0;
+    const translateYs: number[] = [];
     const fakeGrad = { addColorStop() {} };
     const fakeCtx = {
       save() {},
@@ -84,7 +84,9 @@ describe("melon-merge score engine", () => {
       fill() {},
       stroke() {},
       clip() {},
-      translate() {},
+      translate(_x: number, y: number) {
+        translateYs.push(y);
+      },
       rotate() {},
       scale() {},
       setTransform() {},
@@ -93,9 +95,7 @@ describe("melon-merge score engine", () => {
       strokeText() {},
       ellipse() {},
       quadraticCurveTo() {},
-      arc() {
-        arcCalls += 1;
-      },
+      arc() {},
       createLinearGradient: () => fakeGrad,
       createRadialGradient: () => fakeGrad,
       fillStyle: "",
@@ -169,21 +169,26 @@ describe("melon-merge score engine", () => {
     });
 
     runtime.start();
-    const measureFrameArcs = (): number => {
-      arcCalls = 0;
+    const captureFrameYs = (): readonly number[] => {
+      translateYs.length = 0;
       runtime.applySkin({});
-      return arcCalls;
+      return [...translateYs];
     };
-    const baselineArcs = measureFrameArcs();
 
     expect(listeners.get("pointercancel")?.size).toBe(1);
     expect(listeners.get("pointerup")?.size).toBe(1);
+
+    const beforeYs = captureFrameYs();
+    expect(beforeYs).toContain(132);
+    expect(beforeYs.some((y) => y >= 135)).toBe(false);
 
     // Stray pointerup without pointerdown must not drop a fruit
     for (const fn of listeners.get("pointerup") ?? []) {
       fn({ pointerId: 99, clientX: 180, clientY: 200 });
     }
-    expect(measureFrameArcs()).toBe(baselineArcs);
+    const afterStrayYs = captureFrameYs();
+    expect(afterStrayYs).toContain(132);
+    expect(afterStrayYs.some((y) => y >= 135)).toBe(false);
 
     // pointerdown followed by pointercancel must not drop a fruit, even if pointerup follows
     for (const fn of listeners.get("pointerdown") ?? []) {
@@ -195,17 +200,21 @@ describe("melon-merge score engine", () => {
     for (const fn of listeners.get("pointerup") ?? []) {
       fn({ pointerId: 7, clientX: 180, clientY: 200 });
     }
-    expect(measureFrameArcs()).toBe(baselineArcs);
+    const afterCancelYs = captureFrameYs();
+    expect(afterCancelYs).toContain(132);
+    expect(afterCancelYs.some((y) => y >= 135)).toBe(false);
 
-    // Valid pointerdown + matching pointerup drops a fruit (cooldown hides preview, jar fruit draws)
+    // Valid pointerdown + matching pointerup drops a real fruit at y=138 and hides preview at y=132 during cooldown
     for (const fn of listeners.get("pointerdown") ?? []) {
       fn({ pointerId: 8, clientX: 180, clientY: 200 });
     }
     for (const fn of listeners.get("pointerup") ?? []) {
       fn({ pointerId: 8, clientX: 180, clientY: 200 });
     }
-    // Second immediate valid release is blocked by dropCooldown, proving first drop happened
+    const afterDropYs = captureFrameYs();
+    expect(afterDropYs).not.toContain(132);
+    expect(afterDropYs.some((y) => y >= 135)).toBe(true);
+
     runtime.destroy();
-    expect(events.some((e) => e.kind === "score")).toBe(true);
   });
 });

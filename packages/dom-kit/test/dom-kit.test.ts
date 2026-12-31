@@ -209,8 +209,14 @@ describe("skin-dom helpers", () => {
     expect(imgEl.style.display).toBe("block");
     expect(fallbackEl.style.display).toBe("none");
 
+    const staleOnLoad = imgEl.onload;
     handle.setSrc("");
+    expect(imgEl.style.display).toBe("none");
     expect(fallbackEl.style.display).toBe("flex");
+    staleOnLoad?.();
+    expect(imgEl.style.display).toBe("none");
+    expect(fallbackEl.style.display).toBe("flex");
+
     handle.destroy();
     expect(imgEl.onerror).toBeNull();
   });

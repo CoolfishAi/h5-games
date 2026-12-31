@@ -839,6 +839,11 @@ ${triggerActionBody}
     return {
       start(): void {
         paused = false;
+        if (loop.getState() === "idle") {
+          loop.start();
+        } else {
+          loop.resume();
+        }
         ${canvasStartCall}
       },
       pause(): void {

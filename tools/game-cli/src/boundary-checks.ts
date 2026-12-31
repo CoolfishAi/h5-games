@@ -213,18 +213,41 @@ function isPureResolveSkinCall(expr: ts.Expression): boolean {
   return false;
 }
 
+const DOM_RENDER_ASSIGN_PROPERTIES: ReadonlySet<string> = new Set([
+  "cssText",
+  "textContent",
+  "innerText",
+  "className",
+  "src",
+  "color",
+  "background",
+  "backgroundColor",
+  "border",
+  "borderColor",
+  "fillStyle",
+  "strokeStyle",
+]);
+
+function isDomVisualPropertyWrite(prop: ts.PropertyAccessExpression): boolean {
+  if (DOM_RENDER_ASSIGN_PROPERTIES.has(prop.name.text)) {
+    return true;
+  }
+  return (
+    ts.isPropertyAccessExpression(prop.expression) &&
+    prop.expression.name.text === "style"
+  );
+}
+
+function isConsoleCall(call: ts.CallExpression): boolean {
+  return (
+    ts.isPropertyAccessExpression(call.expression) &&
+    ts.isIdentifier(call.expression.expression) &&
+    call.expression.expression.text === "console"
+  );
+}
+
 function hasEffectiveSkinEffect(body: ts.ConciseBody): boolean {
-  if (!ts.isBlock(body)) {
-    return !isPureResolveSkinCall(body);
-  }
-  if (body.statements.length === 0) {
-    return false;
-  }
-  if (
-    body.statements.length === 1 &&
-    ts.isExpressionStatement(body.statements[0]!) &&
-    isPureResolveSkinCall(body.statements[0]!.expression)
-  ) {
+  if (ts.isBlock(body) && body.statements.length === 0) {
     return false;
   }
 
@@ -236,12 +259,17 @@ function hasEffectiveSkinEffect(body: ts.ConciseBody): boolean {
     if (
       ts.isBinaryExpression(node) &&
       node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      ts.isPropertyAccessExpression(node.left)
+      ts.isPropertyAccessExpression(node.left) &&
+      isDomVisualPropertyWrite(node.left)
     ) {
       hasSideEffect = true;
       return;
     }
-    if (ts.isCallExpression(node) && !isPureResolveSkinCall(node)) {
+    if (
+      ts.isCallExpression(node) &&
+      !isPureResolveSkinCall(node) &&
+      !isConsoleCall(node)
+    ) {
       hasSideEffect = true;
       return;
     }
@@ -332,7 +360,11 @@ function inspectGameSourceFile(params: {
         (ts.isIdentifier(node.expression) && node.expression.text === "require")
       ) {
         const firstArg = node.arguments[0];
-        if (firstArg !== undefined && ts.isStringLiteral(firstArg)) {
+        if (
+          firstArg !== undefined &&
+          (ts.isStringLiteral(firstArg) ||
+            ts.isNoSubstitutionTemplateLiteral(firstArg))
+        ) {
           validateGameImportSpecifier({
             specifier: firstArg.text,
             tier,
@@ -342,6 +374,14 @@ function inspectGameSourceFile(params: {
             file,
             line: getLineNumber(sourceFile, node),
             errors,
+          });
+        } else {
+          errors.push({
+            code: "UNAUTHORIZED_GAME_DEPENDENCY",
+            file,
+            path: `L${getLineNumber(sourceFile, node)}`,
+            message:
+              "Dynamic import/require in game packages must use a static string literal from the allowed dependency list.",
           });
         }
       }

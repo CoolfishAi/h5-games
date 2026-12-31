@@ -241,6 +241,8 @@ export function useActivityController(
   const pendingDrawPromiseRef = useRef<Promise<void> | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onSkinChangeRef = useRef(options.onSkinChange);
+  const reloadSeqRef = useRef(0);
+  const mountedRef = useRef(true);
 
   stateRef.current = state;
   onSkinChangeRef.current = options.onSkinChange;
@@ -257,7 +259,10 @@ export function useActivityController(
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
+      reloadSeqRef.current += 1;
       if (toastTimerRef.current !== null) {
         globalThis.clearTimeout(toastTimerRef.current);
       }
@@ -352,6 +357,10 @@ export function useActivityController(
   );
 
   const reload = useCallback(async (): Promise<void> => {
+    const seq = ++reloadSeqRef.current;
+    const isStale = (): boolean =>
+      !mountedRef.current || seq !== reloadSeqRef.current;
+
     inFlightActionRef.current = false;
     authRef.current = null;
     setOauthRedirectUrl(null);
@@ -359,6 +368,9 @@ export function useActivityController(
 
     try {
       const auth = await hostBridge.authenticate(activityId);
+      if (isStale()) {
+        return;
+      }
       authRef.current = auth;
 
       if (auth.kind === "oauth_redirect") {
@@ -376,18 +388,30 @@ export function useActivityController(
       try {
         initResp = await api.initActivity(activityId);
       } catch (err) {
+        if (isStale()) {
+          return;
+        }
         if (
           auth.kind === "guest" &&
           isGameApiError(err) &&
           err.code === "UNAUTHORIZED"
         ) {
           await ensureSignedGuestToken(auth, true);
+          if (isStale()) {
+            return;
+          }
           initResp = await api.initActivity(activityId);
         } else {
           throw err;
         }
       }
+      if (isStale()) {
+        return;
+      }
       const engineModule = await registry.resolve(initResp.activity.engineId);
+      if (isStale()) {
+        return;
+      }
       setResolvedModule(engineModule ?? null);
       dispatch({ type: "init_success", init: initResp });
       onSkinChangeRef.current?.(initResp.activity.skin);
@@ -402,6 +426,9 @@ export function useActivityController(
         linkUrl: shareLink,
       });
     } catch (err) {
+      if (isStale()) {
+        return;
+      }
       const message = isGameApiError(err)
         ? err.apiError.message
         : err instanceof Error

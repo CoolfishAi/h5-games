@@ -886,12 +886,16 @@ describe("validate command", () => {
       [
         `import { createPhysicsWorld2D } from "@h5-games/physics-2d";`,
         `import { resolveGuardTestSkin } from "./manifest.js";`,
-        `import { leak } from "../../../shell/src/index.js";`,
-        `export const refs = [createPhysicsWorld2D, leak];`,
+        `export const refs = [createPhysicsWorld2D];`,
+        `export async function sneak() { return import(\`../../../shell/src/index.js\`); }`,
         `let currentSkin = resolveGuardTestSkin({});`,
-        `export const assignOnlyRuntime = {`,
-        `  applySkin(s: Readonly<Record<string, string>>) { currentSkin = resolveGuardTestSkin(s); },`,
-        `};`,
+        `export const noopVariants = [`,
+        `  { applySkin(s: Readonly<Record<string, string>>) { currentSkin = resolveGuardTestSkin(s); } },`,
+        `  { skin: currentSkin, applySkin(s: Readonly<Record<string, string>>) { this.skin = resolveGuardTestSkin(s); } },`,
+        `  { applySkin(s: Readonly<Record<string, string>>) { console.log(s); } },`,
+        `  { applySkin: (s: Readonly<Record<string, string>>) => (currentSkin = resolveGuardTestSkin(s)) },`,
+        `  { applySkin: (_s: Readonly<Record<string, string>>) => undefined },`,
+        `];`,
         `export const getSkin = () => currentSkin;`,
       ].join("\n"),
       "utf8",
@@ -905,12 +909,12 @@ describe("validate command", () => {
           code: "FORBIDDEN_GAME_IMPORT",
           file: "packages/games/guard-test/src/index.ts",
         }),
-        expect.objectContaining({
-          code: "NOOP_APPLY_SKIN",
-          file: "packages/games/guard-test/src/index.ts",
-        }),
       ]),
     );
+    const noopSkinErrors = escapeAndNoRenderFail.errors.filter(
+      (e) => e.code === "NOOP_APPLY_SKIN",
+    );
+    expect(noopSkinErrors).toHaveLength(5);
 
     await writeFile(
       indexPath,
@@ -992,6 +996,105 @@ describe("validate command", () => {
       expect.arrayContaining([
         expect.objectContaining({ code: "WORKBENCH_BUDGET_EXCEEDED" }),
         expect.objectContaining({ code: "ENGINE_CHUNK_BUDGET_EXCEEDED" }),
+      ]),
+    );
+
+    // Nested dynamic boundary must still discover and measure the lazy engine chunk
+    await writeFile(path.join(assetsDir, "router.js"), `export const r=1;\n`, "utf8");
+    await writeFile(
+      path.join(viteDir, "manifest.json"),
+      JSON.stringify({
+        "index.html": {
+          file: "assets/player.js",
+          src: "index.html",
+          isEntry: true,
+          dynamicImports: ["src/router.ts"],
+        },
+        "src/router.ts": {
+          file: "assets/router.js",
+          src: "src/router.ts",
+          isDynamicEntry: true,
+          dynamicImports: ["../../packages/games/guard-test/src/index.ts"],
+        },
+        "workbench.html": {
+          file: "assets/workbench.js",
+          src: "workbench.html",
+          isEntry: true,
+        },
+        "../../packages/games/guard-test/src/index.ts": {
+          file: "assets/guard-heavy.js",
+          src: "../../packages/games/guard-test/src/index.ts",
+          isDynamicEntry: true,
+        },
+      }),
+      "utf8",
+    );
+    const nestedFail = await runValidate({
+      root,
+      checkBudget: true,
+      maxHeavyEngineGzipKb: 10,
+      maxWorkbenchJsGzipKb: 30,
+    });
+    expect(nestedFail.ok).toBe(false);
+    expect(nestedFail.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "ENGINE_CHUNK_BUDGET_EXCEEDED",
+          path: "lazyEngines.guard-test",
+        }),
+      ]),
+    );
+
+    // Missing engine manifest entry must fail closed instead of reporting 0 KB
+    await writeFile(
+      path.join(viteDir, "manifest.json"),
+      JSON.stringify({
+        "index.html": {
+          file: "assets/player.js",
+          src: "index.html",
+          isEntry: true,
+          dynamicImports: ["../../packages/games/guard-test/src/index.ts"],
+        },
+        "workbench.html": {
+          file: "assets/workbench.js",
+          src: "workbench.html",
+          isEntry: true,
+        },
+      }),
+      "utf8",
+    );
+    const missingEntryFail = await runValidate({
+      root,
+      checkBudget: true,
+      maxHeavyEngineGzipKb: 60,
+      maxWorkbenchJsGzipKb: 30,
+    });
+    expect(missingEntryFail.ok).toBe(false);
+    expect(missingEntryFail.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "ENGINE_CHUNK_BUDGET_EXCEEDED",
+          path: "lazyEngines.guard-test",
+        }),
+      ]),
+    );
+
+    // Corrupt manifest when workbench.html exists must fail closed instead of falling back to assets-scan
+    await writeFile(
+      path.join(root, "apps", "h5-player", "workbench.html"),
+      "<!doctype html>",
+      "utf8",
+    );
+    await writeFile(path.join(viteDir, "manifest.json"), "{invalid json", "utf8");
+    const corruptManifestFail = await runValidate({
+      root,
+      checkBudget: true,
+      maxWorkbenchJsGzipKb: 30,
+    });
+    expect(corruptManifestFail.ok).toBe(false);
+    expect(corruptManifestFail.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: "BUDGET_DIST_MISSING" }),
       ]),
     );
   });

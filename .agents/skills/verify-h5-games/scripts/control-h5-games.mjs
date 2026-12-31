@@ -476,6 +476,7 @@ async function handleLaunch(argv) {
       [
         "--headless=new",
         ...(process.env.CI === "true" ? ["--no-sandbox"] : []),
+        "--remote-debugging-address=127.0.0.1",
         `--remote-debugging-port=${cdpPort}`,
         "--remote-allow-origins=*",
         `--user-data-dir=${chromeProfileDir}`,
